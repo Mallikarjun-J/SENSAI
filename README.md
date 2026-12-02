@@ -91,7 +91,6 @@ flowchart TB
 * **Strict IDOR Prevention:** Every Server Action and API route scopes database queries to the server-authenticated `userId` derived from Clerk's session claims.
 * **Server-Authoritative WebRTC Tokens:** `/api/livekit/token` ignores client-supplied identity payloads and stamps LiveKit JWTs and agent dispatch metadata strictly with verified database user records.
 * **Atomic Account Deletion:** Account deletion purges UploadThing CDN assets via `UTApi`, cleans up relational records in PostgreSQL (with `onDelete: Cascade`), and deletes the Clerk identity.
-* **Fair-Usage Quotas:** Built-in Server Action limits prevent API abuse (`5` Resumes, `5` Resume Analyses, `7` Quizzes, `7` Voice Interviews, `2` Career Roadmaps per user).
 
 ## Getting Started
 
