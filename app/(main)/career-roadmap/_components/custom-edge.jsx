@@ -2,7 +2,7 @@
 import React from "react";
 import { getBezierPath, EdgeLabelRenderer } from "@xyflow/react";
 
-const THEME = { primary: "#a78bfa", secondary: "#8b5cf6" };
+const THEME = { primary: "#ffffff", secondary: "#ffffff" };
 
 const CustomEdge = ({
   id,
@@ -63,49 +63,55 @@ const CustomEdge = ({
           stroke: edgeColor,
           strokeWidth: strokeWidth + 4,
           fill: "none",
-          opacity: 0.4,
+          opacity: 0.12,
           filter: `url(#glow-${id})`,
         }}
         d={edgePath}
       />
 
       {/* Main edge */}
-      <path
-        id={id}
-        style={{
-          stroke: `url(#gradient-${id})`,
-          strokeWidth,
-          fill: "none",
-        }}
-        className="react-flow__edge-path"
-        d={edgePath}
-        markerEnd={markerEnd}
-      />
+      {!isTrunk && (
+        <path
+          id={id}
+          style={{
+            stroke: edgeColor,
+            strokeWidth,
+            strokeOpacity: 0.9,
+            fill: "none",
+          }}
+          className="react-flow__edge-path"
+          d={edgePath}
+          markerEnd={markerEnd}
+        />
+      )}
 
       {/* Animated dash overlay on trunk */}
       {isTrunk && (
         <path
+          id={id}
           style={{
             stroke: THEME.primary,
-            strokeWidth: 2.5,
+            strokeWidth: 3,
             fill: "none",
             strokeDasharray: "8, 16",
             opacity: 0.9,
           }}
+          className="react-flow__edge-path"
           d={edgePath}
+          markerEnd={markerEnd}
         />
       )}
 
-      {/* Animated travelling dot — branch */}
+      {/* Animated travelling dot - branch */}
       {isBranch && (
-        <circle r="4" fill="#ffffff" style={{ filter: `drop-shadow(0 0 5px ${edgeColor})`, opacity: 0.9 }}>
+        <circle r="4" fill="#ffffff" style={{ filter: "drop-shadow(0 0 4px rgba(255,255,255,0.45))", opacity: 0.9 }}>
           <animateMotion dur="2s" repeatCount="indefinite" path={edgePath} />
         </circle>
       )}
 
-      {/* Animated travelling dot — trunk */}
+      {/* Animated travelling dot - trunk */}
       {isTrunk && (
-        <circle r="5" fill="#ffffff" style={{ filter: `drop-shadow(0 0 6px ${THEME.primary})`, opacity: 0.9 }}>
+        <circle r="5" fill="#ffffff" style={{ filter: "drop-shadow(0 0 5px rgba(255,255,255,0.5))", opacity: 0.9 }}>
           <animateMotion dur="3s" repeatCount="indefinite" path={edgePath} />
         </circle>
       )}

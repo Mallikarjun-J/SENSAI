@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>SensAI – System Design</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet"/>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: 'Inter', sans-serif; background: #f9fafb; display: flex; flex-direction: column; align-items: center; padding: 32px 16px; }
+  .title { font-size: 1.75rem; font-weight: 800; color: #111827; letter-spacing: -0.5px; margin-bottom: 4px; }
+  .sub { font-size: 0.9rem; color: #6b7280; margin-bottom: 28px; }
+  .wrap { background: #ffffff; border-radius: 16px; border: 1px solid #e5e7eb; padding: 24px; box-shadow: 0 4px 24px rgba(0,0,0,0.06); overflow-x: auto; width: 100%; max-width: 1480px; }
+  svg { font-family: 'Inter', sans-serif; display: block; }
+</style>
+</head>
+<body>
+
+<div class="title">SensAI – System Design</div>
+<div class="sub">AI-powered Career Guidance &amp; Interview Preparation Platform</div>
+
+<div class="wrap">
+<svg viewBox="0 0 1440 690" xmlns="http://www.w3.org/2000/svg" style="min-width:1200px;width:100%">
+<defs>
+  <!-- drop shadow filter -->
+  <filter id="sh" x="-15%" y="-15%" width="130%" height="130%">
+    <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#00000014"/>
+  </filter>
+  <!-- arrow markers -->
+  <marker id="m-dark"   viewBox="0 0 8 8" markerWidth="6" markerHeight="6" refX="6" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#374151"/></marker>
+  <marker id="m-green"  viewBox="0 0 8 8" markerWidth="6" markerHeight="6" refX="6" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#16a34a"/></marker>
+  <marker id="m-red"    viewBox="0 0 8 8" markerWidth="6" markerHeight="6" refX="6" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#dc2626"/></marker>
+  <marker id="m-amber"  viewBox="0 0 8 8" markerWidth="6" markerHeight="6" refX="6" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#d97706"/></marker>
+  <marker id="m-violet" viewBox="0 0 8 8" markerWidth="6" markerHeight="6" refX="6" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#7c3aed"/></marker>
+</defs>
+
+<!-- ════════════════════════════════════════════════════════
+     SECTION BACKGROUND LABELS
+     ════════════════════════════════════════════════════════ -->
+
+<!-- Section: Main Request Flow label -->
+<text x="20" y="22" font-size="11" font-weight="700" fill="#6b7280" letter-spacing="1.5">MAIN REQUEST &amp; DATA FLOW</text>
+<line x1="20" y1="27" x2="1420" y2="27" stroke="#e5e7eb" stroke-width="1"/>
+
+<!-- Section: Voice Pipeline label -->
+<text x="20" y="400" font-size="11" font-weight="700" fill="#6b7280" letter-spacing="1.5">VOICE INTERVIEW PIPELINE</text>
+<line x1="20" y1="405" x2="1420" y2="405" stroke="#e5e7eb" stroke-width="1"/>
+
+<!-- ════════════════════════════════════════════════════════
+     ROW 1 - MAIN HORIZONTAL FLOW
+     Users → Clerk Auth → App Server → PostgreSQL → Redis → Gemini → Inngest → Skill Sync
+     All box tops at y=38, height=110, cy=93
+     ════════════════════════════════════════════════════════ -->
+
+<!-- BOX: Users  (x=20) -->
+<g filter="url(#sh)">
+  <rect x="20" y="38" width="136" height="110" rx="10" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.5"/>
+  <rect x="20" y="38" width="136" height="28" rx="10" fill="#3b82f6"/>
+  <rect x="20" y="52" width="136" height="14" fill="#3b82f6"/><!-- fill corner -->
+  <text x="88" y="56" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">CLIENT</text>
+</g>
+<text x="88" y="92"  text-anchor="middle" font-size="26">👥</text>
+<text x="88" y="122" text-anchor="middle" font-size="12" font-weight="700" fill="#1e3a8a">Users</text>
+<text x="88" y="137" text-anchor="middle" font-size="10" fill="#3b82f6">Browser / Mobile</text>
+
+<!-- → arrow -->
+<line x1="156" y1="93" x2="174" y2="93" stroke="#374151" stroke-width="1.8" marker-end="url(#m-dark)"/>
+
+<!-- BOX: Clerk Auth  (x=176) -->
+<g filter="url(#sh)">
+  <rect x="176" y="38" width="136" height="110" rx="10" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1.5"/>
+  <rect x="176" y="38" width="136" height="28" rx="10" fill="#7c3aed"/>
+  <rect x="176" y="52" width="136" height="14" fill="#7c3aed"/>
+  <text x="244" y="56" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">AUTH</text>
+</g>
+<text x="244" y="92"  text-anchor="middle" font-size="26">🔐</text>
+<text x="244" y="122" text-anchor="middle" font-size="12" font-weight="700" fill="#4c1d95">Clerk Auth</text>
+<text x="244" y="137" text-anchor="middle" font-size="10" fill="#7c3aed">JWT · Sessions</text>
+
+<!-- → arrow -->
+<line x1="312" y1="93" x2="330" y2="93" stroke="#374151" stroke-width="1.8" marker-end="url(#m-dark)"/>
+
+<!-- BOX: Next.js App Server  (x=332, wider: 165px) - the hub -->
+<g filter="url(#sh)">
+  <rect x="332" y="30" width="165" height="128" rx="10" fill="#f8fafc" stroke="#334155" stroke-width="2"/>
+  <rect x="332" y="30" width="165" height="28" rx="10" fill="#334155"/>
+  <rect x="332" y="44" width="165" height="14" fill="#334155"/>
+  <text x="414" y="48" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">APPLICATION</text>
+</g>
+<text x="414" y="88"  text-anchor="middle" font-size="24">⚙️</text>
+<text x="414" y="116" text-anchor="middle" font-size="12" font-weight="700" fill="#0f172a">Next.js App Server</text>
+<text x="414" y="131" text-anchor="middle" font-size="10" fill="#475569">Server Actions · API Routes</text>
+<text x="414" y="145" text-anchor="middle" font-size="10" fill="#475569">Rate Limit · Cache Check</text>
+
+<!-- → arrow -->
+<line x1="497" y1="93" x2="516" y2="93" stroke="#374151" stroke-width="1.8" marker-end="url(#m-dark)"/>
+
+<!-- BOX: PostgreSQL  (x=518) -->
+<g filter="url(#sh)">
+  <rect x="518" y="38" width="136" height="110" rx="10" fill="#f0fdf4" stroke="#16a34a" stroke-width="1.5"/>
+  <rect x="518" y="38" width="136" height="28" rx="10" fill="#16a34a"/>
+  <rect x="518" y="52" width="136" height="14" fill="#16a34a"/>
+  <text x="586" y="56" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">DATABASE</text>
+</g>
+<text x="586" y="92"  text-anchor="middle" font-size="26">🗄️</text>
+<text x="586" y="122" text-anchor="middle" font-size="12" font-weight="700" fill="#14532d">PostgreSQL</text>
+<text x="586" y="137" text-anchor="middle" font-size="10" fill="#16a34a">Neon · Prisma ORM</text>
+
+<!-- → arrow -->
+<line x1="654" y1="93" x2="672" y2="93" stroke="#374151" stroke-width="1.8" marker-end="url(#m-dark)"/>
+
+<!-- BOX: Redis Cache  (x=674) -->
+<g filter="url(#sh)">
+  <rect x="674" y="38" width="136" height="110" rx="10" fill="#fff1f2" stroke="#dc2626" stroke-width="1.5"/>
+  <rect x="674" y="38" width="136" height="28" rx="10" fill="#dc2626"/>
+  <rect x="674" y="52" width="136" height="14" fill="#dc2626"/>
+  <text x="742" y="56" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">CACHE</text>
+</g>
+<text x="742" y="92"  text-anchor="middle" font-size="26">⚡</text>
+<text x="742" y="122" text-anchor="middle" font-size="12" font-weight="700" fill="#7f1d1d">Redis Cache</text>
+<text x="742" y="137" text-anchor="middle" font-size="10" fill="#dc2626">Upstash · SHA-256</text>
+
+<!-- → arrow -->
+<line x1="810" y1="93" x2="828" y2="93" stroke="#374151" stroke-width="1.8" marker-end="url(#m-dark)"/>
+
+<!-- BOX: Gemini AI  (x=830) -->
+<g filter="url(#sh)">
+  <rect x="830" y="38" width="136" height="110" rx="10" fill="#fffbeb" stroke="#d97706" stroke-width="1.5"/>
+  <rect x="830" y="38" width="136" height="28" rx="10" fill="#d97706"/>
+  <rect x="830" y="52" width="136" height="14" fill="#d97706"/>
+  <text x="898" y="56" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">AI ENGINE</text>
+</g>
+<text x="898" y="92"  text-anchor="middle" font-size="26">🤖</text>
+<text x="898" y="122" text-anchor="middle" font-size="12" font-weight="700" fill="#78350f">Gemini AI</text>
+<text x="898" y="137" text-anchor="middle" font-size="10" fill="#d97706">Resume·ATS·Quiz·Roadmap</text>
+
+<!-- → arrow -->
+<line x1="966" y1="93" x2="984" y2="93" stroke="#374151" stroke-width="1.8" marker-end="url(#m-dark)"/>
+
+<!-- BOX: Inngest  (x=986) -->
+<g filter="url(#sh)">
+  <rect x="986" y="38" width="136" height="110" rx="10" fill="#fff7ed" stroke="#ea580c" stroke-width="1.5"/>
+  <rect x="986" y="38" width="136" height="28" rx="10" fill="#ea580c"/>
+  <rect x="986" y="52" width="136" height="14" fill="#ea580c"/>
+  <text x="1054" y="56" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">JOB QUEUE</text>
+</g>
+<text x="1054" y="92"  text-anchor="middle" font-size="26">📬</text>
+<text x="1054" y="122" text-anchor="middle" font-size="12" font-weight="700" fill="#7c2d12">Inngest</text>
+<text x="1054" y="137" text-anchor="middle" font-size="10" fill="#ea580c">Cron · Webhooks</text>
+
+<!-- → arrow -->
+<line x1="1122" y1="93" x2="1140" y2="93" stroke="#374151" stroke-width="1.8" marker-end="url(#m-dark)"/>
+
+<!-- BOX: Skill Sync  (x=1142) -->
+<g filter="url(#sh)">
+  <rect x="1142" y="38" width="136" height="110" rx="10" fill="#f0fdf4" stroke="#16a34a" stroke-width="1.5"/>
+  <rect x="1142" y="38" width="136" height="28" rx="10" fill="#16a34a"/>
+  <rect x="1142" y="52" width="136" height="14" fill="#16a34a"/>
+  <text x="1210" y="56" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">SYNC LOOP</text>
+</g>
+<text x="1210" y="92"  text-anchor="middle" font-size="26">🔄</text>
+<text x="1210" y="122" text-anchor="middle" font-size="12" font-weight="700" fill="#14532d">Skill Sync</text>
+<text x="1210" y="137" text-anchor="middle" font-size="10" fill="#16a34a">array_union · Profile</text>
+
+<!-- BOX: UploadThing (below App Server, y=240) -->
+<g filter="url(#sh)">
+  <rect x="332" y="240" width="136" height="100" rx="10" fill="#f0fdf4" stroke="#059669" stroke-width="1.5"/>
+  <rect x="332" y="240" width="136" height="24" rx="10" fill="#059669"/>
+  <rect x="332" y="254" width="136" height="10" fill="#059669"/>
+  <text x="400" y="258" text-anchor="middle" font-size="10" font-weight="700" fill="#fff">STORAGE</text>
+</g>
+<text x="400" y="288" text-anchor="middle" font-size="22">📦</text>
+<text x="400" y="314" text-anchor="middle" font-size="12" font-weight="700" fill="#065f46">UploadThing</text>
+<text x="400" y="329" text-anchor="middle" font-size="10" fill="#059669">Resume PDFs · CDN</text>
+
+<!-- ════════════════════════════════════════════════════════
+     SECONDARY ARROWS (vertical / routed)
+     ════════════════════════════════════════════════════════ -->
+
+<!-- App Server ↓ UploadThing (ATS fetch + storage) -->
+<path d="M400,158 V238" stroke="#16a34a" stroke-width="1.5" stroke-dasharray="5,3" fill="none" marker-end="url(#m-green)"/>
+<text x="378" y="202" font-size="9" fill="#059669" font-weight="600">file upload</text>
+
+<!-- Users ↘ UploadThing (PDF upload, skip App Server) -->
+<path d="M88,148 V200 Q88,218 106,218 H332" stroke="#16a34a" stroke-width="1.5" stroke-dasharray="4,3" fill="none" marker-end="url(#m-green)"/>
+<text x="162" y="215" font-size="9" fill="#059669" font-weight="600">resume PDF</text>
+
+<!-- App Server → LiveKit (voice session, routed below UploadThing) -->
+<path d="M414,158 V224 H88 V413" stroke="#dc2626" stroke-width="1.5" stroke-dasharray="5,3" fill="none" marker-end="url(#m-red)"/>
+<text x="45" y="300" font-size="9" fill="#dc2626" font-weight="600" transform="rotate(-90,45,300)">voice session</text>
+
+<!-- Skill Sync → PostgreSQL  (feedback loop, over the top) -->
+<path d="M1210,38 V18 H586 V36" stroke="#16a34a" stroke-width="1.5" stroke-dasharray="6,3" fill="none" marker-end="url(#m-green)"/>
+<text x="900" y="14" text-anchor="middle" font-size="9" fill="#16a34a" font-weight="600">skill sync feedback loop → User.skills updated in DB</text>
+
+<!-- App Server → Redis (cache check: down from App Server bottom-right, across) -->
+<path d="M497,130 V196 H742 V150" stroke="#7c3aed" stroke-width="1.5" stroke-dasharray="5,3" fill="none" marker-end="url(#m-violet)"/>
+<text x="626" y="210" text-anchor="middle" font-size="9" fill="#7c3aed" font-weight="600">SHA-256 cache check</text>
+
+<!-- Gemini → PostgreSQL (AI response persist, dashed amber) -->
+<path d="M898,148 V224 H586 V150" stroke="#d97706" stroke-width="1.5" stroke-dasharray="4,3" fill="none" marker-end="url(#m-amber)"/>
+<text x="755" y="250" text-anchor="middle" font-size="9" fill="#d97706" font-weight="600">persist response</text>
+
+<!-- ════════════════════════════════════════════════════════
+     VOICE PIPELINE ROW
+     LiveKit → Python Agent → VAD → Deepgram
+                            → GPT-4.1-mini
+                            → Cartesia → (audio return)
+     Box tops at y=418, height=110, cy=473
+     ════════════════════════════════════════════════════════ -->
+
+<!-- BOX: LiveKit  (x=20) -->
+<g filter="url(#sh)">
+  <rect x="20" y="418" width="136" height="110" rx="10" fill="#fff1f2" stroke="#dc2626" stroke-width="1.5"/>
+  <rect x="20" y="418" width="136" height="24" rx="10" fill="#dc2626"/>
+  <rect x="20" y="432" width="136" height="10" fill="#dc2626"/>
+  <text x="88" y="436" text-anchor="middle" font-size="10" font-weight="700" fill="#fff">WEBRTC SFU</text>
+</g>
+<text x="88" y="466" text-anchor="middle" font-size="22">📡</text>
+<text x="88" y="494" text-anchor="middle" font-size="12" font-weight="700" fill="#7f1d1d">LiveKit</text>
+<text x="88" y="509" text-anchor="middle" font-size="10" fill="#dc2626">Bidirectional Audio</text>
+<text x="88" y="522" text-anchor="middle" font-size="9"  fill="#6b7280">Room · Track · SFU</text>
+
+<!-- → arrow -->
+<line x1="156" y1="473" x2="174" y2="473" stroke="#dc2626" stroke-width="1.8" marker-end="url(#m-red)"/>
+
+<!-- BOX: Python Agent Worker  (x=176, wider) -->
+<g filter="url(#sh)">
+  <rect x="176" y="418" width="155" height="110" rx="10" fill="#fdf4ff" stroke="#9333ea" stroke-width="1.5"/>
+  <rect x="176" y="418" width="155" height="24" rx="10" fill="#9333ea"/>
+  <rect x="176" y="432" width="155" height="10" fill="#9333ea"/>
+  <text x="253" y="436" text-anchor="middle" font-size="10" font-weight="700" fill="#fff">AGENT WORKER</text>
+</g>
+<text x="253" y="466" text-anchor="middle" font-size="22">🐍</text>
+<text x="253" y="494" text-anchor="middle" font-size="12" font-weight="700" fill="#581c87">Python Agent</text>
+<text x="253" y="509" text-anchor="middle" font-size="10" fill="#9333ea">livekit-agent/agent.py</text>
+<text x="253" y="522" text-anchor="middle" font-size="9"  fill="#6b7280">Orchestrates pipeline</text>
+
+<!-- branching arrows from Python Agent -->
+<!-- → Silero VAD (right) -->
+<line x1="331" y1="460" x2="354" y2="460" stroke="#dc2626" stroke-width="1.5" stroke-dasharray="4,2" marker-end="url(#m-red)"/>
+<!-- → GPT-4.1-mini (right, different y) -->
+<line x1="331" y1="486" x2="354" y2="486" stroke="#d97706" stroke-width="1.5" stroke-dasharray="4,2" marker-end="url(#m-amber)"/>
+<!-- → Cartesia (right, further) -->
+<line x1="331" y1="510" x2="354" y2="510" stroke="#dc2626" stroke-width="1.5" stroke-dasharray="4,2" marker-end="url(#m-red)"/>
+
+<!-- branch label -->
+<text x="342" y="456" font-size="8" fill="#dc2626" font-weight="600">VAD</text>
+<text x="342" y="482" font-size="8" fill="#d97706" font-weight="600">LLM</text>
+<text x="342" y="507" font-size="8" fill="#dc2626" font-weight="600">TTS</text>
+
+<!-- BOX: Silero VAD  (x=356, top offset up: y=418) -->
+<g filter="url(#sh)">
+  <rect x="356" y="418" width="130" height="96" rx="10" fill="#fff1f2" stroke="#dc2626" stroke-width="1.5"/>
+  <rect x="356" y="418" width="130" height="24" rx="10" fill="#dc2626"/>
+  <rect x="356" y="432" width="130" height="10" fill="#dc2626"/>
+  <text x="421" y="436" text-anchor="middle" font-size="10" font-weight="700" fill="#fff">SPEECH DETECT</text>
+</g>
+<text x="421" y="463" text-anchor="middle" font-size="20">🎙️</text>
+<text x="421" y="488" text-anchor="middle" font-size="12" font-weight="700" fill="#7f1d1d">Silero VAD</text>
+<text x="421" y="503" text-anchor="middle" font-size="9"  fill="#6b7280">Voice Activity Detection</text>
+
+<!-- → Deepgram (from VAD right) -->
+<line x1="486" y1="460" x2="504" y2="460" stroke="#dc2626" stroke-width="1.5" stroke-dasharray="4,2" marker-end="url(#m-red)"/>
+
+<!-- BOX: GPT-4.1-mini  (x=356, y=530) -->
+<g filter="url(#sh)">
+  <rect x="356" y="530" width="130" height="96" rx="10" fill="#fffbeb" stroke="#d97706" stroke-width="1.5"/>
+  <rect x="356" y="530" width="130" height="24" rx="10" fill="#d97706"/>
+  <rect x="356" y="544" width="130" height="10" fill="#d97706"/>
+  <text x="421" y="548" text-anchor="middle" font-size="10" font-weight="700" fill="#fff">LLM</text>
+</g>
+<text x="421" y="576" text-anchor="middle" font-size="20">💬</text>
+<text x="421" y="600" text-anchor="middle" font-size="12" font-weight="700" fill="#78350f">GPT-4.1-mini</text>
+<text x="421" y="615" text-anchor="middle" font-size="9"  fill="#6b7280">Interview Conversation</text>
+
+<!-- Python Agent (bottom) → GPT box -->
+<path d="M253,528 V542 H421 V528" stroke="#d97706" stroke-width="1.5" stroke-dasharray="4,2" fill="none" marker-end="url(#m-amber)"/>
+
+<!-- BOX: Deepgram STT  (x=506) -->
+<g filter="url(#sh)">
+  <rect x="506" y="418" width="136" height="110" rx="10" fill="#fff1f2" stroke="#dc2626" stroke-width="1.5"/>
+  <rect x="506" y="418" width="136" height="24" rx="10" fill="#dc2626"/>
+  <rect x="506" y="432" width="136" height="10" fill="#dc2626"/>
+  <text x="574" y="436" text-anchor="middle" font-size="10" font-weight="700" fill="#fff">SPEECH-TO-TEXT</text>
+</g>
+<text x="574" y="466" text-anchor="middle" font-size="22">👂</text>
+<text x="574" y="494" text-anchor="middle" font-size="12" font-weight="700" fill="#7f1d1d">Deepgram</text>
+<text x="574" y="509" text-anchor="middle" font-size="10" fill="#dc2626">Real-time STT</text>
+<text x="574" y="522" text-anchor="middle" font-size="9"  fill="#6b7280">Transcript generation</text>
+
+<!-- → Cartesia (from Deepgram right) -->
+<line x1="642" y1="473" x2="660" y2="473" stroke="#dc2626" stroke-width="1.5" stroke-dasharray="4,2" marker-end="url(#m-red)"/>
+
+<!-- BOX: Cartesia TTS  (x=662) -->
+<g filter="url(#sh)">
+  <rect x="662" y="418" width="136" height="110" rx="10" fill="#fff1f2" stroke="#dc2626" stroke-width="1.5"/>
+  <rect x="662" y="418" width="136" height="24" rx="10" fill="#dc2626"/>
+  <rect x="662" y="432" width="136" height="10" fill="#dc2626"/>
+  <text x="730" y="436" text-anchor="middle" font-size="10" font-weight="700" fill="#fff">TEXT-TO-SPEECH</text>
+</g>
+<text x="730" y="466" text-anchor="middle" font-size="22">🔊</text>
+<text x="730" y="494" text-anchor="middle" font-size="12" font-weight="700" fill="#7f1d1d">Cartesia TTS</text>
+<text x="730" y="509" text-anchor="middle" font-size="10" fill="#dc2626">AI Voice Synthesis</text>
+<text x="730" y="522" text-anchor="middle" font-size="9"  fill="#6b7280">Natural voice output</text>
+
+<!-- Cartesia → LiveKit (audio return loop) -->
+<path d="M730,528 V590 H88 V530" stroke="#dc2626" stroke-width="1.5" stroke-dasharray="6,3" fill="none" marker-end="url(#m-red)"/>
+<text x="430" y="610" text-anchor="middle" font-size="9" fill="#dc2626" font-weight="600">audio out → back to browser via LiveKit SFU</text>
+
+<!-- ════════════════════════════════════════════════════════
+     POST-INTERVIEW: Gemini evaluates transcript
+     ════════════════════════════════════════════════════════ -->
+
+<!-- BOX: AI Evaluator (Gemini post-interview, x=860, y=418) -->
+<g filter="url(#sh)">
+  <rect x="860" y="418" width="136" height="110" rx="10" fill="#fffbeb" stroke="#d97706" stroke-width="1.5"/>
+  <rect x="860" y="418" width="136" height="24" rx="10" fill="#d97706"/>
+  <rect x="860" y="432" width="136" height="10" fill="#d97706"/>
+  <text x="928" y="436" text-anchor="middle" font-size="10" font-weight="700" fill="#fff">AI EVALUATOR</text>
+</g>
+<text x="928" y="466" text-anchor="middle" font-size="22">📋</text>
+<text x="928" y="494" text-anchor="middle" font-size="12" font-weight="700" fill="#78350f">Gemini Scorer</text>
+<text x="928" y="509" text-anchor="middle" font-size="10" fill="#d97706">Transcript analysis</text>
+<text x="928" y="522" text-anchor="middle" font-size="9"  fill="#6b7280">Scorecard · Rubric</text>
+
+<!-- Deepgram transcript → Gemini Scorer -->
+<line x1="798" y1="473" x2="858" y2="473" stroke="#d97706" stroke-width="1.5" stroke-dasharray="5,3" marker-end="url(#m-amber)"/>
+<text x="828" y="468" font-size="8" fill="#d97706" font-weight="600">transcript</text>
+
+<!-- BOX: VoiceFeedback DB store (x=1020, y=418) -->
+<g filter="url(#sh)">
+  <rect x="1020" y="418" width="136" height="110" rx="10" fill="#f0fdf4" stroke="#16a34a" stroke-width="1.5"/>
+  <rect x="1020" y="418" width="136" height="24" rx="10" fill="#16a34a"/>
+  <rect x="1020" y="432" width="136" height="10" fill="#16a34a"/>
+  <text x="1088" y="436" text-anchor="middle" font-size="10" font-weight="700" fill="#fff">FEEDBACK STORE</text>
+</g>
+<text x="1088" y="466" text-anchor="middle" font-size="22">💾</text>
+<text x="1088" y="494" text-anchor="middle" font-size="12" font-weight="700" fill="#14532d">VoiceFeedback</text>
+<text x="1088" y="509" text-anchor="middle" font-size="10" fill="#16a34a">Scorecard · History</text>
+<text x="1088" y="522" text-anchor="middle" font-size="9"  fill="#6b7280">Prisma · PostgreSQL</text>
+
+<!-- Gemini Scorer → VoiceFeedback -->
+<line x1="996" y1="473" x2="1018" y2="473" stroke="#16a34a" stroke-width="1.5" marker-end="url(#m-green)"/>
+<text x="1007" y="468" font-size="8" fill="#16a34a" font-weight="600">store</text>
+
+<!-- ════════════════════════════════════════════════════════
+     LEGEND + 8-STEP JOURNEY
+     ════════════════════════════════════════════════════════ -->
+<rect x="1180" y="418" width="250" height="260" rx="10" fill="#f9fafb" stroke="#e5e7eb" stroke-width="1.2"/>
+<text x="1190" y="440" font-size="11" font-weight="800" fill="#111827">CAREER JOURNEY - 8 STEPS</text>
+
+<circle cx="1192" cy="460" r="7" fill="#3b82f6"/>
+<text x="1192" y="464" text-anchor="middle" font-size="8" fill="#fff" font-weight="700">1</text>
+<text x="1204" y="464" font-size="10" fill="#374151">User opens SensAI → Vercel CDN</text>
+
+<circle cx="1192" cy="482" r="7" fill="#7c3aed"/>
+<text x="1192" y="486" text-anchor="middle" font-size="8" fill="#fff" font-weight="700">2</text>
+<text x="1204" y="486" font-size="10" fill="#374151">Clerk Auth → JWT issued</text>
+
+<circle cx="1192" cy="504" r="7" fill="#334155"/>
+<text x="1192" y="508" text-anchor="middle" font-size="8" fill="#fff" font-weight="700">3</text>
+<text x="1204" y="508" font-size="10" fill="#374151">Rate limit + SHA-256 cache check</text>
+
+<circle cx="1192" cy="526" r="7" fill="#16a34a"/>
+<text x="1192" y="530" text-anchor="middle" font-size="8" fill="#fff" font-weight="700">4</text>
+<text x="1204" y="530" font-size="10" fill="#374151">Cache miss → Gemini AI call</text>
+
+<circle cx="1192" cy="548" r="7" fill="#059669"/>
+<text x="1192" y="552" text-anchor="middle" font-size="8" fill="#fff" font-weight="700">5</text>
+<text x="1204" y="552" font-size="10" fill="#374151">Response persisted → PostgreSQL</text>
+
+<circle cx="1192" cy="570" r="7" fill="#dc2626"/>
+<text x="1192" y="574" text-anchor="middle" font-size="8" fill="#fff" font-weight="700">6</text>
+<text x="1204" y="574" font-size="10" fill="#374151">Voice session → LiveKit → Agent</text>
+
+<circle cx="1192" cy="592" r="7" fill="#d97706"/>
+<text x="1192" y="596" text-anchor="middle" font-size="8" fill="#fff" font-weight="700">7</text>
+<text x="1204" y="596" font-size="10" fill="#374151">STT → GPT → TTS → scorecard</text>
+
+<circle cx="1192" cy="614" r="7" fill="#16a34a"/>
+<text x="1192" y="618" text-anchor="middle" font-size="8" fill="#fff" font-weight="700">8</text>
+<text x="1204" y="618" font-size="10" fill="#374151">Inngest → Skill Sync → DB</text>
+
+<!-- PATH LEGEND -->
+<text x="1190" y="642" font-size="10" font-weight="700" fill="#6b7280">PATH TYPES</text>
+<line x1="1190" y1="655" x2="1225" y2="655" stroke="#374151" stroke-width="1.8" marker-end="url(#m-dark)"/>
+<text x="1230" y="659" font-size="9" fill="#374151">Request</text>
+<line x1="1190" y1="670" x2="1225" y2="670" stroke="#dc2626" stroke-width="1.5" stroke-dasharray="4,2" marker-end="url(#m-red)"/>
+<text x="1230" y="674" font-size="9" fill="#dc2626">Voice stream</text>
+<line x1="1300" y1="655" x2="1335" y2="655" stroke="#d97706" stroke-width="1.5" stroke-dasharray="4,2" marker-end="url(#m-amber)"/>
+<text x="1340" y="659" font-size="9" fill="#d97706">AI response</text>
+<line x1="1300" y1="670" x2="1335" y2="670" stroke="#16a34a" stroke-width="1.5" stroke-dasharray="5,3" marker-end="url(#m-green)"/>
+<text x="1340" y="674" font-size="9" fill="#16a34a">Data / Sync</text>
+
+</svg>
+</div>
+
+</body>
+</html>

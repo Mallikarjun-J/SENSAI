@@ -4,8 +4,8 @@ import { Handle, Position } from "@xyflow/react";
 import { Target, CheckCircle, CheckCircle2 } from "lucide-react";
 
 const THEME = {
-  primary: "#a78bfa",
-  secondary: "#8b5cf6",
+  primary: "#ffffff",
+  secondary: "#d4d4d8",
 };
 
 const CustomRoadmapNode = ({ data: rawData }) => {
@@ -29,11 +29,11 @@ const CustomRoadmapNode = ({ data: rawData }) => {
             type="target"
             position={Position.Top}
             style={{
-              background: isPhaseComplete ? "#4ade80" : THEME.primary,
+              background: isPhaseComplete ? "#4ade80" : "#27272a",
               width: 14,
               height: 14,
               border: "2px solid #ffffff",
-              boxShadow: `0 0 8px ${isPhaseComplete ? "#4ade80" : THEME.primary}`,
+              boxShadow: isPhaseComplete ? "0 0 8px #4ade80" : "0 0 6px rgba(255,255,255,0.2)",
             }}
           />
         )}
@@ -42,11 +42,11 @@ const CustomRoadmapNode = ({ data: rawData }) => {
           position={Position.Left}
           id="left"
           style={{
-            background: isPhaseComplete ? "#22c55e" : THEME.secondary,
+            background: isPhaseComplete ? "#22c55e" : "#27272a",
             width: 12,
             height: 12,
             border: "2px solid #ffffff",
-            boxShadow: `0 0 6px ${isPhaseComplete ? "#22c55e" : THEME.secondary}`,
+            boxShadow: isPhaseComplete ? "0 0 6px #22c55e" : "0 0 6px rgba(255,255,255,0.2)",
             left: -6,
           }}
         />
@@ -55,37 +55,37 @@ const CustomRoadmapNode = ({ data: rawData }) => {
           position={Position.Right}
           id="right"
           style={{
-            background: isPhaseComplete ? "#22c55e" : THEME.secondary,
+            background: isPhaseComplete ? "#22c55e" : "#27272a",
             width: 12,
             height: 12,
             border: "2px solid #ffffff",
-            boxShadow: `0 0 6px ${isPhaseComplete ? "#22c55e" : THEME.secondary}`,
+            boxShadow: isPhaseComplete ? "0 0 6px #22c55e" : "0 0 6px rgba(255,255,255,0.2)",
             right: -6,
           }}
         />
 
         <div
           onClick={handleClick}
-          className="relative rounded-2xl border-2 hover:scale-[1.025] hover:-translate-y-1 transition-all duration-300 cursor-pointer w-80 h-36"
+          className="relative rounded-xl border hover:scale-[1.025] hover:-translate-y-1 transition-all duration-300 cursor-pointer w-80 h-36"
           style={{
             background: "rgba(26, 28, 32, 0.95)",
-            borderColor: isPhaseComplete ? "rgba(34,197,94,0.45)" : THEME.primary + "70",
+            borderColor: isPhaseComplete ? "rgba(34,197,94,0.45)" : "rgba(255,255,255,0.2)",
             boxShadow: isPhaseComplete
               ? "0 0 28px rgba(34,197,94,0.12)"
-              : `0 0 28px ${THEME.primary}18`,
+              : "0 4px 20px rgba(0,0,0,0.4)",
           }}
         >
           <div className="p-6 h-full flex items-center justify-start text-white">
             <div className="flex items-center space-x-4">
               <div
-                className="w-14 h-14 rounded-xl flex items-center justify-center border"
+                className="w-14 h-14 rounded-md flex items-center justify-center border"
                 style={{
-                  backgroundColor: isPhaseComplete ? "rgba(34,197,94,0.12)" : `${THEME.primary}15`,
-                  borderColor: isPhaseComplete ? "rgba(34,197,94,0.3)" : `${THEME.primary}35`,
+                  backgroundColor: isPhaseComplete ? "rgba(34,197,94,0.12)" : "rgba(255,255,255,0.06)",
+                  borderColor: isPhaseComplete ? "rgba(34,197,94,0.3)" : "rgba(255,255,255,0.2)",
                   color: isPhaseComplete ? "#4ade80" : THEME.primary,
                   boxShadow: isPhaseComplete
                     ? "0 0 12px rgba(34,197,94,0.1)"
-                    : `0 0 12px ${THEME.primary}12`,
+                    : "none",
                 }}
               >
                 {isPhaseComplete ? (
@@ -108,10 +108,10 @@ const CustomRoadmapNode = ({ data: rawData }) => {
             </div>
           </div>
           <div
-            className="absolute -top-12 left-1/2 -translate-x-1/2 px-3 py-1 rounded-lg text-xs opacity-0 group-hover:opacity-100 transition-opacity duration-200 pointer-events-none whitespace-nowrap shadow-xl"
+            className="absolute -top-12 left-1/2 -translate-x-1/2 px-3 py-1 rounded-md text-xs opacity-0 group-hover:opacity-100 transition-opacity duration-200 pointer-events-none whitespace-nowrap shadow-xl"
             style={{
               background: "#1a1c20",
-              border: "1px solid rgba(255,255,255,0.1)",
+              border: "1px solid rgba(255,255,255,0.2)",
               color: "rgba(255,255,255,0.6)",
             }}
           >
@@ -124,11 +124,11 @@ const CustomRoadmapNode = ({ data: rawData }) => {
           position={Position.Bottom}
           id="bottom"
           style={{
-            background: isPhaseComplete ? "#4ade80" : THEME.primary,
+            background: isPhaseComplete ? "#4ade80" : "#27272a",
             width: 14,
             height: 14,
             border: "2px solid #ffffff",
-            boxShadow: `0 0 8px ${isPhaseComplete ? "#4ade80" : THEME.primary}`,
+            boxShadow: isPhaseComplete ? "0 0 8px #4ade80" : "0 0 6px rgba(255,255,255,0.2)",
           }}
         />
       </div>
@@ -142,11 +142,11 @@ const CustomRoadmapNode = ({ data: rawData }) => {
           type="target"
           position={data.isLeft ? Position.Right : Position.Left}
           style={{
-            background: THEME.secondary,
+            background: isDone ? "#22c55e" : "#27272a",
             width: 10,
             height: 10,
             border: "2px solid #ffffff",
-            boxShadow: `0 0 6px ${THEME.secondary}`,
+            boxShadow: isDone ? "0 0 6px #22c55e" : "0 0 6px rgba(255,255,255,0.2)",
             ...(data.isLeft ? { right: -5 } : { left: -5 }),
           }}
         />
@@ -163,8 +163,8 @@ const CustomRoadmapNode = ({ data: rawData }) => {
                 }
               : {
                   background: "rgba(26, 28, 32, 0.95)",
-                  borderColor: THEME.secondary + "60",
-                  boxShadow: `0 0 16px ${THEME.secondary}12`,
+                  borderColor: "rgba(255,255,255,0.2)",
+                  boxShadow: "0 4px 16px rgba(0,0,0,0.35)",
                 }
           }
         >
@@ -190,7 +190,7 @@ const CustomRoadmapNode = ({ data: rawData }) => {
             </div>
             {isDone ? (
               <div
-                className="w-5 h-5 rounded-full flex items-center justify-center"
+                className="w-5 h-5 rounded-md flex items-center justify-center"
                 style={{
                   background: "rgba(34,197,94,0.15)",
                   border: "1px solid rgba(34,197,94,0.35)",
@@ -200,10 +200,10 @@ const CustomRoadmapNode = ({ data: rawData }) => {
               </div>
             ) : (
               <div
-                className="w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold border"
+                className="w-5 h-5 rounded-md flex items-center justify-center text-[10px] font-bold border"
                 style={{
-                  backgroundColor: `${THEME.secondary}15`,
-                  borderColor: `${THEME.secondary}35`,
+                  backgroundColor: "rgba(255,255,255,0.08)",
+                  borderColor: "rgba(255,255,255,0.2)",
                   color: THEME.primary,
                 }}
               >
@@ -222,10 +222,10 @@ const CustomRoadmapNode = ({ data: rawData }) => {
           </div>
 
           <div
-            className="absolute -top-10 left-1/2 -translate-x-1/2 px-3 py-1 rounded-lg text-xs opacity-0 group-hover:opacity-100 transition-opacity duration-200 pointer-events-none whitespace-nowrap shadow-xl"
+            className="absolute -top-10 left-1/2 -translate-x-1/2 px-3 py-1 rounded-md text-xs opacity-0 group-hover:opacity-100 transition-opacity duration-200 pointer-events-none whitespace-nowrap shadow-xl"
             style={{
               background: "#1a1c20",
-              border: "1px solid rgba(255,255,255,0.1)",
+              border: "1px solid rgba(255,255,255,0.2)",
               color: "rgba(255,255,255,0.6)",
             }}
           >

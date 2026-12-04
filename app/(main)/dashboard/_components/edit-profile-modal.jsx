@@ -1,5 +1,6 @@
 "use client";
 import { useState, useRef, useEffect } from "react";
+import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { X, Plus, Loader2, Trash2, AlertTriangle } from "lucide-react";
 import { toast } from "sonner";
@@ -97,10 +98,10 @@ export function EditProfileModal({ open, onClose, initialData }) {
     }
   };
 
-  if (!open) return null;
+  if (!open || typeof document === "undefined") return null;
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
+  return createPortal(
+    <div className="fixed inset-0 z-50 !m-0 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
       <div className="w-full max-w-lg rounded-2xl border border-white/10 bg-[#0f1117] shadow-2xl shadow-black/50 flex flex-col max-h-[90vh]">
 
         {/* ── Header ─────────────────────────────────────────────────────────── */}
@@ -147,13 +148,13 @@ export function EditProfileModal({ open, onClose, initialData }) {
               {skills.map((skill, i) => (
                 <span
                   key={i}
-                  className="inline-flex items-center gap-1 rounded-full bg-primary/15 border border-primary/25 px-2.5 py-0.5 text-xs font-medium text-primary"
+                  className="inline-flex items-center gap-1 rounded-md bg-primary/15 border border-primary/25 px-2.5 py-0.5 text-xs font-medium text-primary"
                 >
                   {skill}
                   <button
                     type="button"
                     onClick={(e) => { e.stopPropagation(); removeSkill(i); }}
-                    className="rounded-full text-primary/60 hover:text-primary transition-colors"
+                    className="rounded-sm text-primary/60 hover:text-primary transition-colors"
                   >
                     <X className="h-3 w-3" />
                   </button>
@@ -272,6 +273,7 @@ export function EditProfileModal({ open, onClose, initialData }) {
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

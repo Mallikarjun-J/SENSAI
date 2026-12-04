@@ -13,20 +13,12 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import QuizResult from "./quiz-result";
 import { deleteAssessment } from "@/actions/interview";
 import { ConfirmDeleteDialog } from "@/components/confirm-delete-dialog";
 import { formatPlainText } from "@/lib/utils";
 
 export default function QuizList({ assessments }) {
   const router = useRouter();
-  const [selectedQuiz, setSelectedQuiz] = useState(null);
   const [deletingId, setDeletingId] = useState(null);
 
   const handleDeleteQuiz = async (id) => {
@@ -43,7 +35,6 @@ export default function QuizList({ assessments }) {
   };
 
   return (
-    <>
       <Card className={'border border-white/20'}>
         <CardHeader>
           <div className="flex items-center justify-between ">
@@ -66,7 +57,7 @@ export default function QuizList({ assessments }) {
               <Card
                 key={assessment.id}
                 className="cursor-pointer hover:bg-muted/80 transition-colors border border-white/20 relative"
-                onClick={() => setSelectedQuiz(assessment)}
+                onClick={() => router.push(`/interview/mock/${assessment.id}`)}
               >
                 {/* Delete button */}
                 <div className="absolute top-3 right-3 z-10" onClick={(e) => e.stopPropagation()}>
@@ -115,19 +106,5 @@ export default function QuizList({ assessments }) {
           </div>
         </CardContent>
       </Card>
-
-      <Dialog open={!!selectedQuiz} onOpenChange={() => setSelectedQuiz(null)}>
-        <DialogContent className="w-[95vw] sm:max-w-3xl md:max-w-4xl lg:max-w-5xl max-h-[90vh] overflow-y-auto bg-zinc-950 border border-white/10 p-4 sm:p-6 md:p-8">
-          <DialogHeader className="sr-only">
-            <DialogTitle>Quiz Results</DialogTitle>
-          </DialogHeader>
-          <QuizResult
-            result={selectedQuiz}
-            hideStartNew
-            onStartNew={() => router.push("/interview/mock")}
-          />
-        </DialogContent>
-      </Dialog>
-    </>
   );
 }

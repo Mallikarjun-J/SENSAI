@@ -11,7 +11,7 @@ import dayjs from "dayjs";
 import DetailedBreakdown from "./_components/detailed-breakdown";
 
 export const metadata = {
-  title: "Interview Feedback — SensAI",
+  title: "Interview Feedback - SensAI",
   description: "Your AI-powered interview performance feedback",
 };
 
@@ -33,7 +33,7 @@ export function getBadgeLabel(score) {
 
 function ScoreBadge({ score }) {
   return (
-    <Badge variant="outline" className={getBadgeClass(score)}>
+    <Badge variant="outline" className={`rounded-md ${getBadgeClass(score)}`}>
       {getBadgeLabel(score)}
     </Badge>
   );
@@ -76,7 +76,7 @@ function OverallGauge({ score }) {
 
   return (
     <svg viewBox="0 0 330 165" className="w-full">
-      <path d={arc} fill="none" stroke="#1a1d2e" strokeWidth="20" strokeLinecap="round" />
+      <path d={arc} fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth="20" strokeLinecap="round" />
       {zones.map((z, i) => {
         const start = z.from * T;
         const len   = (z.to - z.from) * T;
@@ -141,7 +141,7 @@ export default async function VoiceFeedbackPage({ params }) {
   const feedback = await getVoiceFeedbackByInterviewId({ interviewId: id, userId: dbUser.id });
   if (!feedback) redirect(`/interview/voice/${id}`);
 
-  // Parse bullet lists — handles |||, "1. 2. 3." numbered, or newline formats
+  // Parse bullet lists - handles |||, "1. 2. 3." numbered, or newline formats
   function parseBullets(str) {
     if (!str) return [];
     if (str.includes("|||"))
@@ -178,12 +178,17 @@ export default async function VoiceFeedbackPage({ params }) {
 
       {/* ── Header ─────────────────────────────────────────────────────── */}
       <div>
-        <Link href="/interview/voice">
-          <Button variant="link" className="gap-2 pl-0 text-muted-foreground -ml-2">
-            <ArrowLeft className="h-4 w-4" />
+        <Button
+          variant="outline"
+          size="sm"
+          asChild
+          className="w-fit gap-1.5 border-white/15 bg-white/[0.04] text-zinc-300 hover:bg-white/10 hover:text-white"
+        >
+          <Link href="/interview/voice">
+            <ArrowLeft className="h-3.5 w-3.5" />
             Back
-          </Button>
-        </Link>
+          </Link>
+        </Button>
         <h1 className="text-4xl font-bold text-white mt-1 capitalize">
           {interview.role} Feedback
         </h1>
@@ -198,7 +203,7 @@ export default async function VoiceFeedbackPage({ params }) {
       <div className="grid grid-cols-1 lg:grid-cols-5 gap-4">
 
         {/* Gauge card */}
-        <Card className="lg:col-span-2 border-white/10 bg-[#0c0e14]">
+        <Card className="lg:col-span-2 border-white/10 bg-white/[0.03]">
           <CardContent className="p-5 flex flex-col items-center gap-1">
             <p className="text-sm font-medium text-muted-foreground self-start">Overall Score</p>
             <OverallGauge score={feedback.totalScore} />

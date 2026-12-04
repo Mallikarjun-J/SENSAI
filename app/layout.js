@@ -1,19 +1,12 @@
 import { Inter } from "next/font/google";
 import "./globals.css";
 import { ThemeProvider } from "@/components/theme-provider";
-import Header from "@/components/header";
-import {
-  ClerkProvider,
-  SignInButton,
-  SignUpButton,
-  SignedIn,
-  SignedOut,
-  UserButton,
-} from "@clerk/nextjs";
+import { ClerkProvider } from "@clerk/nextjs";
 import { dark } from "@clerk/themes";
 import { Toaster } from "sonner";
 import ReactQueryProvider from "@/components/ReactQueryProvider";
 import { Analytics } from "@vercel/analytics/next"
+import { Agentation } from "agentation";
 
 const inter = Inter({ subsets: ["latin"] });
 
@@ -41,22 +34,15 @@ export default function RootLayout({ children }) {
             disableTransitionOnChange
           >
             <ReactQueryProvider>
-              {/* header */}
-              <Header />
-              <main className="min-h-screen">
-                {children}
-              </main>
+              {children}
               <Toaster richColors />
-
-              {/*footer*/}
-              <footer className="bg-muted/50 py-12">
-                <div className="container mx-auto px-12 text-center text-gray-200">
-                  <p>Made By MJ</p>
-                </div>
-              </footer>
             </ReactQueryProvider>
           </ThemeProvider>
               <Analytics/>
+              <>
+      {/* Your application */}
+      {<Agentation />}
+    </>
         </body>
       </html>
     </ClerkProvider>

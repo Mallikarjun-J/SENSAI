@@ -56,7 +56,7 @@ export async function POST(req) {
       { status: 500 }
     );
   } finally {
-    // ── Always release the lock — whether success, error, or rate limit ──────────
+    // ── Always release the lock - whether success, error, or rate limit ──────────
     await redis.del(lockKey);
   }
 }

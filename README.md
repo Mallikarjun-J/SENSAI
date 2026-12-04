@@ -48,7 +48,7 @@ Never commit `.env` or `.env.local` to version control. The `.gitignore` already
 ## ⚠️ Security
 
 > **If any secret was ever accidentally committed to git history, rotate it immediately.**  
-> Git history is permanent — even after deleting the file, the old value is still visible via `git log`.
+> Git history is permanent - even after deleting the file, the old value is still visible via `git log`.
 
 **What to rotate if previously exposed:**
 - Clerk Secret Key → [Clerk Dashboard](https://dashboard.clerk.com) → API Keys → Roll key
@@ -58,7 +58,7 @@ Never commit `.env` or `.env.local` to version control. The `.gitignore` already
 - UploadThing token → [UploadThing](https://uploadthing.com) → API Keys → Regenerate
 
 **Rules followed in this codebase:**
-- All secrets are in environment variables only — no hardcoded values in source code
+- All secrets are in environment variables only - no hardcoded values in source code
 - `LIVEKIT_API_KEY` and `LIVEKIT_API_SECRET` are server-side only (never `NEXT_PUBLIC_`)
 - `CLERK_SECRET_KEY` is server-side only
 - Only `NEXT_PUBLIC_LIVEKIT_URL` and `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` are browser-exposed (both are safe by design)

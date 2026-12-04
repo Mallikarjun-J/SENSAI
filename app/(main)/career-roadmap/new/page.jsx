@@ -7,7 +7,7 @@ import prisma from "@/lib/prisma";
 import CreateRoadmapForm from "./_components/create-roadmap-form";
 
 export const metadata = {
-  title: "New Career Roadmap — SensAI",
+  title: "New Career Roadmap - SensAI",
   description: "Generate your AI-powered career roadmap",
 };
 
@@ -19,7 +19,7 @@ export const metadata = {
 function industryToCareer(industry) {
   if (!industry) return "";
   const parts = industry.split("-");
-  // Drop the first segment (e.g. "tech", "finance") — keep the specialisation
+  // Drop the first segment (e.g. "tech", "finance") - keep the specialisation
   const specialisation = parts.slice(1).join(" ");
   return specialisation
     .split(" ")
@@ -43,15 +43,20 @@ export default async function NewRoadmapPage() {
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-2">
-        <Link href="/career-roadmap">
-          <Button variant="link" className="gap-2 pl-0">
-            <ArrowLeft className="h-4 w-4" />
+        <Button
+          variant="outline"
+          size="sm"
+          asChild
+          className="w-fit gap-1.5 border-white/15 bg-white/[0.04] text-zinc-300 hover:bg-white/10 hover:text-white"
+        >
+          <Link href="/career-roadmap">
+            <ArrowLeft className="h-3.5 w-3.5" />
             Back to Roadmaps
-          </Button>
-        </Link>
+          </Link>
+        </Button>
         <h1 className="text-4xl font-bold gradient-title">New Career Roadmap</h1>
         <p className="text-muted-foreground">
-          AI will generate a roadmap tailored to your profile — skills, experience, and career goal.
+          AI will generate a roadmap tailored to your profile - skills, experience, and career goal.
         </p>
       </div>
 

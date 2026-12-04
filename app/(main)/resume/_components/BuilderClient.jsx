@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useMutation } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
+  ArrowLeft,
   ChevronLeft,
   ChevronRight,
   FileText,
@@ -38,6 +39,7 @@ import { ResumePreview } from "./ResumePreview";
 import { TemplateSelector } from "./TemplateSelector";
 import { ColorPicker } from "./ColorPicker";
 import { FontSelector, getFontConfig } from "./FontSelector";
+import { Button } from "@/components/ui/button";
 
 const STEPS = [
   "Personal Info",
@@ -93,7 +95,7 @@ function printResume(data) {
   clone.style.width          = "210mm";
   clone.style.height         = "297mm";
 
-  // Copy the EXACT inline pt font-size set by ResumePreview — no auto-shrink
+  // Copy the EXACT inline pt font-size set by ResumePreview - no auto-shrink
   const cloneContent = clone.querySelector("[data-content]");
   if (cloneContent) {
     cloneContent.style.fontSize   = contentEl.style.fontSize; // e.g. "10.5pt"
@@ -171,11 +173,6 @@ export function BuilderClient({ resumeId, initial }) {
     () => true
   );
 
-  // ── Lock body scroll while builder is open (prevents underlying page scroll) ─
-  useEffect(() => {
-    document.body.style.overflow = 'hidden';
-    return () => { document.body.style.overflow = ''; };
-  }, []);
   const STEP_SCHEMAS = {
     0: [personalInfoSchema,    () => data.personalInfo   ?? {}],
     2: [experienceArraySchema, () => data.experience     ?? []],
@@ -203,26 +200,11 @@ export function BuilderClient({ resumeId, initial }) {
   const templateRef = useRef(null);
   const colorRef = useRef(null);
   const fontRef = useRef(null);
-  const backLinkRef = useRef(null);
-  const [formLeft, setFormLeft] = useState('1rem');
 
   // Local input state so typing doesn't fire preview updates on every keystroke
   const [fontSizeInput, setFontSizeInput] = useState(
     String((initial.fontScale && initial.fontScale > 2 ? initial.fontScale : 10.5).toFixed(1))
   );
-
-  // Sync form left edge with the ← Back link's rendered position
-  useEffect(() => {
-    const measure = () => {
-      if (!backLinkRef.current) return;
-      const rect = backLinkRef.current.getBoundingClientRect();
-      setFormLeft(rect.left + 'px');
-    };
-    measure();
-    const ro = new ResizeObserver(measure);
-    ro.observe(document.documentElement);
-    return () => ro.disconnect();
-  }, []);
 
   const update = (key, value) => setData((d) => ({ ...d, [key]: value }));
 
@@ -318,26 +300,22 @@ export function BuilderClient({ resumeId, initial }) {
 
   const progress = ((step + 1) / STEPS.length) * 100;
 
-  // Padding for sub-toolbar / progress / form area — use formLeft on desktop,
-  // plain px-4 (1rem) on mobile so content doesn't hug the bezel
-  const leftPad = isLg ? formLeft : '1rem';
-
   return (
-    <div
-      className="flex flex-col overflow-hidden bg-background"
-      style={{ position: 'fixed', top: '4rem', left: 0, right: 0, bottom: 0, zIndex: 40 }}
-    >
-      {/* ── ROW 1: Full-width top bar — Back (left) | .md PDF Save (right) ── */}
-      <div className="no-print shrink-0 border-b border-white/10">
-        <div className="container mx-auto flex items-center justify-between px-4 py-2.5">
-          <Link
-            ref={backLinkRef}
-            href="/resume"
-            className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors"
+    <div className="flex flex-col rounded-md border border-white/10 bg-zinc-950 -mt-4 -mb-16 lg:h-[calc(100vh-6rem)] lg:min-h-[560px]">
+      {/* ── ROW 1: Top bar - Back (left) | .md PDF Save (right) ── */}
+      <div className="no-print shrink-0 rounded-t-md border-b border-white/10">
+        <div className="w-full flex items-center justify-between px-4 sm:px-6 py-2.5">
+          <Button
+            variant="outline"
+            size="sm"
+            asChild
+            className="w-fit gap-1.5 border-white/15 bg-white/[0.04] text-zinc-300 hover:bg-white/10 hover:text-white"
           >
-            <ChevronLeft className="h-4 w-4" />
-            Back
-          </Link>
+            <Link href="/resume">
+              <ArrowLeft className="h-3.5 w-3.5" />
+              Back
+            </Link>
+          </Button>
 
           <div className="flex items-center gap-2">
             <button
@@ -378,8 +356,8 @@ export function BuilderClient({ resumeId, initial }) {
         </div>
       </div>
 
-      {/* ── Mobile-only tab switcher (Edit Form / Preview) — hidden on lg+ ── */}
-      <div className="no-print shrink-0 flex lg:hidden border-b border-white/10 bg-background">
+      {/* ── Mobile-only tab switcher (Edit Form / Preview) - hidden on lg+ ── */}
+      <div className="no-print shrink-0 flex lg:hidden border-b border-white/10 bg-zinc-950">
         <button
           type="button"
           onClick={() => setMobileTab("edit")}
@@ -407,21 +385,18 @@ export function BuilderClient({ resumeId, initial }) {
       </div>
 
       {/* ── Resizable body ── */}
-      <div ref={containerRef} className="flex min-h-0 flex-1 overflow-hidden">
+      <div ref={containerRef} className="flex flex-1 min-w-0 lg:min-h-0">
 
-        {/* LEFT PANEL — hidden on mobile when preview tab active */}
+        {/* LEFT PANEL - hidden on mobile when preview tab active */}
         <div
-          className={`no-print flex-col overflow-hidden border-r border-white/10 bg-background ${
+          className={`no-print min-w-0 flex-col lg:min-h-0 rounded-bl-md border-r border-white/10 bg-zinc-950 ${
             mobileTab === "preview" ? "hidden lg:flex" : "flex"
           }`}
           style={isLg ? { width: `${leftPct}%`, minWidth: MIN_WIDTH } : undefined}
         >
-          {/* ROW 2: Form sub-toolbar — Template/Accent/Font/Size (left) | Previous/Next (right) */}
-          <div
-            className="flex flex-wrap items-center justify-between gap-y-1 border-b border-white/10 py-2 shrink-0 pr-4"
-            style={{ paddingLeft: leftPad }}
-          >
-            <div className="flex flex-wrap items-center gap-2">
+          {/* ROW 2: Form sub-toolbar - Template/Accent/Font/Size (left) | Previous/Next (right) */}
+          <div className="flex flex-wrap items-center justify-between gap-1.5 border-b border-white/10 py-2 shrink-0 px-4 sm:px-5">
+            <div className="flex flex-wrap items-center gap-1.5">
               {/* Template picker */}
               <div className="relative" ref={templateRef}>
                 <button
@@ -431,7 +406,7 @@ export function BuilderClient({ resumeId, initial }) {
                     setShowColors(false);
                     setShowFonts(false);
                   }}
-                  className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/5 px-3 sm:px-4 py-1.5 text-sm hover:bg-white/10 transition-all"
+                  className="inline-flex h-9 items-center gap-1.5 rounded-md border border-white/20 bg-white/5 px-2.5 text-sm font-medium hover:bg-white/10 transition-all"
                 >
                   <LayoutTemplate className="h-4 w-4" />
                   Template
@@ -458,7 +433,7 @@ export function BuilderClient({ resumeId, initial }) {
                     setShowTemplates(false);
                     setShowFonts(false);
                   }}
-                  className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/5 px-3 sm:px-4 py-1.5 text-sm hover:bg-white/10 transition-all"
+                  className="inline-flex h-9 items-center gap-1.5 rounded-md border border-white/20 bg-white/5 px-2.5 text-sm font-medium hover:bg-white/10 transition-all"
                 >
                   <Palette className="h-4 w-4" />
                   Accent
@@ -482,7 +457,7 @@ export function BuilderClient({ resumeId, initial }) {
                     setShowTemplates(false);
                     setShowColors(false);
                   }}
-                  className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/5 px-3 sm:px-4 py-1.5 text-sm hover:bg-white/10 transition-all"
+                  className="inline-flex h-9 items-center gap-1.5 rounded-md border border-white/20 bg-white/5 px-2.5 text-sm font-medium hover:bg-white/10 transition-all"
                 >
                   <ALargeSmall className="h-4 w-4" />
                   Font
@@ -501,7 +476,7 @@ export function BuilderClient({ resumeId, initial }) {
               </div>
 
               {/* Font size controls */}
-              <div className="flex items-center gap-1 rounded-full border border-white/20 bg-white/5 px-1 py-0.5">
+              <div className="flex h-9 items-center gap-0.5 rounded-md border border-white/20 bg-white/5 px-0.5">
                 <button
                   type="button"
                   title="Decrease font size"
@@ -511,7 +486,7 @@ export function BuilderClient({ resumeId, initial }) {
                     update("fontScale", next);
                     setFontSizeInput(next.toFixed(1));
                   }}
-                  className="flex h-6 w-6 items-center justify-center rounded-full text-sm font-bold text-muted-foreground hover:bg-white/10 hover:text-foreground disabled:opacity-30 disabled:cursor-not-allowed transition-all"
+                  className="flex h-7 w-7 items-center justify-center rounded-sm text-sm font-bold text-muted-foreground hover:bg-white/10 hover:text-foreground disabled:opacity-30 disabled:cursor-not-allowed transition-all"
                 >
                   A<span className="text-[10px] leading-none">−</span>
                 </button>
@@ -529,7 +504,7 @@ export function BuilderClient({ resumeId, initial }) {
                     setFontSizeInput(clamped.toFixed(1));
                   }}
                   onKeyDown={(e) => e.key === "Enter" && e.target.blur()}
-                  className="w-[46px] bg-transparent text-center text-xs text-muted-foreground outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                  className="w-9 bg-transparent text-center text-xs text-muted-foreground outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
                 />
                 <button
                   type="button"
@@ -540,7 +515,7 @@ export function BuilderClient({ resumeId, initial }) {
                     update("fontScale", next);
                     setFontSizeInput(next.toFixed(1));
                   }}
-                  className="flex h-6 w-6 items-center justify-center rounded-full text-sm font-bold text-muted-foreground hover:bg-white/10 hover:text-foreground disabled:opacity-30 disabled:cursor-not-allowed transition-all"
+                  className="flex h-7 w-7 items-center justify-center rounded-sm text-sm font-bold text-muted-foreground hover:bg-white/10 hover:text-foreground disabled:opacity-30 disabled:cursor-not-allowed transition-all"
                 >
                   A<span className="text-[10px] leading-none">+</span>
                 </button>
@@ -548,12 +523,12 @@ export function BuilderClient({ resumeId, initial }) {
             </div>
 
             {/* Previous / Next */}
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1">
               <button
                 type="button"
                 disabled={step === 0}
                 onClick={() => setStep((s) => Math.max(0, s - 1))}
-                className="inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-sm text-muted-foreground hover:text-foreground hover:bg-white/10 disabled:opacity-30 disabled:cursor-not-allowed transition-all"
+                className="inline-flex h-9 items-center gap-1 rounded-md px-2 text-sm font-medium text-muted-foreground hover:text-foreground hover:bg-white/10 disabled:opacity-30 disabled:cursor-not-allowed transition-all"
               >
                 <ChevronLeft className="h-4 w-4" />
                 Previous
@@ -562,7 +537,7 @@ export function BuilderClient({ resumeId, initial }) {
                 type="button"
                 disabled={step === STEPS.length - 1}
                 onClick={handleNext}
-                className="inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-sm text-muted-foreground hover:text-foreground hover:bg-white/10 disabled:opacity-30 disabled:cursor-not-allowed transition-all"
+                className="inline-flex h-9 items-center gap-1 rounded-md px-2 text-sm font-medium text-muted-foreground hover:text-foreground hover:bg-white/10 disabled:opacity-30 disabled:cursor-not-allowed transition-all"
               >
                 Next
                 <ChevronRight className="h-4 w-4" />
@@ -570,11 +545,8 @@ export function BuilderClient({ resumeId, initial }) {
             </div>
           </div>
 
-          {/* Progress bar — starts at the same leftPad offset as the form content */}
-          <div
-            className="h-0.5 shrink-0 bg-white/10"
-            style={{ marginLeft: leftPad }}
-          >
+          {/* Progress bar - aligned with the form content */}
+          <div className="h-0.5 shrink-0 bg-white/10 mx-4 sm:mx-6">
             <div
               className="h-full bg-primary transition-all duration-300"
               style={{ width: `${progress}%` }}
@@ -582,21 +554,19 @@ export function BuilderClient({ resumeId, initial }) {
           </div>
 
           {/* Form area */}
-          <div
-            className="flex-1 overflow-y-auto py-5 pr-4"
-            style={{ paddingLeft: leftPad }}
-          >
+          <div className="flex-1 lg:min-h-0 lg:overflow-y-auto py-5 px-4 sm:px-6">
             <div className="mb-4 flex items-center justify-between gap-3">
               <h2 className="text-lg font-semibold">{STEPS[step]}</h2>
               {currentSectionKey && (
-                <button
+                <Button
                   type="button"
+                  variant="outline"
                   onClick={() => toggleSectionHidden(currentSectionKey)}
-                  className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium border transition-all ${
+                  className={
                     isCurrentHidden
-                      ? "border-amber-500/30 bg-amber-500/10 text-amber-400 hover:bg-amber-500/20"
-                      : "border-white/10 bg-white/5 text-muted-foreground hover:text-white hover:bg-white/10"
-                  }`}
+                      ? "bg-white text-black border-white hover:bg-white/90 hover:text-black"
+                      : "border-white/15 bg-white/5 text-muted-foreground hover:text-white hover:bg-white/10"
+                  }
                   title={
                     isCurrentHidden
                       ? "Click to show this section on your resume"
@@ -605,28 +575,28 @@ export function BuilderClient({ resumeId, initial }) {
                 >
                   {isCurrentHidden ? (
                     <>
-                      <EyeOff className="h-3.5 w-3.5" />
+                      <EyeOff className="h-4 w-4" />
                       <span>Hidden from resume</span>
                     </>
                   ) : (
                     <>
-                      <Eye className="h-3.5 w-3.5" />
+                      <Eye className="h-4 w-4" />
                       <span>Visible on resume</span>
                     </>
                   )}
-                </button>
+                </Button>
               )}
             </div>
 
             {isCurrentHidden && (
-              <div className="mb-4 flex items-center justify-between rounded-xl border border-amber-500/20 bg-amber-500/5 px-3.5 py-2.5 text-xs text-amber-300">
+              <div className="mb-4 flex items-center justify-between rounded-md border border-white/15 bg-white/[0.04] px-3.5 py-2.5 text-xs text-white">
                 <span>
                   This section is currently hidden and will not appear on your resume. Your inputs are safely preserved.
                 </span>
                 <button
                   type="button"
                   onClick={() => toggleSectionHidden(currentSectionKey)}
-                  className="ml-3 font-semibold underline hover:text-amber-200 shrink-0"
+                  className="ml-3 font-semibold text-white hover:text-white/80 cursor-pointer shrink-0"
                 >
                   Show section
                 </button>
@@ -701,28 +671,29 @@ export function BuilderClient({ resumeId, initial }) {
 
             <div className="mt-6 flex justify-end gap-3">
               {step < STEPS.length - 1 && (
-                <button
+                <Button
                   type="button"
+                  variant="outline"
                   onClick={handleNext}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-4 py-2.5 text-sm hover:bg-white/10 transition-all"
+                  className="border-white/15 bg-white/5 hover:bg-white/10"
                 >
                   Next
                   <ChevronRight className="h-4 w-4" />
-                </button>
+                </Button>
               )}
-              <button
+              <Button
                 type="button"
                 onClick={() => saveMut.mutate()}
                 disabled={saveMut.isPending}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-emerald-500 disabled:opacity-60 transition-all shadow-md"
+                className="bg-white text-black hover:bg-white/90"
               >
                 {saveMut.isPending ? "Saving…" : "Save Changes"}
-              </button>
+              </Button>
             </div>
           </div>
         </div>
 
-        {/* DRAG HANDLE — desktop only */}
+        {/* DRAG HANDLE - desktop only */}
         <div
           onMouseDown={onMouseDown}
           className="group relative hidden lg:flex w-1.5 shrink-0 cursor-col-resize items-center justify-center bg-white/10 hover:bg-primary/50 transition-colors"
@@ -731,9 +702,9 @@ export function BuilderClient({ resumeId, initial }) {
           <div className="h-8 w-0.5 rounded-full bg-white/30 group-hover:bg-primary/80 transition-colors" />
         </div>
 
-        {/* RIGHT PANEL — hidden on mobile when edit tab active */}
+        {/* RIGHT PANEL - hidden on mobile when edit tab active */}
         <div
-          className={`flex-1 overflow-y-auto bg-muted/20 p-4 sm:p-6 ${
+          className={`flex-1 min-w-0 lg:min-h-0 lg:overflow-y-auto rounded-br-md bg-muted/20 p-4 sm:p-6 ${
             mobileTab === "edit" ? "hidden lg:block" : "block"
           }`}
         >

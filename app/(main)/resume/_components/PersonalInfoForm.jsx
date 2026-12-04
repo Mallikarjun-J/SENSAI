@@ -16,7 +16,7 @@ const CROP_PX = 280; // crop preview circle diameter
 const OUT_PX  = 300; // saved output size
 
 const BASE_INPUT =
-  "w-full rounded-xl border bg-white/5 px-3.5 py-2.5 text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-2 transition-all";
+  "w-full rounded-md border bg-white/5 px-3.5 py-2.5 text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-2 transition-all";
 
 const inputCls = (hasErr) =>
   `${BASE_INPUT} ${hasErr ? "border-red-500/50 focus:ring-red-500/30" : "border-white/10 focus:ring-primary/50"}`;
@@ -35,9 +35,9 @@ function normalizeLinks(pi) {
   if (Array.isArray(pi?.links)) return pi.links;
   const migrated = [];
   if (pi?.link1Label?.trim() || pi?.link1Url?.trim())
-    migrated.push({ id: crypto.randomUUID(), label: pi.link1Label ?? "", url: pi.link1Url ?? "" });
+    migrated.push({ id: "legacy-link-1", label: pi.link1Label ?? "", url: pi.link1Url ?? "" });
   if (pi?.link2Label?.trim() || pi?.link2Url?.trim())
-    migrated.push({ id: crypto.randomUUID(), label: pi.link2Label ?? "", url: pi.link2Url ?? "" });
+    migrated.push({ id: "legacy-link-2", label: pi.link2Label ?? "", url: pi.link2Url ?? "" });
   return migrated;
 }
 
@@ -311,9 +311,25 @@ export function PersonalInfoForm({ value, onChange, validateTrigger = 0 }) {
   const err = (key) => (touched[key] ? errors[key] : null);
 
   const addLink    = () => setLinks([...links, { id: crypto.randomUUID(), label: "", url: "" }]);
-  const removeLink = (id) => setLinks(links.filter((l) => l.id !== id));
-  const updateLink = (id, field, val) =>
-    setLinks(links.map((l) => (l.id === id ? { ...l, [field]: val } : l)));
+  const removeLink = (idx) => {
+    const nextLinks = links.filter((_, i) => i !== idx);
+    onChange({
+      ...v,
+      links: nextLinks,
+      link1Label: undefined,
+      link1Url: undefined,
+      link2Label: undefined,
+      link2Url: undefined,
+    });
+    setTouched((prev) =>
+      Object.fromEntries(Object.entries(prev).filter(([k]) => !k.startsWith("links.")))
+    );
+    setErrors((prev) =>
+      Object.fromEntries(Object.entries(prev).filter(([k]) => !k.startsWith("links.")))
+    );
+  };
+  const updateLink = (idx, field, val) =>
+    setLinks(links.map((l, i) => (i === idx ? { ...l, [field]: val } : l)));
 
   // Photo upload → open crop dialog
   const handlePhotoChange = (e) => {
@@ -355,7 +371,7 @@ export function PersonalInfoForm({ value, onChange, validateTrigger = 0 }) {
       )}
 
       {/* ── Profile Photo ── */}
-      <div className="flex items-center gap-5 rounded-xl border border-white/10 bg-white/[0.02] p-4">
+      <div className="flex items-center gap-5 rounded-md border border-white/10 bg-white/[0.02] p-4">
         {/* Preview */}
         <div className="relative shrink-0">
           {v.photo ? (
@@ -399,18 +415,20 @@ export function PersonalInfoForm({ value, onChange, validateTrigger = 0 }) {
             onChange={handlePhotoChange}
           />
           <div className="flex gap-2">
-            <button
+            <Button
               type="button"
+              variant="outline"
               onClick={() => photoInputRef.current?.click()}
-              className="inline-flex items-center gap-1.5 rounded-md border border-white/20 bg-white/5 px-3 py-1.5 text-sm hover:bg-white/10 transition-all"
+              className="border-white/20 bg-white/5 hover:bg-white/10"
             >
-              <Upload className="h-3.5 w-3.5" />
+              <Upload className="h-4 w-4" />
               {v.photo ? "Change Photo" : "Upload Photo"}
-            </button>
+            </Button>
             {/* Re-crop existing photo */}
             {v.photo && (
-              <button
+              <Button
                 type="button"
+                variant="outline"
                 onClick={() => {
                   // Re-open crop dialog with the stored base64
                   const img = new Image();
@@ -418,10 +436,10 @@ export function PersonalInfoForm({ value, onChange, validateTrigger = 0 }) {
                     setCropData({ src: v.photo, natW: img.naturalWidth, natH: img.naturalHeight });
                   img.src = v.photo;
                 }}
-                className="inline-flex items-center gap-1.5 rounded-md border border-white/20 bg-white/5 px-3 py-1.5 text-sm hover:bg-white/10 transition-all"
+                className="border-white/20 bg-white/5 hover:bg-white/10"
               >
                 Adjust
-              </button>
+              </Button>
             )}
           </div>
         </div>
@@ -493,18 +511,18 @@ export function PersonalInfoForm({ value, onChange, validateTrigger = 0 }) {
       <div className="space-y-3 pt-1">
         <div className="flex items-center justify-between">
           <p className="text-sm font-medium text-muted-foreground">Custom Links</p>
-          <button
+          <Button
             type="button"
             onClick={addLink}
-            className="inline-flex items-center gap-1.5 border border-primary/30 bg-primary/10 px-3 py-1 text-xs font-medium text-primary hover:bg-primary/20 transition-all rounded-md"
+            className="bg-white text-black hover:bg-white/90"
           >
-            <Plus className="h-3 w-3" /> Add Link
-          </button>
+            <Plus className="h-4 w-4" /> Add Link
+          </Button>
         </div>
 
         {links.length === 0 && (
           <p className="text-xs text-muted-foreground/60 text-center py-2">
-            No links yet — click &ldquo;Add Link&rdquo; to add LinkedIn, GitHub, Portfolio, etc.
+            No links yet - click &ldquo;Add Link&rdquo; to add LinkedIn, GitHub, Portfolio, etc.
           </p>
         )}
 
@@ -519,7 +537,7 @@ export function PersonalInfoForm({ value, onChange, validateTrigger = 0 }) {
                 value={link.label}
                 placeholder={idx === 0 ? "LinkedIn" : idx === 1 ? "GitHub" : "Portfolio"}
                 className={inputCls(!!err(`links.${idx}.label`))}
-                onChange={(e) => updateLink(link.id, "label", e.target.value)}
+                onChange={(e) => updateLink(idx, "label", e.target.value)}
                 onBlur={() => handleLinkBlur(idx, "label")}
               />
               <FieldError msg={err(`links.${idx}.label`)} />
@@ -536,15 +554,15 @@ export function PersonalInfoForm({ value, onChange, validateTrigger = 0 }) {
                     : "yourportfolio.dev"
                 }
                 className={inputCls(!!err(`links.${idx}.url`))}
-                onChange={(e) => updateLink(link.id, "url", e.target.value)}
+                onChange={(e) => updateLink(idx, "url", e.target.value)}
                 onBlur={() => handleLinkBlur(idx, "url")}
               />
               <FieldError msg={err(`links.${idx}.url`)} />
             </div>
             <button
               type="button"
-              onClick={() => removeLink(link.id)}
-              className="mt-6 flex h-[42px] w-[42px] items-center justify-center rounded-xl border border-red-500/20 text-red-400/60 hover:text-red-400 hover:bg-red-400/10 hover:border-red-400/30 transition-all shrink-0"
+              onClick={() => removeLink(idx)}
+              className="mt-6 flex h-[42px] w-[42px] items-center justify-center rounded-md border border-red-500/20 text-red-400/60 hover:text-red-400 hover:bg-red-400/10 hover:border-red-400/30 transition-all shrink-0"
               title="Remove link"
             >
               <Trash2 className="h-4 w-4" />

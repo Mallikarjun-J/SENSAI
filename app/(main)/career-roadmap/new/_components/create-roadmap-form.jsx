@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Sparkles, Loader2, Map, ArrowRight, User, X } from "lucide-react";
+import { Loader2, Map, ArrowRight, User, X } from "lucide-react";
 
 const SUGGESTIONS = [
   "Full Stack Developer",
@@ -23,6 +23,7 @@ export default function CreateRoadmapForm({ suggestedCareer = "", userSkills = [
   const [career, setCareer] = useState(suggestedCareer);
   const [loading, setLoading] = useState(false);
   const [step, setStep] = useState("idle");
+  const [showAllSkills, setShowAllSkills] = useState(false);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -74,66 +75,61 @@ export default function CreateRoadmapForm({ suggestedCareer = "", userSkills = [
   const hasProfile = suggestedCareer || userSkills.length > 0 || userExperience > 0;
 
   return (
-    <div className="w-full max-w-2xl mx-auto space-y-5">
-
-      {/* Profile context card — only shown if we have profile data */}
-      {hasProfile && (
-        <div
-          className="rounded-2xl border p-5 space-y-3"
-          style={{
-            background: "rgba(167,139,250,0.06)",
-            borderColor: "rgba(167,139,250,0.2)",
-          }}
-        >
-          <div className="flex items-center gap-2">
-            <User className="h-4 w-4" style={{ color: "#a78bfa" }} />
-            <p className="text-sm font-semibold" style={{ color: "#a78bfa" }}>
-              Based on your profile
-            </p>
-          </div>
-
-          <div className="grid gap-2 text-sm">
-            {suggestedCareer && (
-              <div className="flex items-center gap-2 text-white/70">
-                <span className="text-white/30 text-xs w-20 flex-shrink-0">Career</span>
-                <span className="font-medium text-white">{suggestedCareer}</span>
+    <div className="w-full max-w-2xl mx-auto">
+      {/* Unified form card with integrated profile context header */}
+      <div className="rounded-2xl border border-white/10 bg-gradient-to-b from-[#1A1C20] to-[#08090D] overflow-hidden">
+        {hasProfile && (
+          <div className="border-b border-white/10 bg-white/[0.03] px-6 sm:px-8 py-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <User className="h-4 w-4 text-white" />
+                <p className="text-sm font-semibold text-white">
+                  Based on your profile
+                </p>
               </div>
-            )}
-            {userExperience > 0 && (
-              <div className="flex items-center gap-2 text-white/70">
-                <span className="text-white/30 text-xs w-20 flex-shrink-0">Experience</span>
-                <span>{userExperience} year{userExperience === 1 ? "" : "s"}</span>
-              </div>
-            )}
-            {userSkills.length > 0 && (
-              <div className="flex items-start gap-2 text-white/70">
-                <span className="text-white/30 text-xs w-20 flex-shrink-0 mt-0.5">Skills</span>
-                <div className="flex flex-wrap gap-1.5">
-                  {userSkills.slice(0, 8).map((s) => (
-                    <span
-                      key={s}
-                      className="px-2 py-0.5 rounded-full text-xs"
-                      style={{
-                        background: "rgba(167,139,250,0.15)",
-                        color: "#c4b5fd",
-                      }}
-                    >
-                      {s}
+              {(suggestedCareer || userExperience > 0) && (
+                <div className="flex flex-wrap items-center gap-2 text-xs text-white/70">
+                  {suggestedCareer && (
+                    <span>
+                      <span className="text-white/40 mr-1">Career:</span>
+                      <span className="font-medium text-white">{suggestedCareer}</span>
                     </span>
-                  ))}
-                  {userSkills.length > 8 && (
-                    <span className="text-xs text-white/30">+{userSkills.length - 8} more</span>
+                  )}
+                  {suggestedCareer && userExperience > 0 && (
+                    <span className="text-white/30">·</span>
+                  )}
+                  {userExperience > 0 && (
+                    <span>{userExperience} yr{userExperience === 1 ? "" : "s"} exp</span>
                   )}
                 </div>
+              )}
+            </div>
+
+            {userSkills.length > 0 && (
+              <div className="flex flex-wrap items-center gap-1.5">
+                {(showAllSkills ? userSkills : userSkills.slice(0, 8)).map((s) => (
+                  <span
+                    key={s}
+                    className="px-2 py-0.5 rounded-md border border-white/15 bg-white/10 text-xs text-white"
+                  >
+                    {s}
+                  </span>
+                ))}
+                {userSkills.length > 8 && (
+                  <button
+                    type="button"
+                    onClick={() => setShowAllSkills((prev) => !prev)}
+                    className="px-2 py-0.5 rounded-md border border-white/15 bg-white/[0.04] hover:bg-white/10 text-xs text-white/70 hover:text-white cursor-pointer transition-colors"
+                  >
+                    {showAllSkills ? "Show less" : `+${userSkills.length - 8} more`}
+                  </button>
+                )}
               </div>
             )}
           </div>
-        </div>
-      )}
+        )}
 
-      {/* Form card */}
-      <div className="rounded-2xl border border-white/10 bg-gradient-to-b from-[#1A1C20] to-[#08090D] p-8 space-y-6">
-        <form onSubmit={handleSubmit} className="space-y-6">
+        <form onSubmit={handleSubmit} className="p-6 sm:p-8 space-y-6">
 
           {/* Career input */}
           <div className="space-y-2">
@@ -149,7 +145,7 @@ export default function CreateRoadmapForm({ suggestedCareer = "", userSkills = [
                 onChange={(e) => setCareer(e.target.value)}
                 placeholder="e.g. Full Stack Developer"
                 disabled={loading}
-                className="w-full rounded-xl bg-white/5 border border-white/10 focus:border-purple-500/50 outline-none px-4 py-3.5 pr-10 text-white text-sm placeholder:text-muted-foreground transition-colors disabled:opacity-50"
+                className="w-full rounded-xl bg-white/5 border border-white/10 focus:border-white/30 outline-none px-4 py-3.5 pr-10 text-white text-sm placeholder:text-muted-foreground transition-colors disabled:opacity-50"
                 autoComplete="off"
                 autoFocus
               />
@@ -167,10 +163,9 @@ export default function CreateRoadmapForm({ suggestedCareer = "", userSkills = [
               <button
                 type="button"
                 onClick={() => setCareer(suggestedCareer)}
-                className="text-xs hover:underline transition-colors"
-                style={{ color: "rgba(167,139,250,0.7)" }}
+                className="text-xs text-white/70 hover:text-white cursor-pointer transition-colors"
               >
-                ← Use my profile career: {suggestedCareer}
+                Use my profile career: {suggestedCareer}
               </button>
             )}
           </div>
@@ -185,7 +180,7 @@ export default function CreateRoadmapForm({ suggestedCareer = "", userSkills = [
                   type="button"
                   disabled={loading}
                   onClick={() => setCareer(s)}
-                  className="px-3 py-1.5 rounded-full text-xs transition-all border cursor-pointer disabled:opacity-40 text-white/50 hover:text-white/80"
+                  className="px-3 py-1.5 rounded-md text-xs transition-all border cursor-pointer disabled:opacity-40 text-white/50 hover:text-white/80"
                   style={{
                     background: "rgba(255,255,255,0.04)",
                     borderColor: "rgba(255,255,255,0.1)",
@@ -199,15 +194,9 @@ export default function CreateRoadmapForm({ suggestedCareer = "", userSkills = [
 
           {/* Loading status */}
           {loading && stepLabel && (
-            <div
-              className="flex items-center gap-3 px-4 py-3 rounded-xl"
-              style={{
-                background: "rgba(167,139,250,0.08)",
-                border: "1px solid rgba(167,139,250,0.2)",
-              }}
-            >
-              <Loader2 className="h-4 w-4 animate-spin flex-shrink-0" style={{ color: "#a78bfa" }} />
-              <p className="text-sm" style={{ color: "#a78bfa" }}>{stepLabel}</p>
+            <div className="flex items-center gap-3 px-4 py-3 rounded-xl border border-white/15 bg-white/[0.05]">
+              <Loader2 className="h-4 w-4 animate-spin flex-shrink-0 text-white" />
+              <p className="text-sm text-white">{stepLabel}</p>
             </div>
           )}
 
@@ -215,12 +204,12 @@ export default function CreateRoadmapForm({ suggestedCareer = "", userSkills = [
             id="generate-roadmap-submit"
             type="submit"
             disabled={loading}
-            className="w-full min-h-12 font-bold text-base gap-2"
+            className="w-full min-h-12 rounded-xl font-bold text-base gap-2"
           >
             {loading ? (
               <><Loader2 className="h-4 w-4 animate-spin" />Building Roadmap…</>
             ) : (
-              <><Sparkles className="h-4 w-4" />Generate My Roadmap <ArrowRight className="h-4 w-4" /></>
+              <><Map className="h-4 w-4" />Generate My Roadmap <ArrowRight className="h-4 w-4" /></>
             )}
           </Button>
 

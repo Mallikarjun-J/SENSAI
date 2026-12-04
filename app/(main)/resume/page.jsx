@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { FileUp, FileText } from "lucide-react";
 import { UploadButton } from "@/lib/uploadthing";
 import {
   getUserResumes,
@@ -15,7 +16,7 @@ import { ConfirmDeleteDialog } from "@/components/confirm-delete-dialog";
 
 function EmptyState({ onCreate }) {
   return (
-    <div className="flex min-h-[400px] flex-col items-center justify-center rounded-2xl border border-dashed border-white/15 bg-white/[0.02] text-center">
+    <div className="flex min-h-[400px] flex-col items-center justify-center rounded-md border border-dashed border-white/15 bg-white/[0.02] text-center">
       <div className="mb-4 rounded-full bg-primary/10 p-5">
         <svg className="h-9 w-9 text-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
@@ -25,7 +26,7 @@ function EmptyState({ onCreate }) {
       <p className="mb-5 text-sm text-muted-foreground">Create your first resume or import an existing one.</p>
       <button
         onClick={onCreate}
-        className="inline-flex items-center gap-2 rounded-lg bg-primary px-5 py-2.5 text-sm font-medium text-primary-foreground hover:bg-primary/90 transition-all"
+        className="inline-flex items-center gap-2 rounded-md bg-primary px-5 py-2.5 text-sm font-medium text-primary-foreground hover:bg-primary/90 transition-all"
       >
         <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
@@ -57,7 +58,7 @@ function ResumeCard({ resume, onDelete, onRename }) {
   };
 
   return (
-    <div className="group flex flex-col overflow-hidden rounded-2xl border border-white/10 bg-white/[0.03] hover:border-primary/40 hover:bg-white/[0.05] transition-all duration-200">
+    <div className="group flex flex-col overflow-hidden rounded-md border border-white/10 bg-white/[0.03] hover:border-primary/40 hover:bg-white/[0.05] transition-all duration-200">
       {/* Color bar */}
       <div className="h-1.5 w-full" style={{ background: resume.ascentColor ?? "#a78bfa" }} />
 
@@ -82,7 +83,7 @@ function ResumeCard({ resume, onDelete, onRename }) {
         )}
 
         <div className="mt-2 flex items-center gap-2">
-          <span className={`text-xs px-2 py-0.5 rounded-full border font-medium ${templateColors[resume.template] ?? templateColors.classic}`}>
+          <span className={`text-xs px-2 py-0.5 rounded-md border font-medium ${templateColors[resume.template] ?? templateColors.classic}`}>
             {resume.template ?? "classic"}
           </span>
           <span className="text-xs text-muted-foreground">
@@ -94,7 +95,7 @@ function ResumeCard({ resume, onDelete, onRename }) {
       <div className="flex items-center gap-2 border-t border-white/10 bg-white/[0.02] px-4 py-3">
         <button
           onClick={() => router.push(`resume/builder/${resume.id}`)}
-          className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-lg bg-primary/10 border border-primary/25 px-3 py-2 text-sm font-medium text-primary hover:bg-primary/20 transition-all"
+          className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-md bg-primary/10 border border-primary/25 px-3 py-2 text-sm font-medium text-primary hover:bg-primary/20 transition-all"
         >
           <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
@@ -103,7 +104,7 @@ function ResumeCard({ resume, onDelete, onRename }) {
         </button>
         <button
           onClick={() => setEditing(true)}
-          className="rounded-lg border border-white/10 bg-white/5 p-2 text-muted-foreground hover:text-foreground hover:bg-white/10 transition-all"
+          className="rounded-md border border-white/10 bg-white/5 p-2 text-muted-foreground hover:text-foreground hover:bg-white/10 transition-all"
           title="Rename"
         >
           <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -113,7 +114,7 @@ function ResumeCard({ resume, onDelete, onRename }) {
         <ConfirmDeleteDialog
           trigger={
             <button
-              className="rounded-lg border border-white/10 bg-white/5 p-2 text-muted-foreground hover:text-red-400 hover:border-red-400/30 hover:bg-red-400/10 transition-all"
+              className="rounded-md border border-white/10 bg-white/5 p-2 text-muted-foreground hover:text-red-400 hover:border-red-400/30 hover:bg-red-400/10 transition-all"
               title="Delete"
             >
               <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -224,7 +225,7 @@ export default function ResumePage() {
         <div className="flex gap-2">
           <button
             onClick={() => { setImportOpen(true); setImportTab("pdf"); }}
-            className="inline-flex items-center gap-2 rounded-lg border border-white/15 bg-white/5 px-4 py-2 text-sm font-medium hover:bg-white/10 transition-all"
+            className="inline-flex items-center gap-2 rounded-md border border-white/15 bg-white/5 px-4 py-2 text-sm font-medium hover:bg-white/10 transition-all"
           >
             <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
@@ -233,7 +234,7 @@ export default function ResumePage() {
           </button>
           <button
             onClick={() => setCreateOpen(true)}
-            className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 transition-all"
+            className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 transition-all"
           >
             <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
@@ -247,7 +248,7 @@ export default function ResumePage() {
       {isLoading ? (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {[1, 2, 3].map((i) => (
-            <div key={i} className="h-44 animate-pulse rounded-2xl border border-white/10 bg-white/5" />
+            <div key={i} className="h-44 animate-pulse rounded-md border border-white/10 bg-white/5" />
           ))}
         </div>
       ) : resumes.length === 0 ? (
@@ -264,7 +265,7 @@ export default function ResumePage() {
           ))}
           <button
               onClick={() => setCreateOpen(true)}
-              className="flex min-h-[160px] flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-white/15 text-muted-foreground hover:border-primary/40 hover:text-primary hover:bg-white/[0.02] transition-all group"
+              className="flex min-h-[160px] flex-col items-center justify-center gap-2 rounded-md border border-dashed border-white/15 text-muted-foreground hover:border-primary/40 hover:text-primary hover:bg-white/[0.02] transition-all group"
             >
               <div className="rounded-full border border-white/15 p-3 group-hover:border-primary/40 transition-all">
                 <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -278,8 +279,8 @@ export default function ResumePage() {
 
       {/* ── CREATE MODAL ── */}
       {createOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-          <div className="w-full max-w-md rounded-2xl border border-white/15 bg-background p-6 shadow-2xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+          <div className="w-full max-w-md rounded-2xl border border-white/15 bg-zinc-950 text-white p-6 shadow-2xl">
             <h2 className="mb-4 text-lg font-semibold">Create New Resume</h2>
             <form onSubmit={(e) => { e.preventDefault(); createMut.mutate(); }} className="space-y-4">
               <div className="space-y-1.5">
@@ -289,15 +290,15 @@ export default function ResumePage() {
                   autoFocus
                   value={newTitle}
                   onChange={(e) => setNewTitle(e.target.value)}
-                  placeholder="e.g. Frontend Developer — Google"
+                  placeholder="e.g. Frontend Developer - Google"
                   className="w-full rounded-md border border-white/10 bg-white/5 px-3 py-2.5 text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all"
                 />
               </div>
               <div className="flex gap-2 pt-1">
-                <button type="button" onClick={() => setCreateOpen(false)} className="flex-1 rounded-lg border border-white/15 bg-white/5 py-2.5 text-sm hover:bg-white/10 transition-all">
+                <button type="button" onClick={() => setCreateOpen(false)} className="flex-1 rounded-md border border-white/15 bg-white/5 py-2.5 text-sm hover:bg-white/10 transition-all">
                   Cancel
                 </button>
-                <button type="submit" disabled={createMut.isPending || !newTitle.trim()} className="flex-1 rounded-lg bg-primary py-2.5 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50 transition-all">
+                <button type="submit" disabled={createMut.isPending || !newTitle.trim()} className="flex-1 rounded-md bg-primary py-2.5 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50 transition-all">
                   {createMut.isPending ? "Creating…" : "Create"}
                 </button>
               </div>
@@ -308,11 +309,11 @@ export default function ResumePage() {
 
       {/* ── IMPORT MODAL ── */}
       {importOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-          <div className="w-full max-w-lg rounded-2xl border border-white/15 bg-background p-6 shadow-2xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+          <div className="w-full max-w-lg rounded-2xl border border-white/15 bg-zinc-950 text-white p-6 shadow-2xl">
             <div className="mb-5 flex items-center justify-between">
               <h2 className="text-lg font-semibold">Import Resume</h2>
-              <button onClick={() => setImportOpen(false)} className="rounded-lg p-1.5 text-muted-foreground hover:text-foreground hover:bg-white/10 transition-all">
+              <button onClick={() => setImportOpen(false)} className="rounded-md p-1.5 text-muted-foreground hover:text-foreground hover:bg-white/10 transition-all">
                 <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
                 </svg>
@@ -320,18 +321,20 @@ export default function ResumePage() {
             </div>
 
             {/* Tabs */}
-            <div className="mb-5 flex rounded-lg border border-white/10 bg-white/5 p-1 gap-1">
+            <div className="mb-5 flex rounded-md border border-white/10 bg-white/5 p-1 gap-1">
               <button
                 onClick={() => setImportTab("pdf")}
-                className={`flex-1 rounded-md py-2 text-sm font-medium transition-all ${importTab === "pdf" ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
+                className={`flex-1 inline-flex items-center justify-center gap-2 rounded-md py-2 text-sm font-medium transition-all ${importTab === "pdf" ? "bg-white text-black shadow-sm" : "text-zinc-400 hover:text-white"}`}
               >
-                📄 Upload PDF
+                <FileUp className="h-4 w-4" />
+                Upload PDF
               </button>
               <button
                 onClick={() => setImportTab("text")}
-                className={`flex-1 rounded-md py-2 text-sm font-medium transition-all ${importTab === "text" ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
+                className={`flex-1 inline-flex items-center justify-center gap-2 rounded-md py-2 text-sm font-medium transition-all ${importTab === "text" ? "bg-white text-black shadow-sm" : "text-zinc-400 hover:text-white"}`}
               >
-                📋 Paste Text
+                <FileText className="h-4 w-4" />
+                Paste Text
               </button>
             </div>
 
@@ -351,11 +354,11 @@ export default function ResumePage() {
                   <div className="rounded-xl border border-dashed border-white/20 bg-white/[0.02] p-6 text-center">
                     {pdfFile ? (
                       <div className="flex items-center justify-center gap-3">
-                        <svg className="h-8 w-8 text-green-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <svg className="h-8 w-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
                         </svg>
                         <div className="text-left">
-                          <p className="text-sm font-medium text-green-400">PDF ready</p>
+                          <p className="text-sm font-medium text-white">PDF ready</p>
                           <p className="text-xs text-muted-foreground truncate max-w-48">{pdfName}</p>
                         </div>
                         <button
@@ -373,7 +376,7 @@ export default function ResumePage() {
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
                         </svg>
                         <p className="mb-3 text-sm text-muted-foreground">Pick your existing resume PDF (max 4 MB)</p>
-                        <label className="cursor-pointer inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 transition-all">
+                        <label className="cursor-pointer inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 transition-all">
                           <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
                           </svg>
@@ -386,7 +389,7 @@ export default function ResumePage() {
                               const f = e.target.files?.[0];
                               if (!f) return;
                               if (f.size > 4 * 1024 * 1024) {
-                                toast.error("File too large — max 4 MB");
+                                toast.error("File too large - max 4 MB");
                                 e.target.value = "";
                                 return;
                               }
@@ -401,7 +404,7 @@ export default function ResumePage() {
                   <button
                     disabled={!pdfFile || importPdfMut.isPending}
                     onClick={() => importPdfMut.mutate()}
-                    className="w-full rounded-lg bg-primary py-2.5 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-40 disabled:cursor-not-allowed transition-all"
+                    className="w-full rounded-md bg-primary py-2.5 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-40 disabled:cursor-not-allowed transition-all"
                   >
                     {importPdfMut.isPending ? "Parsing PDF with AI…" : "Import & Parse PDF"}
                   </button>
@@ -421,7 +424,7 @@ export default function ResumePage() {
                   <button
                     disabled={!resumeText.trim() || importTextMut.isPending}
                     onClick={() => importTextMut.mutate()}
-                    className="w-full rounded-lg bg-primary py-2.5 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-40 disabled:cursor-not-allowed transition-all"
+                    className="w-full rounded-md bg-primary py-2.5 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-40 disabled:cursor-not-allowed transition-all"
                   >
                     {importTextMut.isPending ? "Parsing with AI…" : "Import & Parse Text"}
                   </button>

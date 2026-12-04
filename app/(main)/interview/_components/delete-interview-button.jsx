@@ -28,7 +28,7 @@ export default function DeleteInterviewButton({ interviewId, role }) {
       trigger={
         <button
           disabled={loading}
-          className="w-8 h-8 rounded-lg border border-white/10 bg-background flex items-center justify-center text-muted-foreground hover:text-red-400 hover:border-red-500/30 transition-colors disabled:opacity-50"
+          className="w-8 h-8 rounded-md border border-white/10 bg-background flex items-center justify-center text-muted-foreground hover:text-red-400 hover:border-red-500/30 transition-colors disabled:opacity-50"
           title="Delete interview"
         >
           {loading ? (

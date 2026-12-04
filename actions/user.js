@@ -30,7 +30,7 @@ export async function updateUser(data) {
         if (!industryInsight) {
           const insights = await generateAIInsights(data.industry);
 
-          // F-009: Destructure only the known schema fields — never spread raw AI
+          // F-009: Destructure only the known schema fields - never spread raw AI
           // object into Prisma (prompt-injection defence).
           const {
             salaryRanges,
@@ -158,7 +158,7 @@ export async function updateUserProfile({ experience, skills, bio }) {
   return { success: true };
 }
 
-/* ── AI normalization — called when modal opens ───────────────────────────── */
+/* ── AI normalization - called when modal opens ───────────────────────────── */
 export async function normalizeSkillTitles(rawTitles = []) {
   if (!rawTitles.length) return { recognized: [], skipped: [] };
 
@@ -179,10 +179,10 @@ export async function normalizeSkillTitles(rawTitles = []) {
 
     const aiResult = await model.generateContent(
       `You are a technical recruiter extracting resume-worthy skills.
-Given roadmap step titles, return the industry-standard skill name ONLY if it is a specific, concrete technology, tool, programming language, framework, library, or platform — something that appears as a skill on a LinkedIn profile or CV.
+Given roadmap step titles, return the industry-standard skill name ONLY if it is a specific, concrete technology, tool, programming language, framework, library, or platform - something that appears as a skill on a LinkedIn profile or CV.
 
 INCLUDE examples: Git, Docker, React, Python, PostgreSQL, AWS, TypeScript, MongoDB, Redis
-EXCLUDE examples: "Database Optimization", "API Security", "User Authentication", "Developer Tools", "Code Review", "Project Structure", "Databases", "Backend Development", "Web Fundamentals" — these are practices, concepts, or topics, NOT skills
+EXCLUDE examples: "Database Optimization", "API Security", "User Authentication", "Developer Tools", "Code Review", "Project Structure", "Databases", "Backend Development", "Web Fundamentals" - these are practices, concepts, or topics, NOT skills
 
 Rules:
 - If the title maps to a valid concrete skill → return the clean industry name (1–3 words, Title Case)
@@ -215,7 +215,7 @@ Output:`
   };
 }
 
-/* ── DB write — called after user reviews and confirms ───────────────────── */
+/* ── DB write - called after user reviews and confirms ───────────────────── */
 export async function saveSkillsToProfile(skillNames = []) {
   const { userId } = await auth();
   if (!userId) throw new Error("Unauthorized");
@@ -279,7 +279,7 @@ export async function deleteAccount() {
       where: { userId: user.id },
       select: { resumeKey: true, resumeUrl: true },
     });
-    // F-006: only delete actual UploadThing keys — skip builder resume IDs
+    // F-006: only delete actual UploadThing keys - skip builder resume IDs
     // (builder analyses have resumeUrl === "builder"; their resumeKey is a
     //  Resume.id, not an UploadThing file key, so passing them to UTApi would
     //  silently attempt to delete the wrong resource or fail).
@@ -291,14 +291,14 @@ export async function deleteAccount() {
       await utapi.deleteFiles(keys);
     }
   } catch {
-    // Non-blocking — proceed with DB deletion even if CDN cleanup fails
+    // Non-blocking - proceed with DB deletion even if CDN cleanup fails
   }
 
   // 2. Delete models without cascade (Assessment, CoverLetter)
   await prisma.assessment.deleteMany({ where: { userId: user.id } });
   await prisma.coverLetter.deleteMany({ where: { userId: user.id } });
 
-  // 3. Delete User — cascades: Resume, Interview→VoiceFeedback, Roadmap, ResumeAnalysis
+  // 3. Delete User - cascades: Resume, Interview→VoiceFeedback, Roadmap, ResumeAnalysis
   await prisma.user.delete({ where: { id: user.id } });
 
   // 4. Delete from Clerk
@@ -308,4 +308,4 @@ export async function deleteAccount() {
 
   return { success: true };
 }
-
+

@@ -4,7 +4,7 @@ import React, { useState } from "react";
 import MDEditor from "@uiw/react-md-editor";
 import rehypeSanitize from "rehype-sanitize";
 import { Button } from "@/components/ui/button";
-import { Copy, Check, Eye, Edit3, Sparkles, Loader2, Save } from "lucide-react";
+import { Copy, Check, Eye, Edit3, UserCheck, Loader2, Save } from "lucide-react";
 import { toast } from "sonner";
 import { updateCoverLetter, getUserContactInfo } from "@/actions/cover-letter";
 
@@ -149,102 +149,97 @@ const CoverLetterPreview = ({ content: initialContent = "", id }) => {
   };
 
   return (
-    <div className="py-4 space-y-3">
-      {/* Action Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/10 bg-white/5 p-2 px-3">
-        {/* Mode switch */}
-        <div className="flex items-center gap-1.5">
-          <Button
-            type="button"
-            size="sm"
-            variant={!isEditing ? "secondary" : "ghost"}
-            onClick={() => setIsEditing(false)}
-            className="h-8 gap-1.5 text-xs font-medium"
-          >
-            <Eye className="h-3.5 w-3.5" />
-            Preview
-          </Button>
-          <Button
-            type="button"
-            size="sm"
-            variant={isEditing ? "secondary" : "ghost"}
-            onClick={() => setIsEditing(true)}
-            className="h-8 gap-1.5 text-xs font-medium"
-          >
-            <Edit3 className="h-3.5 w-3.5" />
-            Edit
-          </Button>
-        </div>
-
-        {/* Action buttons */}
-        <div className="flex items-center gap-2">
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            onClick={handleAutoFill}
-            disabled={autoFilling}
-            className="h-8 gap-1.5 text-xs font-medium border-primary/30 hover:border-primary/60 text-primary hover:text-primary"
-            title="Replace [Your Name], [Your Email], etc. with available profile/resume data"
-          >
-            {autoFilling ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-            ) : (
-              <Sparkles className="h-3.5 w-3.5" />
-            )}
-            Fill Available Info
-          </Button>
-
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            onClick={handleCopyClean}
-            className="h-8 gap-1.5 text-xs font-medium"
-            title="Copy clean letter without markdown asterisks or syntax"
-          >
-            {copied ? (
-              <>
-                <Check className="h-3.5 w-3.5 text-emerald-400" />
-                Copied Clean
-              </>
-            ) : (
-              <>
-                <Copy className="h-3.5 w-3.5" />
-                Copy Clean Text
-              </>
-            )}
-          </Button>
-
-          {id && (
-            <Button
-              type="button"
-              size="sm"
-              onClick={handleSave}
-              disabled={saving}
-              className="h-8 gap-1.5 text-xs font-medium bg-emerald-600 hover:bg-emerald-500 text-white"
-            >
-              {saving ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              ) : (
-                <Save className="h-3.5 w-3.5" />
-              )}
-              Save Changes
-            </Button>
-          )}
-        </div>
-      </div>
-
-      {/* Markdown Editor / Preview with line-break preservation */}
+    <div className="pt-2">
+      {/* Unified Document Container (Merged Toolbar + Editor/Preview) */}
       <div
-        className="rounded-xl overflow-hidden border border-white/10 [&_.wmde-markdown]:!whitespace-pre-line [&_.wmde-markdown_p]:!whitespace-pre-line [&_.wmde-markdown_div]:!whitespace-pre-line [&_.w-md-editor-preview]:!whitespace-pre-line [&_.w-md-editor-preview_p]:!whitespace-pre-line"
+        className="rounded-xl overflow-hidden border border-white/15 bg-[#0e0e11] [&_.w-md-editor]:!bg-transparent [&_.w-md-editor]:!shadow-none [&_.w-md-editor-toolbar]:!bg-[#141417] [&_.w-md-editor-toolbar]:!border-b [&_.w-md-editor-toolbar]:!border-white/10 [&_.w-md-editor-content]:!bg-transparent [&_.wmde-markdown]:!bg-transparent [&_.wmde-markdown]:!text-[#E4E4E7] [&_.wmde-markdown]:!whitespace-pre-line [&_.wmde-markdown_p]:!whitespace-pre-line [&_.wmde-markdown_div]:!whitespace-pre-line [&_.w-md-editor-preview]:!whitespace-pre-line [&_.w-md-editor-preview_p]:!whitespace-pre-line"
         data-color-mode="dark"
       >
+        {/* Integrated Action Toolbar */}
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 bg-[#141417] px-3 py-2.5">
+          {/* Mode switch */}
+          <div className="flex items-center gap-1.5">
+            <Button
+              type="button"
+              variant={!isEditing ? "secondary" : "ghost"}
+              onClick={() => setIsEditing(false)}
+            >
+              <Eye className="h-4 w-4" />
+              Preview
+            </Button>
+            <Button
+              type="button"
+              variant={isEditing ? "secondary" : "ghost"}
+              onClick={() => setIsEditing(true)}
+            >
+              <Edit3 className="h-4 w-4" />
+              Edit
+            </Button>
+          </div>
+
+          {/* Action buttons */}
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={handleAutoFill}
+              disabled={autoFilling}
+              className="bg-white text-black border border-white/25 hover:bg-white/90 hover:text-black"
+              title="Replace [Your Name], [Your Email], etc. with available profile/resume data"
+            >
+              {autoFilling ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <UserCheck className="h-4 w-4" />
+              )}
+              Fill Available Info
+            </Button>
+
+            <Button
+              type="button"
+              variant="outline"
+              onClick={handleCopyClean}
+              className="border-white/15 bg-transparent text-white hover:bg-white/10 hover:text-white"
+              title="Copy clean letter without markdown asterisks or syntax"
+            >
+              {copied ? (
+                <>
+                  <Check className="h-4 w-4" />
+                  Copied Clean
+                </>
+              ) : (
+                <>
+                  <Copy className="h-4 w-4" />
+                  Copy Clean Text
+                </>
+              )}
+            </Button>
+
+            {id && (
+              <Button
+                type="button"
+                onClick={handleSave}
+                disabled={saving}
+                className="bg-white text-black border border-white/25 hover:bg-white/90"
+              >
+                {saving ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Save className="h-4 w-4" />
+                )}
+                Save Changes
+              </Button>
+            )}
+          </div>
+        </div>
+
+        {/* Markdown Editor / Preview with line-break preservation */}
         <MDEditor
           value={content}
           onChange={(val) => setContent(val ?? "")}
           preview={isEditing ? "edit" : "preview"}
-          height={700}
+          height={960}
+          visibleDragbar={false}
           previewOptions={{
             style: {
               whiteSpace: "pre-line",

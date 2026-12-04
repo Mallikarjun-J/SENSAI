@@ -26,6 +26,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import  {Badge}  from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { EditProfileModal } from "./edit-profile-modal";
 import { industries } from "@/data/industries";
@@ -47,6 +48,40 @@ function parseIndustry(slug) {
     industry: parts[0] ? parts[0].charAt(0).toUpperCase() + parts[0].slice(1) : slug,
     sub: parts.slice(1).map((p) => p.charAt(0).toUpperCase() + p.slice(1)).join(" "),
   };
+}
+
+function WrappedXAxisTick({ x, y, payload }) {
+  const words = String(payload?.value ?? "").trim().split(/\s+/).filter(Boolean);
+  const lines = [];
+  let current = "";
+
+  for (const word of words) {
+    if (current && current.length + 1 + word.length > 15) {
+      lines.push(current);
+      current = word;
+    } else {
+      current = current ? `${current} ${word}` : word;
+    }
+  }
+  if (current) lines.push(current);
+
+  return (
+    <g transform={`translate(${x},${y})`}>
+      <text
+        x={0}
+        y={14}
+        textAnchor="middle"
+        fill="#E4E4E7"
+        className="text-[10px] sm:text-xs font-semibold"
+      >
+        {lines.map((line, i) => (
+          <tspan key={i} x={0} dy={i === 0 ? 0 : 15}>
+            {line}
+          </tspan>
+        ))}
+      </text>
+    </g>
+  );
 }
 
 const DashboardView = ({ insights, userProfile }) => {
@@ -97,27 +132,22 @@ const DashboardView = ({ insights, userProfile }) => {
   );
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap justify-between items-center gap-2">
-        <Badge className={'border border-white/20'}>Last updated: {lastUpdatedDate}</Badge>
-        <button
-          onClick={() => setEditOpen(true)}
-          className="inline-flex items-center gap-2 border border-white/15 bg-white/5 px-3 sm:px-4 py-1.5 text-xs sm:text-sm font-medium text-muted-foreground hover:text-white hover:bg-white/10 transition-all"
-        >
-          <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
-          </svg>
-          Edit Profile
-        </button>
-      </div>
+    <>
+      <div className="space-y-6">
+        <div className="flex flex-wrap justify-between items-center gap-2">
+          <Badge className="rounded-md border border-white/20">Last updated: {lastUpdatedDate}</Badge>
+          <Button
+            onClick={() => setEditOpen(true)}
+            className="bg-white text-black hover:bg-white/90"
+          >
+            <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+            </svg>
+            Edit Profile
+          </Button>
+        </div>
 
-      <EditProfileModal
-        open={editOpen}
-        onClose={() => setEditOpen(false)}
-        initialData={userProfile}
-      />
-
-      {/* ── Profile Info Strip ─────────────────────────────────────────────── */}
+        {/* ── Profile Info Strip ─────────────────────────────────────────────── */}
       {industryName && (
         <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
           <span className="text-2xl sm:text-3xl md:text-4xl font-bold tracking-tighter bg-gradient-to-b from-gray-400 via-gray-200 to-gray-600 bg-clip-text text-transparent">
@@ -189,7 +219,7 @@ const DashboardView = ({ insights, userProfile }) => {
           <CardContent>
             <div className="flex flex-wrap gap-1">
               {insights.topSkills.map((skill) => (
-                <Badge key={skill} variant="secondary" className="whitespace-normal wrap-break-words px-2 py-1 text-xs">
+                <Badge key={skill} variant="secondary" className="rounded-md whitespace-normal wrap-break-words px-2 py-1 text-xs">
                   {skill} 
                 </Badge>
               ))}
@@ -209,15 +239,13 @@ const DashboardView = ({ insights, userProfile }) => {
         <CardContent>
           <div className="h-[280px] sm:h-[400px]">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={salaryData} margin={{ bottom: 40 }}>
+              <BarChart data={salaryData} margin={{ bottom: 16 }}>
                 <CartesianGrid strokeDasharray="3 3" />
                 <XAxis
                   dataKey="name"
-                  angle={-25}
-                  textAnchor="end"
-                  height={70}
-                  tick={{ fontSize: 11 }}
-                  tickFormatter={(v) => v.length > 14 ? v.slice(0, 14) + '…' : v}
+                  height={65}
+                  stroke="#71717A"
+                  tick={<WrappedXAxisTick />}
                   interval={0}
                 />
                 <YAxis />
@@ -279,7 +307,7 @@ const DashboardView = ({ insights, userProfile }) => {
                 <Badge
                   key={skill}
                   variant="secondary"
-                  className="whitespace-normal text-left h-auto py-1.5 px-3 break-words max-w-full leading-snug"
+                  className="rounded-md whitespace-normal text-left h-auto py-1.5 px-3 break-words max-w-full leading-snug"
                 >
                   {skill}
                 </Badge>
@@ -288,7 +316,14 @@ const DashboardView = ({ insights, userProfile }) => {
           </CardContent>
         </Card>
       </div>
-    </div>
+      </div>
+
+      <EditProfileModal
+        open={editOpen}
+        onClose={() => setEditOpen(false)}
+        initialData={userProfile}
+      />
+    </>
   );
 };
 

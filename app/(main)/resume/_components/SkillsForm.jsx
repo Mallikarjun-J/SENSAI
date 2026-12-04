@@ -1,6 +1,6 @@
 "use client";
 import { useState, useEffect } from "react";
-import { Sparkles, Loader2 } from "lucide-react";
+import { Download, Info, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { getProfileSkillsFormatted } from "@/actions/resume";
 import {
@@ -82,20 +82,20 @@ export function SkillsForm({ value, onChange }) {
       <div className="space-y-1.5">
         <div className="flex items-center justify-between">
           <label className="text-sm font-medium text-foreground">Skills</label>
-          <button
+          <Button
             type="button"
             onClick={handleImportClick}
             disabled={loading}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-purple-500/30 bg-purple-500/10 px-2.5 py-1 text-xs font-medium text-purple-300 hover:bg-purple-500/20 hover:border-purple-500/40 transition-all disabled:opacity-50"
+            className="bg-white text-black hover:bg-white/90"
             title="Import and organize skills from your profile"
           >
             {loading ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              <Loader2 className="h-4 w-4 animate-spin" />
             ) : (
-              <Sparkles className="h-3.5 w-3.5 text-purple-400" />
+              <Download className="h-4 w-4" />
             )}
             <span>Import from Profile</span>
-          </button>
+          </Button>
         </div>
 
         <textarea
@@ -107,26 +107,19 @@ export function SkillsForm({ value, onChange }) {
         />
       </div>
 
-      <div className="rounded-lg border border-dashed border-white/15 p-3 text-xs text-muted-foreground flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+      <div className="rounded-md border border-dashed border-white/15 p-3 text-xs text-muted-foreground flex items-start gap-2.5">
+        <Info className="h-4 w-4 shrink-0 text-white/70 mt-0.5" />
         <span>
-          💡 Each non-empty line appears as a separate row on the resume. Use <code className="bg-white/10 px-1 rounded">Category: detail, detail</code> format for best results.
+          Each non-empty line appears as a separate row on the resume. Use <code className="bg-white/10 px-1 rounded">Category: detail, detail</code> format for best results.
         </span>
-        <button
-          type="button"
-          onClick={handleImportClick}
-          disabled={loading}
-          className="text-primary hover:underline shrink-0 text-xs font-medium self-start sm:self-auto"
-        >
-          Import from Profile →
-        </button>
       </div>
 
       {/* Confirmation Dialog when content already exists in textarea */}
       <Dialog open={confirmModalOpen} onOpenChange={setConfirmModalOpen}>
-        <DialogContent className="sm:max-w-md border-white/10 bg-[#0c0e14] text-white">
+        <DialogContent className="sm:max-w-md border-white/10 bg-zinc-950 text-white">
           <DialogHeader>
             <DialogTitle className="text-base font-semibold flex items-center gap-2">
-              <Sparkles className="h-4 w-4 text-purple-400" />
+              <Download className="h-4 w-4 text-white" />
               Import Skills from Profile
             </DialogTitle>
             <DialogDescription className="text-sm text-muted-foreground pt-1.5">
@@ -134,7 +127,7 @@ export function SkillsForm({ value, onChange }) {
             </DialogDescription>
           </DialogHeader>
 
-          <div className="rounded-lg border border-white/10 bg-white/[0.02] p-3 text-xs space-y-1.5 max-h-40 overflow-y-auto font-mono text-zinc-300">
+          <div className="rounded-md border border-white/10 bg-white/[0.02] p-3 text-xs space-y-1.5 max-h-40 overflow-y-auto font-mono text-zinc-300">
             {pendingLines.map((line, i) => (
               <div key={i} className="truncate">{line}</div>
             ))}
@@ -163,7 +156,7 @@ export function SkillsForm({ value, onChange }) {
               type="button"
               size="sm"
               onClick={handleReplace}
-              className="text-xs bg-purple-600 hover:bg-purple-700 text-white"
+              className="text-xs bg-white text-black hover:bg-white/90"
             >
               Replace All
             </Button>

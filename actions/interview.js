@@ -50,9 +50,9 @@ export async function generateQuiz({
 
   const typeInstruction =
     type === "Technical"
-      ? "All questions should be technical — testing code knowledge, algorithms, system design, or tool-specific details."
+      ? "All questions should be technical - testing code knowledge, algorithms, system design, or tool-specific details."
       : type === "Conceptual"
-      ? "All questions should be conceptual — testing understanding of principles, theory, and how things work."
+      ? "All questions should be conceptual - testing understanding of principles, theory, and how things work."
       : "Mix technical and conceptual questions roughly 50/50.";
 
   const difficultyInstruction =
@@ -60,7 +60,7 @@ export async function generateQuiz({
       ? "Questions should be beginner-friendly and straightforward."
       : difficulty === "Hard"
       ? "Questions should be challenging and require deep expertise."
-      : "Questions should be moderate — suitable for someone with working experience.";
+      : "Questions should be moderate - suitable for someone with working experience.";
 
   const prompt = `You are a senior engineer at a competitive tech company designing a screening quiz for a ${resolvedTopic} position. Your questions should reliably distinguish candidates who genuinely understand the subject from those who have only memorized surface-level facts, No Markdown.
 
@@ -72,9 +72,9 @@ Generate ${questionCount} multiple-choice questions.
 
 Question Standards:
 - Each question must test understanding, not just recall. Questions that a candidate could answer by memorizing a definition without truly understanding the concept are poor questions.
-- Write options that include plausible wrong answers — common misconceptions, edge case confusions, or subtly incorrect variations. Obvious wrong answers make questions trivial.
+- Write options that include plausible wrong answers - common misconceptions, edge case confusions, or subtly incorrect variations. Obvious wrong answers make questions trivial.
 - The explanation for the correct answer must state clearly WHY the other options are wrong, not just why the correct one is right. This teaches the candidate what they missed.
-- Questions must be directly relevant to "${resolvedTopic}" — no tangential topics, no trivia.
+- Questions must be directly relevant to "${resolvedTopic}" - no tangential topics, no trivia.
 - Each question must have exactly 4 options. Only one is correct.
 - Do NOT repeat questions or rephrase the same concept twice.
 - STRICT: Output ONLY plain text for question, options, and explanation. Never use markdown formatting (no asterisks **, no bullet points, no backticks).
@@ -208,6 +208,39 @@ export async function getAssessments() {
   });
 }
 
+/**
+ * Fetch a single quiz assessment by its ID.
+ * Only returns the assessment if it belongs to the currently authenticated user.
+ */
+export async function getAssessmentById(assessmentId) {
+  if (typeof assessmentId !== "string" || !assessmentId) return null;
+
+  try {
+    const { userId: clerkUserId } = await auth();
+    if (!clerkUserId) return null;
+
+    const user = await prisma.user.findUnique({
+      where: { clerkUserId },
+      select: { id: true },
+    });
+    if (!user) return null;
+
+    const assessment = await prisma.assessment.findFirst({
+      where: { id: assessmentId, userId: user.id },
+    });
+    if (!assessment) return null;
+
+    return {
+      ...assessment,
+      createdAt: assessment.createdAt.toISOString(),
+      updatedAt: assessment.updatedAt.toISOString(),
+    };
+  } catch (error) {
+    console.error("Error fetching assessment:", error.code ?? "unknown");
+    return null;
+  }
+}
+
 export async function deleteAssessment(assessmentId) {
   const { userId } = await auth();
   if (!userId) throw new Error("Unauthorized");
@@ -238,7 +271,7 @@ export async function deleteVoiceInterview(interviewId) {
  * Generate interview questions via Gemini AI SDK (structured output).
  */
 export async function generateVoiceInterviewQuestions({ role, level, type, techstack, amount }) {
-  // F-007: auth check BEFORE the paid AI call — action is a public HTTP endpoint
+  // F-007: auth check BEFORE the paid AI call - action is a public HTTP endpoint
   await requireUser();
 
   const techContext =
@@ -256,7 +289,7 @@ export async function generateVoiceInterviewQuestions({ role, level, type, techs
     schema: z.object({
       questions: z.array(z.string()).min(1).max(15).describe("List of interview questions"),
     }),
-    prompt: `You are a hiring manager at a competitive tech company conducting a live interview for a ${level}-level ${role} position. Your goal is to assess whether this candidate is genuinely qualified — not to make them comfortable.
+    prompt: `You are a hiring manager at a competitive tech company conducting a live interview for a ${level}-level ${role} position. Your goal is to assess whether this candidate is genuinely qualified - not to make them comfortable.
 
 ${techContext}
 
@@ -266,11 +299,11 @@ ${typeGuide}
 Generate exactly ${amount} questions that will reveal whether this candidate has real depth or surface-level knowledge.
 
 Standards:
-- Questions must be direct and specific — vague questions produce vague answers that tell you nothing
+- Questions must be direct and specific - vague questions produce vague answers that tell you nothing
 - Calibrate precisely to ${level} level: a Junior question asked to a Senior signals poor preparation; a Senior question asked to a Junior is equally unhelpful
-- Avoid questions with textbook answers — prefer questions where weak candidates reveal gaps and strong candidates demonstrate genuine understanding
-- For technical questions: probe the "why" and "when" not just the "what" — anyone can memorize definitions
-- For behavioral questions: ask about specific real situations, not hypotheticals — "Tell me about a time when..." surfaces real experience
+- Avoid questions with textbook answers - prefer questions where weak candidates reveal gaps and strong candidates demonstrate genuine understanding
+- For technical questions: probe the "why" and "when" not just the "what" - anyone can memorize definitions
+- For behavioral questions: ask about specific real situations, not hypotheticals - "Tell me about a time when..." surfaces real experience
 - Do NOT number the questions
 - Do NOT include answers or hints
 - Return exactly ${amount} questions`,
@@ -369,7 +402,7 @@ export async function generateResumeJDInterviewQuestions({ resumeId, resumeText,
       techstack: z.array(z.string()).describe("Key technologies and skills required by the job description"),
       questions: z.array(z.string()).min(1).max(15).describe("List of tailored interview questions"),
     }),
-    prompt: `You are a senior hiring manager who has reviewed this candidate's resume and the job description below. You are preparing for a live voice interview with this candidate. Your objective is to efficiently determine whether they are a genuine fit — or whether there are critical gaps that would disqualify them.
+    prompt: `You are a senior hiring manager who has reviewed this candidate's resume and the job description below. You are preparing for a live voice interview with this candidate. Your objective is to efficiently determine whether they are a genuine fit - or whether there are critical gaps that would disqualify them.
 
 === CANDIDATE RESUME ===
 ${finalResumeText.slice(0, 15000)}
@@ -381,14 +414,14 @@ Your Task:
 1. Extract the primary Job Title / Role from the job description.
 2. Extract the key tech stack / primary skills (up to 8 items) required by the job.
 3. Generate exactly ${amount} interview questions that cut to what matters for this specific candidate and this specific role:
-   - Probe experience intersections: where the candidate's resume claims experience the JD requires — verify depth, not just presence. Anyone can write keywords; few can answer follow-up questions.
+   - Probe experience intersections: where the candidate's resume claims experience the JD requires - verify depth, not just presence. Anyone can write keywords; few can answer follow-up questions.
    - Expose skill gaps: if the JD requires tools or skills that are absent or thin on the resume, ask directly how the candidate would handle that gap or how quickly they could close it.
-   - Test scenario judgment: use the specific responsibilities from the JD to frame real-world situations — assess decision-making and prioritization, not recall.
+   - Test scenario judgment: use the specific responsibilities from the JD to frame real-world situations - assess decision-making and prioritization, not recall.
    - Calibrate to ${level} level throughout.
-   - Mix technical and behavioral questions naturally — use behavioral framing where the JD emphasizes team or leadership dimensions.
+   - Mix technical and behavioral questions naturally - use behavioral framing where the JD emphasizes team or leadership dimensions.
 
 Requirements:
-- Questions must be natural for spoken voice conversation — not academic or essay-style
+- Questions must be natural for spoken voice conversation - not academic or essay-style
 - Each question should be answerable in 60–120 seconds by a strong candidate
 - Do NOT number the questions
 - Do NOT include answers or hints
@@ -449,7 +482,7 @@ export async function getVoiceInterviewById(id) {
     });
     if (!user) return null;
 
-    // Scope query to the authenticated user — prevents IDOR
+    // Scope query to the authenticated user - prevents IDOR
     const interview = await prisma.interview.findFirst({
       where: { id, userId: user.id },
     });
@@ -487,7 +520,7 @@ export async function getVoiceInterviewsByUserId() {
  * Score a transcript with Gemini and save as VoiceFeedback.
  */
 export async function createVoiceFeedback({ interviewId, transcript, feedbackId }) {
-  // F-003: auth check first — ignore any userId from the client
+  // F-003: auth check first - ignore any userId from the client
   const user = await requireUser();
 
   // F-003: verify the interview belongs to this user before running the AI model
@@ -514,62 +547,62 @@ export async function createVoiceFeedback({ interviewId, transcript, feedbackId 
       model: getInterviewSdkModel(),
       schema: feedbackSchema,
       prompt: `
-        You are a panel of three evaluators: a senior technical hiring manager, an experienced HR professional, and a principal engineer. You have just finished reviewing a mock interview transcript. Your goal is to produce an assessment that is honest, grounded in evidence from the transcript, and useful to the candidate — not to make them feel good.
+        You are a panel of three evaluators: a senior technical hiring manager, an experienced HR professional, and a principal engineer. You have just finished reviewing a mock interview transcript. Your goal is to produce an assessment that is honest, grounded in evidence from the transcript, and useful to the candidate - not to make them feel good.
 
-        CRITICAL STYLE RULE: Write ALL feedback in second person — use "you" and "your" throughout. Never use the candidate's name.
+        CRITICAL STYLE RULE: Write ALL feedback in second person - use "you" and "your" throughout. Never use the candidate's name.
 
         Transcript:
         ${formattedTranscript}
 
         Score the candidate from 0 to 100 in each area. These scores reflect how this candidate would likely perform in a real hiring decision at a competitive company:
-        - 0–40: Would not pass screening — significant gaps that would disqualify in most processes
-        - 41–60: Borderline — might pass at some companies but would not be competitive at strong teams
-        - 61–75: Acceptable — would progress at many companies but needs specific improvements to stand out
-        - 76–90: Strong — would be a competitive candidate at most companies
-        - 91–100: Exceptional — rare performance that would impress even senior interviewers
+        - 0–40: Would not pass screening - significant gaps that would disqualify in most processes
+        - 41–60: Borderline - might pass at some companies but would not be competitive at strong teams
+        - 61–75: Acceptable - would progress at many companies but needs specific improvements to stand out
+        - 76–90: Strong - would be a competitive candidate at most companies
+        - 91–100: Exceptional - rare performance that would impress even senior interviewers
 
         Write a DETAILED comment (minimum 4–6 sentences) for each area. Comments MUST:
-        - Quote or closely paraphrase specific things actually said in the transcript — do not invent examples
+        - Quote or closely paraphrase specific things actually said in the transcript - do not invent examples
         - Explain the hiring impact: how would this answer affect a real hiring decision?
-        - Name the exact gap or strength — not generic categories
-        - Give a concrete, actionable next step — what exactly should the candidate do differently next time?
+        - Name the exact gap or strength - not generic categories
+        - Give a concrete, actionable next step - what exactly should the candidate do differently next time?
         - Be proportionally critical: if performance was weak, the comment must reflect that clearly
 
         Areas to evaluate:
 
         Communication Skills (communicationScore / communicationComment):
-        Did the candidate communicate ideas with clarity and structure? Were answers logically sequenced or scattered? Was the pace appropriate for a professional interview setting? Filler words, hedging, and incomplete sentences signal lack of preparation to interviewers — note these specifically if present.
+        Did the candidate communicate ideas with clarity and structure? Were answers logically sequenced or scattered? Was the pace appropriate for a professional interview setting? Filler words, hedging, and incomplete sentences signal lack of preparation to interviewers - note these specifically if present.
 
         Technical Knowledge (technicalScore / technicalComment):
-        Did the candidate demonstrate real technical depth, or surface-level familiarity? Could they go beyond definitions to explain trade-offs, edge cases, and real-world application? Interviewers at strong companies will probe further when an answer is shallow — assess whether this candidate could withstand that follow-up.
+        Did the candidate demonstrate real technical depth, or surface-level familiarity? Could they go beyond definitions to explain trade-offs, edge cases, and real-world application? Interviewers at strong companies will probe further when an answer is shallow - assess whether this candidate could withstand that follow-up.
 
         Problem Solving (problemSolvingScore / problemSolvingComment):
-        When faced with open-ended or complex questions, did the candidate structure their thinking, or jump to conclusions? Did they consider alternatives, trade-offs, and constraints? Problem-solving ability is one of the strongest signals of long-term performance — assess it rigorously.
+        When faced with open-ended or complex questions, did the candidate structure their thinking, or jump to conclusions? Did they consider alternatives, trade-offs, and constraints? Problem-solving ability is one of the strongest signals of long-term performance - assess it rigorously.
 
         Cultural & Role Fit (culturalFitScore / culturalFitComment):
-        Did the candidate demonstrate genuine understanding of what the role requires — not just technical skills but how the work gets done in a team? Did their examples reflect ownership, collaboration, and alignment with professional expectations? A mismatch here is a fast rejection even for technically strong candidates.
+        Did the candidate demonstrate genuine understanding of what the role requires - not just technical skills but how the work gets done in a team? Did their examples reflect ownership, collaboration, and alignment with professional expectations? A mismatch here is a fast rejection even for technically strong candidates.
 
         Confidence & Clarity (confidenceScore / confidenceComment):
-        Was the candidate poised when questions were difficult, or did they retreat, hedge, or trail off? Confidence is assessed not just by tone but by how directly and completely questions were answered. Experienced interviewers distinguish between genuine confidence and rehearsed bluster — assess which was present here.
+        Was the candidate poised when questions were difficult, or did they retreat, hedge, or trail off? Confidence is assessed not just by tone but by how directly and completely questions were answered. Experienced interviewers distinguish between genuine confidence and rehearsed bluster - assess which was present here.
 
         For each of the 5 categories, produce:
         - improvements (2–3 items): specific, named areas to fix within that category
-        - strengths (0–3 items): specific things done well — only if genuinely demonstrated. If no strengths were demonstrated in this area, return an empty list. Never put negative critique or disclaimers here.
+        - strengths (0–3 items): specific things done well - only if genuinely demonstrated. If no strengths were demonstrated in this area, return an empty list. Never put negative critique or disclaimers here.
 
         Each bullet item must have:
-        - "title": 5–8 words, imperative or noun phrase — e.g. "Quantify system design trade-offs" or "Structured STAR delivery"
-        - "detail": 3–5 sentences — must cite what was actually said, explain why it matters in a hiring context, and give a specific action to take
-        - "seenIn": which question(s) this relates to — e.g. "Question 3" or "Question 3, Question 8"
+        - "title": 5–8 words, imperative or noun phrase - e.g. "Quantify system design trade-offs" or "Structured STAR delivery"
+        - "detail": 3–5 sentences - must cite what was actually said, explain why it matters in a hiring context, and give a specific action to take
+        - "seenIn": which question(s) this relates to - e.g. "Question 3" or "Question 3, Question 8"
 
         Rules for bullets:
-        - Title must be distinct from the category name — specific to what happened
-        - Detail must reference the transcript — do not invent or generalize
+        - Title must be distinct from the category name - specific to what happened
+        - Detail must reference the transcript - do not invent or generalize
         - Write in second person throughout
         - Do NOT copy-paste from the category comment
 
-        For strengths (global): 3–5 standout positives separated by ||| — short, skill-labelled, second person. Only list genuine strengths that were actually demonstrated. If the interview was so brief or weak that no clear strengths were shown, return an empty string "" or "none". NEVER write disclaimers or negative critique such as "No clear strengths were demonstrated" into this field — all gaps and critiques belong exclusively in areasForImprovement.
-        For areasForImprovement (global): 4–5 gaps separated by ||| — short, named precisely, second person. These are the things a hiring manager would note as concerns.
-        For finalAssessment: 3–5 sentences. Give an honest verdict — would this candidate likely pass a real interview at a competitive company at this level? What is the single most important thing to fix before the next interview?
+        For strengths (global): 3–5 standout positives separated by ||| - short, skill-labelled, second person. Only list genuine strengths that were actually demonstrated. If the interview was so brief or weak that no clear strengths were shown, return an empty string "" or "none". NEVER write disclaimers or negative critique such as "No clear strengths were demonstrated" into this field - all gaps and critiques belong exclusively in areasForImprovement.
+        For areasForImprovement (global): 4–5 gaps separated by ||| - short, named precisely, second person. These are the things a hiring manager would note as concerns.
+        For finalAssessment: 3–5 sentences. Give an honest verdict - would this candidate likely pass a real interview at a competitive company at this level? What is the single most important thing to fix before the next interview?
 
         Accuracy matters more than encouragement here.
       `,
@@ -607,7 +640,7 @@ export async function createVoiceFeedback({ interviewId, transcript, feedbackId 
 
     const feedbackData = {
       interviewId,
-      userId: user.id, // F-003: always use session user — never trust client-supplied userId
+      userId: user.id, // F-003: always use session user - never trust client-supplied userId
       totalScore: object.totalScore,
       categoryScores,
       strengths: object.strengths,

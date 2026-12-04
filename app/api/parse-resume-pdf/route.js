@@ -21,7 +21,7 @@ const EXTRACT_PROMPT = `Extract resume data from this PDF and return ONLY strict
   "education": [ { "institution": string, "degree": string, "field": string, "graduationDate": string, "gpa": string } ]
 }
 
-SKILLS RULES — this is critical:
+SKILLS RULES - this is critical:
 - Group skills by category. Each element of "skills" must be ONE string in this exact format: "CategoryName: skill1, skill2, skill3"
 - Common categories (use only relevant ones, infer from context): Languages, Web & Frameworks, Databases, AI / ML, DevOps & Cloud, Tools, Core Concepts
 - Do NOT put individual skills as separate array items. Always group them.
@@ -29,7 +29,7 @@ SKILLS RULES — this is critical:
 
 LINKS RULES:
 - Put ALL social/professional links (LinkedIn, GitHub, Portfolio, personal website, etc.) in the "links" array as { "label": "LinkedIn", "url": "https://..." }
-- There is no limit — include every link you find in the resume.
+- There is no limit - include every link you find in the resume.
 - Use empty array [] if no links found.
 
 OTHER RULES:
@@ -90,7 +90,7 @@ export async function POST(request) {
       .replace(/\s*```$/i, "")
       .trim();
 
-    // Robust JSON extraction — find first { ... } block
+    // Robust JSON extraction - find first { ... } block
     let parsed = {};
     try {
       parsed = JSON.parse(cleaned);

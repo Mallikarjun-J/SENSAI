@@ -54,7 +54,11 @@ export default function CoverLetterList({ coverLetters }) {
   return (
     <div className="space-y-4">
       {coverLetters.map((letter) => (
-        <Card key={letter.id} className="group relative ">
+        <Card
+          key={letter.id}
+          onClick={() => router.push(`/ai-cover-letter/${letter.id}`)}
+          className="group relative cursor-pointer transition-colors hover:bg-muted/80 hover:border-white/25"
+        >
           <CardHeader>
             <div className="flex flex-col sm:flex-row sm:items-start gap-3 justify-between">
               <div className="min-w-0">
@@ -65,17 +69,25 @@ export default function CoverLetterList({ coverLetters }) {
                   Created {format(new Date(letter.createdAt), "PPP")}
                 </CardDescription>
               </div>
-              <div className="flex shrink-0 space-x-2 self-start">
+              <div
+                className="flex shrink-0 space-x-2 self-start"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <Button
+                  variant="outline"
+                  size="icon"
+                  aria-label={`View cover letter for ${letter.jobTitle} at ${letter.companyName}`}
+                  onClick={() => router.push(`/ai-cover-letter/${letter.id}`)}
+                >
+                  <Eye className="h-4 w-4" />
+                </Button>
                 <AlertDialog>
-                  <Button
-                    variant="outline"
-                    size="icon"
-                    onClick={() => router.push(`/ai-cover-letter/${letter.id}`)}
-                  >
-                    <Eye className="h-4 w-4" />
-                  </Button>
                   <AlertDialogTrigger asChild>
-                    <Button variant="outline" size="icon">
+                    <Button
+                      variant="outline"
+                      size="icon"
+                      aria-label={`Delete cover letter for ${letter.jobTitle} at ${letter.companyName}`}
+                    >
                       <Trash2 className="h-4 w-4" />
                     </Button>
                   </AlertDialogTrigger>

@@ -5,16 +5,22 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
   Loader2,
   Plus,
   X,
-  Sparkles,
+  SlidersHorizontal,
   Code2,
   Briefcase,
   BarChart3,
   FileQuestion,
   FileText,
-  ChevronDown,
 } from "lucide-react";
 import {
   createVoiceInterview,
@@ -223,7 +229,7 @@ export default function VoiceInterviewForm({
     <div className="w-full min-h-screen flex items-center justify-center px-4 py-10">
       <div className="w-full max-w-4xl">
         {/* Form container */}
-        <div className="rounded-2xl border border-white/10 bg-gradient-to-b from-[#1A1C20] to-[#08090D]">
+        <div className="rounded-xl border border-white/20 bg-card text-card-foreground shadow-sm">
           <form onSubmit={handleSubmit} className="p-8 flex flex-col gap-7">
 
             {/* Mode Toggle */}
@@ -231,23 +237,23 @@ export default function VoiceInterviewForm({
               <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                 Interview Setup Mode
               </label>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-1.5 rounded-2xl bg-white/5 border border-white/10">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-1.5 rounded-md bg-white/5 border border-white/10">
                 <button
                   type="button"
                   onClick={() => setMode("standard")}
-                  className={`flex items-center justify-center gap-2.5 py-3 px-4 rounded-xl text-sm font-semibold transition-all cursor-pointer ${
+                  className={`flex items-center justify-center gap-2.5 py-3 px-4 rounded-md text-sm font-semibold transition-all cursor-pointer ${
                     mode === "standard"
                       ? "bg-primary text-primary-foreground shadow-md"
                       : "text-muted-foreground hover:text-white hover:bg-white/5"
                   }`}
                 >
-                  <Sparkles className="h-4 w-4" />
+                  <SlidersHorizontal className="h-4 w-4" />
                   Standard (Role & Tech)
                 </button>
                 <button
                   type="button"
                   onClick={() => setMode("resumejd")}
-                  className={`flex items-center justify-center gap-2.5 py-3 px-4 rounded-xl text-sm font-semibold transition-all cursor-pointer ${
+                  className={`flex items-center justify-center gap-2.5 py-3 px-4 rounded-md text-sm font-semibold transition-all cursor-pointer ${
                     mode === "resumejd"
                       ? "bg-primary text-primary-foreground shadow-md"
                       : "text-muted-foreground hover:text-white hover:bg-white/5"
@@ -276,11 +282,11 @@ export default function VoiceInterviewForm({
                     onFocus={() => setShowRoleSuggestions(true)}
                     onBlur={() => setTimeout(() => setShowRoleSuggestions(false), 150)}
                     placeholder="e.g. Frontend Developer"
-                    className="rounded-xl bg-white/5 border border-white/10 focus:border-primary/50 outline-none px-4 py-3 text-white text-sm placeholder:text-muted-foreground transition-colors w-full"
+                    className="rounded-md bg-white/5 border border-white/10 focus:border-primary/50 outline-none px-4 py-3 text-white text-sm placeholder:text-muted-foreground transition-colors w-full"
                     autoComplete="off"
                   />
                   {showRoleSuggestions && filteredRoles.length > 0 && role.length > 0 && (
-                    <div className="absolute top-full left-0 right-0 mt-1 z-20 rounded-xl border border-white/10 overflow-hidden bg-[#1A1C20] shadow-xl">
+                    <div className="absolute top-full left-0 right-0 mt-1 z-20 rounded-md border border-white/15 overflow-hidden bg-zinc-900 shadow-2xl shadow-black/60">
                       {filteredRoles.slice(0, 5).map((r) => (
                         <button
                           key={r}
@@ -307,7 +313,7 @@ export default function VoiceInterviewForm({
                         key={l}
                         type="button"
                         onClick={() => setLevel(l)}
-                        className={`px-5 py-2 rounded-full text-sm font-semibold transition-all border cursor-pointer ${
+                        className={`px-5 py-2 rounded-md text-sm font-semibold transition-all border cursor-pointer ${
                           level === l
                             ? "bg-primary text-primary-foreground border-primary shadow-md"
                             : "bg-white/5 text-muted-foreground border-white/10 hover:border-primary/30 hover:text-white"
@@ -331,7 +337,7 @@ export default function VoiceInterviewForm({
                         key={t}
                         type="button"
                         onClick={() => setType(t)}
-                        className={`px-5 py-2 rounded-full text-sm font-semibold transition-all border cursor-pointer ${
+                        className={`px-5 py-2 rounded-md text-sm font-semibold transition-all border cursor-pointer ${
                           type === t
                             ? "bg-primary text-primary-foreground border-primary shadow-md"
                             : "bg-white/5 text-muted-foreground border-white/10 hover:border-primary/30 hover:text-white"
@@ -351,11 +357,11 @@ export default function VoiceInterviewForm({
                     <span className="text-muted-foreground font-normal">(optional)</span>
                   </label>
 
-                  <div className="min-h-12 bg-white/5 rounded-xl px-4 py-2 flex flex-wrap gap-2 items-center border border-white/10 focus-within:border-primary/50 transition-colors">
+                  <div className="min-h-12 bg-white/5 rounded-md px-4 py-2 flex flex-wrap gap-2 items-center border border-white/10 focus-within:border-primary/50 transition-colors">
                     {techstack.map((tech) => (
                       <span
                         key={tech}
-                        className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary/20 text-primary text-xs font-medium"
+                        className="flex items-center gap-1.5 px-3 py-1 rounded-md bg-primary/20 text-primary text-xs font-medium"
                       >
                         {tech}
                         <button type="button" onClick={() => removeTech(tech)} className="hover:text-red-400 transition-colors cursor-pointer">
@@ -377,7 +383,7 @@ export default function VoiceInterviewForm({
                   </div>
 
                   {showTechSuggestions && filteredTechs.length > 0 && techInput.length > 0 && (
-                    <div className="absolute top-full left-0 right-0 mt-1 z-20 rounded-xl border border-white/10 overflow-hidden bg-[#1A1C20] shadow-xl">
+                    <div className="absolute top-full left-0 right-0 mt-1 z-20 rounded-md border border-white/15 overflow-hidden bg-zinc-900 shadow-2xl shadow-black/60">
                       {filteredTechs.slice(0, 6).map((t) => (
                         <button
                           key={t}
@@ -399,7 +405,7 @@ export default function VoiceInterviewForm({
                           key={t}
                           type="button"
                           onClick={() => addTech(t)}
-                          className="px-3 py-1 rounded-full bg-white/5 text-muted-foreground text-xs hover:text-white hover:bg-white/10 transition-colors border border-white/10 cursor-pointer"
+                          className="px-3 py-1 rounded-md bg-white/5 text-muted-foreground text-xs hover:text-white hover:bg-white/10 transition-colors border border-white/10 cursor-pointer"
                         >
                           + {t}
                         </button>
@@ -422,7 +428,7 @@ export default function VoiceInterviewForm({
                     </label>
 
                     {/* Resume Source Toggle */}
-                    <div className="flex items-center gap-1 p-1 bg-white/5 rounded-lg border border-white/10">
+                    <div className="flex items-center gap-1 p-1 bg-white/5 rounded-md border border-white/10">
                       <button
                         type="button"
                         onClick={() => setResumeSource("saved")}
@@ -450,24 +456,27 @@ export default function VoiceInterviewForm({
 
                   {resumeSource === "saved" ? (
                     resumes && resumes.length > 0 ? (
-                      <div className="relative">
-                        <select
-                          value={selectedResumeId}
-                          onChange={(e) => setSelectedResumeId(e.target.value)}
-                          className="w-full rounded-xl bg-white/5 border border-white/10 focus:border-primary/50 outline-none px-4 py-3 text-white text-sm cursor-pointer transition-colors appearance-none pr-10"
+                      <Select value={selectedResumeId} onValueChange={setSelectedResumeId}>
+                        <SelectTrigger className="w-full data-[size=default]:h-11 rounded-md border-white/10 bg-white/5 dark:bg-white/5 hover:bg-white/10 dark:hover:bg-white/10 px-4 text-sm text-white focus-visible:border-primary/50 focus-visible:ring-1 focus-visible:ring-primary/50 cursor-pointer">
+                          <SelectValue placeholder="Select a saved resume" />
+                        </SelectTrigger>
+                        <SelectContent
+                          position="popper"
+                          className="z-50 bg-zinc-900 text-white border-white/15 rounded-md shadow-2xl shadow-black/60"
                         >
                           {resumes.map((r) => (
-                            <option key={r.id} value={r.id} className="bg-[#1A1C20] text-white">
+                            <SelectItem
+                              key={r.id}
+                              value={r.id}
+                              className="cursor-pointer rounded-md py-2 focus:bg-white/10 focus:text-white"
+                            >
                               {r.title}
-                            </option>
+                            </SelectItem>
                           ))}
-                        </select>
-                        <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-4 text-muted-foreground">
-                          <ChevronDown className="h-4 w-4" />
-                        </div>
-                      </div>
+                        </SelectContent>
+                      </Select>
                     ) : (
-                      <div className="rounded-xl border border-dashed border-white/15 bg-white/5 p-4 text-center">
+                      <div className="rounded-md border border-dashed border-white/15 bg-white/5 p-4 text-center">
                         <p className="text-xs text-muted-foreground">
                           No saved resumes found in your account.
                         </p>
@@ -487,7 +496,7 @@ export default function VoiceInterviewForm({
                         value={pastedResume}
                         onChange={(e) => setPastedResume(e.target.value)}
                         placeholder="Paste your resume content here (summary, work experience, education, projects, skills)..."
-                        className="w-full rounded-xl bg-white/5 border border-white/10 focus:border-primary/50 outline-none p-4 text-white text-sm placeholder:text-muted-foreground transition-colors resize-y leading-relaxed"
+                        className="w-full rounded-md bg-white/5 border border-white/10 focus:border-primary/50 outline-none p-4 text-white text-sm placeholder:text-muted-foreground transition-colors resize-y leading-relaxed"
                       />
                       <span className="text-[11px] text-muted-foreground self-end">
                         {pastedResume.trim().length} characters
@@ -507,7 +516,7 @@ export default function VoiceInterviewForm({
                     value={jdText}
                     onChange={(e) => setJdText(e.target.value)}
                     placeholder="Paste the target job description here (role title, responsibilities, required technical skills, qualifications)..."
-                    className="w-full rounded-xl bg-white/5 border border-white/10 focus:border-primary/50 outline-none p-4 text-white text-sm placeholder:text-muted-foreground transition-colors resize-y leading-relaxed"
+                    className="w-full rounded-md bg-white/5 border border-white/10 focus:border-primary/50 outline-none p-4 text-white text-sm placeholder:text-muted-foreground transition-colors resize-y leading-relaxed"
                   />
                   <div className="flex justify-between text-[11px] text-muted-foreground">
                     <span>AI will cross-examine your resume against this role&apos;s requirements</span>
@@ -527,7 +536,7 @@ export default function VoiceInterviewForm({
                         key={l}
                         type="button"
                         onClick={() => setLevel(l)}
-                        className={`px-5 py-2 rounded-full text-sm font-semibold transition-all border cursor-pointer ${
+                        className={`px-5 py-2 rounded-md text-sm font-semibold transition-all border cursor-pointer ${
                           level === l
                             ? "bg-primary text-primary-foreground border-primary shadow-md"
                             : "bg-white/5 text-muted-foreground border-white/10 hover:border-primary/30 hover:text-white"

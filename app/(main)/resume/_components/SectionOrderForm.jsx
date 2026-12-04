@@ -1,6 +1,6 @@
 "use client";
 import { useEffect } from "react";
-import { ArrowUp, ArrowDown, Eye, EyeOff } from "lucide-react";
+import { ArrowUp, ArrowDown, Eye, EyeOff, Pin } from "lucide-react";
 
 export const DEFAULT_SECTION_ORDER = [
   "summary",
@@ -79,8 +79,11 @@ export function SectionOrderForm({
         The header (name &amp; contact) is always at the top.
       </p>
 
-      <div className="flex items-center gap-3 rounded-lg border border-white/10 bg-white/5 px-4 py-3 opacity-60">
-        <span className="text-sm font-medium">📌 Personal Info &amp; Contact</span>
+      <div className="flex items-center gap-3 rounded-md border border-white/10 bg-white/5 px-4 py-3 opacity-60">
+        <span className="inline-flex items-center gap-2 text-sm font-medium">
+          <Pin className="h-4 w-4 text-white/70" />
+          Personal Info &amp; Contact
+        </span>
         <span className="ml-auto text-xs text-muted-foreground">Always first</span>
       </div>
 
@@ -90,7 +93,7 @@ export function SectionOrderForm({
           return (
             <div
               key={key}
-              className={`flex items-center gap-3 rounded-lg border px-4 py-3 shadow-sm transition-all ${
+              className={`flex items-center gap-3 rounded-md border px-4 py-3 shadow-sm transition-all ${
                 isHidden
                   ? "border-white/5 bg-white/[0.02] opacity-60"
                   : "border-white/10 bg-white/5 hover:shadow"
@@ -104,12 +107,12 @@ export function SectionOrderForm({
                   {getLabelForKey(key)}
                 </span>
                 {isCustom(key) && (
-                  <span className="rounded-full bg-primary/15 px-2 py-0.5 text-[10px] font-semibold text-primary">
+                  <span className="rounded-md bg-primary/15 px-2 py-0.5 text-[10px] font-semibold text-primary">
                     Custom
                   </span>
                 )}
                 {isHidden && (
-                  <span className="rounded-full bg-amber-500/15 border border-amber-500/30 px-2 py-0.5 text-[10px] font-medium text-amber-400">
+                  <span className="rounded-md bg-white/10 border border-white/25 px-2 py-0.5 text-[10px] font-medium text-white">
                     Hidden
                   </span>
                 )}
@@ -120,7 +123,7 @@ export function SectionOrderForm({
                   onClick={() => toggleHide(key)}
                   className={`h-7 px-2 rounded-md flex items-center gap-1.5 text-xs font-medium transition-colors ${
                     isHidden
-                      ? "bg-amber-500/15 text-amber-400 hover:bg-amber-500/25 border border-amber-500/30"
+                      ? "bg-white/15 text-white hover:bg-white/25 border border-white/25"
                       : "hover:bg-white/10 text-muted-foreground hover:text-white"
                   }`}
                   title={isHidden ? "Show section on resume" : "Hide section from resume"}

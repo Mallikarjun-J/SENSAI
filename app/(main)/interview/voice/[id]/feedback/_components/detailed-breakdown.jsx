@@ -1,4 +1,4 @@
-// No "use client" needed — Radix Tabs handles its own state internally.
+// No "use client" needed - Radix Tabs handles its own state internally.
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
@@ -33,7 +33,7 @@ function BulletPoint({ title, detail, seenIn, variant }) {
       {seenIn && (
         <div className="flex flex-wrap gap-1.5 pt-0.5">
           {seenIn.split(",").map((q) => q.trim()).filter(Boolean).map((q) => (
-            <span key={q} className="text-[11px] px-2 py-0.5 rounded-full border border-white/10 bg-white/[0.04] text-muted-foreground">
+            <span key={q} className="text-[11px] px-2 py-0.5 rounded-md border border-white/10 bg-white/[0.04] text-muted-foreground">
               {q}
             </span>
           ))}
@@ -86,23 +86,25 @@ export default function DetailedBreakdown({ categories }) {
   if (!categories?.length) return null;
 
   return (
-    <Card className="border-white/10 bg-[#0c0e14]">
+    <Card className="border-white/10 bg-white/[0.03]">
       <CardContent className="p-6">
         <h2 className="text-xl font-bold text-white mb-5">Detailed Breakdown</h2>
 
         <Tabs defaultValue={categories[0].name}>
           {/* Tab strip */}
-          <TabsList className="h-auto w-full justify-start flex-wrap gap-0 rounded-none border-b border-white/10 bg-transparent p-0">
+          <TabsList className="h-auto w-full justify-start flex-wrap gap-1.5 rounded-md border border-white/10 bg-white/[0.03] p-1">
             {categories.map((cat) => (
               <TabsTrigger
                 key={cat.name}
                 value={cat.name}
                 className={[
-                  "rounded-none border-b-2 border-transparent -mb-px px-4 py-2.5 h-auto",
-                  "text-muted-foreground font-medium bg-transparent shadow-none",
-                  "data-[state=active]:border-green-400 data-[state=active]:text-white",
-                  "data-[state=active]:bg-transparent data-[state=active]:shadow-none",
-                  "hover:text-white transition-colors",
+                  "rounded-md border border-transparent px-4 py-2 h-auto",
+                  "text-muted-foreground dark:text-muted-foreground font-semibold bg-transparent shadow-none",
+                  "data-[state=active]:bg-white dark:data-[state=active]:bg-white",
+                  "data-[state=active]:text-black dark:data-[state=active]:text-black",
+                  "data-[state=active]:border-transparent dark:data-[state=active]:border-transparent",
+                  "data-[state=active]:shadow-sm",
+                  "data-[state=inactive]:hover:text-white data-[state=inactive]:hover:bg-white/5 transition-all cursor-pointer",
                 ].join(" ")}
               >
                 {cat.name}
@@ -120,7 +122,7 @@ export default function DetailedBreakdown({ categories }) {
                 <div className="flex items-center gap-2 flex-shrink-0">
                   <span className="text-xl font-bold text-white">{cat.score}</span>
                   <span className="text-muted-foreground text-sm">/100</span>
-                  <Badge variant="outline" className={getBadgeClass(cat.score)}>
+                  <Badge variant="outline" className={`rounded-md ${getBadgeClass(cat.score)}`}>
                     {getBadgeLabel(cat.score)}
                   </Badge>
                 </div>

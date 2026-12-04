@@ -1,22 +1,8 @@
 "use client";
 
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
-import { Badge } from "@/components/ui/badge";
 import { CheckCircle2, AlertTriangle } from "lucide-react";
-
-function getBadgeClass(score) {
-  if (score >= 85) return "bg-green-500/20 text-green-400 border-green-500/30";
-  if (score >= 70) return "bg-lime-500/20 text-lime-400 border-lime-500/30";
-  if (score >= 50) return "bg-amber-500/20 text-amber-400 border-amber-500/30";
-  return "bg-red-500/20 text-red-400 border-red-500/30";
-}
-
-function getBadgeLabel(score) {
-  if (score >= 85) return "Excellent";
-  if (score >= 70) return "Good";
-  if (score >= 50) return "Average";
-  return "Poor";
-}
+import { ScoreBadge } from "./score-badge";
 
 export default function ResumeBreakdown({ categories }) {
   if (!categories?.length) return null;
@@ -25,12 +11,20 @@ export default function ResumeBreakdown({ categories }) {
     <div className="space-y-3">
       <h2 className="text-lg font-bold text-white">Detailed Breakdown</h2>
       <Tabs defaultValue={categories[0].key}>
-        <TabsList className="h-auto flex flex-wrap gap-1 bg-white/[0.03] border border-white/10 p-1 rounded-xl w-full justify-start">
+        <TabsList className="h-auto w-full justify-start flex-wrap gap-1.5 rounded-md border border-white/10 bg-white/[0.03] p-1">
           {categories.map((cat) => (
             <TabsTrigger
               key={cat.key}
               value={cat.key}
-              className="rounded-lg text-xs font-medium data-[state=active]:bg-violet-500/20 data-[state=active]:text-violet-300 data-[state=active]:shadow-none text-muted-foreground"
+              className={[
+                "rounded-md border border-transparent px-4 py-2 h-auto",
+                "text-muted-foreground dark:text-muted-foreground font-semibold bg-transparent shadow-none",
+                "data-[state=active]:bg-white dark:data-[state=active]:bg-white",
+                "data-[state=active]:text-black dark:data-[state=active]:text-black",
+                "data-[state=active]:border-transparent dark:data-[state=active]:border-transparent",
+                "data-[state=active]:shadow-sm",
+                "data-[state=inactive]:hover:text-white data-[state=inactive]:hover:bg-white/5 transition-all cursor-pointer",
+              ].join(" ")}
             >
               {cat.title}
             </TabsTrigger>
@@ -49,9 +43,7 @@ export default function ResumeBreakdown({ categories }) {
                   {cat.score}
                   <span className="text-sm font-normal text-muted-foreground">/100</span>
                 </span>
-                <Badge variant="outline" className={getBadgeClass(cat.score)}>
-                  {getBadgeLabel(cat.score)}
-                </Badge>
+                <ScoreBadge score={cat.score} />
               </div>
 
               <div className={`grid gap-5 ${goodTips.length > 0 && improveTips.length > 0 ? "sm:grid-cols-2" : "grid-cols-1"}`}>

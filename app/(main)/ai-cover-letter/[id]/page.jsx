@@ -9,14 +9,19 @@ export default async function EditCoverLetterPage({ params }) {
   const coverLetter = await getCoverLetter(id);
 
   return (
-    <div className="container mx-auto py-6">
+    <div className="container mx-auto py-2">
       <div className="flex flex-col space-y-2">
-        <Link href="/ai-cover-letter">
-          <Button variant="link" className="gap-2 pl-0">
-            <ArrowLeft className="h-4 w-4" />
+        <Button
+          variant="outline"
+          size="sm"
+          asChild
+          className="w-fit gap-1.5 border-white/15 bg-white/[0.04] text-zinc-300 hover:bg-white/10 hover:text-white"
+        >
+          <Link href="/ai-cover-letter">
+            <ArrowLeft className="h-3.5 w-3.5" />
             Back to Cover Letters
-          </Button>
-        </Link>
+          </Link>
+        </Button>
 
         <h1 className="text-2xl sm:text-3xl md:text-4xl lg:text-5xl font-bold gradient-title mb-4 break-words">
           {coverLetter?.jobTitle} at {coverLetter?.companyName}

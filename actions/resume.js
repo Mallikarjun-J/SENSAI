@@ -132,7 +132,7 @@ export async function renameResume({ resumeId, title }) {
 // ─── AI Enhance actions ───────────────────────────────────────────────────────
 
 export async function enhanceSummary(text) {
-  // F-007: auth check BEFORE any AI call — prevents unauthenticated quota abuse
+  // F-007: auth check BEFORE any AI call - prevents unauthenticated quota abuse
   await requireUser();
   if (!text?.trim()) throw new Error("No text provided");
   const { client: ai, model } = getResumeBuilderClient();

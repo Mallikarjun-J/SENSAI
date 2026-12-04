@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { X, Plus, Loader2, Sparkles, ArrowRight, ArrowLeft, ListChecks } from "lucide-react";
+import { X, Plus, Loader2, Cpu, ArrowRight, ArrowLeft, ListChecks } from "lucide-react";
 import { toast } from "sonner";
 import {
   Dialog,
@@ -98,17 +98,17 @@ export default function SkillReviewModal({ open, rawTitles = [], onClose, onSave
 
   return (
     <Dialog open={open} onOpenChange={(v) => !v && onClose?.()}>
-      <DialogContent className="sm:max-w-lg border-white/10 bg-[#0c0e14]">
+      <DialogContent className="sm:max-w-lg border-white/10 bg-zinc-950">
         <DialogHeader>
           <DialogTitle className="text-white flex items-center gap-2">
             {step === "preview" ? (
               <>
-                <ListChecks className="h-4 w-4 text-violet-400" />
+                <ListChecks className="h-4 w-4 text-white" />
                 Completed Steps to Add
               </>
             ) : (
               <>
-                <Sparkles className="h-4 w-4 text-violet-400" />
+                <ListChecks className="h-4 w-4 text-white" />
                 Review Skills to Add
               </>
             )}
@@ -142,7 +142,7 @@ export default function SkillReviewModal({ open, rawTitles = [], onClose, onSave
                     className="flex items-center justify-between gap-3 rounded-lg border border-white/10 bg-white/5 px-3.5 py-2.5 text-sm text-white/90"
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
-                      <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-violet-500/20 text-[11px] font-semibold text-violet-300">
+                      <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-white/20 bg-white/10 text-[11px] font-semibold text-white">
                         {idx + 1}
                       </span>
                       <span className="truncate">{title}</span>
@@ -167,7 +167,7 @@ export default function SkillReviewModal({ open, rawTitles = [], onClose, onSave
           <>
             {normalizing && (
               <div className="flex flex-col items-center justify-center py-12 gap-3 text-sm text-muted-foreground">
-                <Loader2 className="h-5 w-5 animate-spin text-violet-400" />
+                <Loader2 className="h-5 w-5 animate-spin text-white" />
                 <span>Analysing steps with AI to extract industry skills…</span>
               </div>
             )}
@@ -181,7 +181,7 @@ export default function SkillReviewModal({ open, rawTitles = [], onClose, onSave
                   </p>
                   {recognized.length === 0 ? (
                     <p className="text-xs text-muted-foreground italic">
-                      None selected — add from below or type a custom skill.
+                      None selected - add from below or type a custom skill.
                     </p>
                   ) : (
                     <div className="flex flex-wrap gap-2 max-h-48 overflow-y-auto pr-1">
@@ -189,13 +189,13 @@ export default function SkillReviewModal({ open, rawTitles = [], onClose, onSave
                         <Badge
                           key={skill}
                           variant="outline"
-                          className="gap-1.5 pl-3 pr-2 py-1 border-violet-500/30 bg-violet-500/10 text-violet-300 hover:bg-violet-500/15"
+                          className="rounded-md gap-1.5 pl-3 pr-2 py-1 border-white/20 bg-white/10 text-white hover:bg-white/15"
                         >
                           {skill}
                           <button
                             type="button"
                             onClick={() => removeRecognized(skill)}
-                            className="rounded-full hover:bg-white/10 p-0.5 transition-colors"
+                            className="rounded-sm hover:bg-white/10 p-0.5 transition-colors"
                             aria-label={`Remove ${skill}`}
                           >
                             <X className="h-3 w-3" />
@@ -206,18 +206,18 @@ export default function SkillReviewModal({ open, rawTitles = [], onClose, onSave
                   )}
                 </div>
 
-                {/* ── Skipped by AI — user can add back ────────────────────── */}
+                {/* ── Skipped by AI - user can add back ────────────────────── */}
                 {skipped.length > 0 && (
                   <div className="space-y-2">
                     <p className="text-xs font-semibold uppercase tracking-wider text-white/40">
-                      Also available — click to add
+                      Also available - click to add
                     </p>
                     <div className="flex flex-wrap gap-2 max-h-36 overflow-y-auto pr-1">
                       {skipped.map((skill) => (
                         <Badge
                           key={skill}
                           variant="outline"
-                          className="gap-1.5 pl-3 pr-2 py-1 border-white/10 bg-white/[0.03] text-white/40 hover:text-white/70 hover:border-white/20 cursor-pointer transition-colors"
+                          className="rounded-md gap-1.5 pl-3 pr-2 py-1 border-white/10 bg-white/[0.03] text-white/40 hover:text-white/70 hover:border-white/20 cursor-pointer transition-colors"
                           onClick={() => addFromSkipped(skill)}
                         >
                           {skill}
@@ -239,7 +239,7 @@ export default function SkillReviewModal({ open, rawTitles = [], onClose, onSave
                       value={customInput}
                       onChange={(e) => setCustomInput(e.target.value)}
                       onKeyDown={(e) => e.key === "Enter" && addCustom()}
-                      className="bg-white/[0.03] border-white/10 text-white placeholder:text-white/20 focus-visible:ring-violet-500/30"
+                      className="bg-white/[0.03] border-white/10 text-white placeholder:text-white/20 focus-visible:ring-white/30"
                     />
                     <Button
                       type="button"
@@ -273,9 +273,9 @@ export default function SkillReviewModal({ open, rawTitles = [], onClose, onSave
                 type="button"
                 onClick={handleStartAnalysis}
                 disabled={selectedTitles.length === 0}
-                className="gap-2 bg-violet-600 hover:bg-violet-500 text-white font-medium"
+                className="gap-2 bg-white hover:bg-white/90 text-black font-medium"
               >
-                <Sparkles className="h-4 w-4" />
+                <Cpu className="h-4 w-4" />
                 Extract Skills with AI
                 <ArrowRight className="h-4 w-4" />
               </Button>
@@ -296,7 +296,7 @@ export default function SkillReviewModal({ open, rawTitles = [], onClose, onSave
                 type="button"
                 onClick={handleSave}
                 disabled={saving || normalizing || recognized.length === 0}
-                className="gap-2 bg-violet-600 hover:bg-violet-500 text-white font-medium"
+                className="gap-2 bg-white hover:bg-white/90 text-black font-medium"
               >
                 {saving ? (
                   <>

@@ -48,7 +48,7 @@ const SECTIONS = [
     accent: "#38bdf8",
     eyebrow: "AI COVER LETTERS",
     title: "Write Tailored Letters in Seconds",
-    body: "Describe the role, let AI craft a compelling cover letter matched to the job — saved and ready whenever you need it.",
+    body: "Describe the role, let AI craft a compelling cover letter matched to the job - saved and ready whenever you need it.",
     tags: ["AI-Generated", "Job-Specific", "Saved to Dashboard"],
   },
   {
@@ -70,7 +70,7 @@ const SECTIONS = [
     accent: "#f59e0b",
     eyebrow: "YOUR CAREER STARTS HERE",
     title: "Land the Job You Deserve",
-    body: "Resume builder, interview prep, cover letters, and career roadmaps — everything you need, all in one place.",
+    body: "Resume builder, interview prep, cover letters, and career roadmaps - everything you need, all in one place.",
     tags: ["Free to Start", "All-in-One", "AI-Powered"],
     cta: {
       primary: { label: "Get Started Free", href: "/sign-up" },
@@ -143,7 +143,7 @@ function animateTopbar(root) {
 
 /** Animate a single .sw-copy block (one section's text panel).
  *
- *  Uses fromTo() not from() — this prevents the "flash" where from() instantly
+ *  Uses fromTo() not from() - this prevents the "flash" where from() instantly
  *  sets opacity:0 on children while the engine is simultaneously fading the
  *  parent .sw-copy in, creating a visible snap.
  */
@@ -190,7 +190,7 @@ function animateCopyBlock(copyEl) {
       // Revert split so the DOM stays clean for the engine's own text handling
       tl.call(() => { try { split?.revert(); } catch (_) {} });
     } catch (_) {
-      // SplitText unavailable — simple fade-up fallback
+      // SplitText unavailable - simple fade-up fallback
       tl.fromTo(
         titleEl,
         { y: 18, opacity: 0 },
@@ -238,12 +238,12 @@ function animateCopyBlock(copyEl) {
  *
  *  Why NOT the old accent approach:
  *  - `.sw-copy` blocks don't have `--sw-accent` set inline, so accent matching
- *    always fails — zero GSAP animations ever fired.
+ *    always fails - zero GSAP animations ever fired.
  *  - Two sections share the same accent (#818CF8), so accent matching would
  *    double-animate them anyway.
  *
  *  The engine toggles `is-active` on `.sw-nav__item[k]` exactly once per
- *  section change — clean, index-based, zero noise.
+ *  section change - clean, index-based, zero noise.
  */
 function setupSectionObserver(root) {
   let lastIndex = -1;
@@ -270,7 +270,7 @@ function setupSectionObserver(root) {
     }, 200);
   });
 
-  // Watch the nav subtree for class changes only — not style, not whole doc.
+  // Watch the nav subtree for class changes only - not style, not whole doc.
   // The engine only touches .sw-nav__item classList once per section change.
   const navEl = root.querySelector(".sw-nav");
   if (navEl) {
@@ -328,7 +328,7 @@ export default function ScrollWorld() {
         diveScroll: 1.4,
         // Increase crossfade from the default 0.12 (too narrow = sections
         // snap in/out abruptly). 0.55 gives a wide, smooth dissolve zone
-        // between each scene — the single biggest fix for the "flick".
+        // between each scene - the single biggest fix for the "flick".
         crossfade: 0.55,
         nav: true,
         atmosphere: true,
@@ -357,7 +357,7 @@ export default function ScrollWorld() {
 
       if (topbar && brandEl && navEl) {
         const authGroup = document.createElement("div");
-        // Plain flex row — no wrapper pill/background so Sign In doesn't get
+        // Plain flex row - no wrapper pill/background so Sign In doesn't get
         // a dark "nested box" look from the page bleeding through a glass container.
         authGroup.style.cssText =
           "display:flex;gap:4px;align-items:center;flex-shrink:0;" +
@@ -439,7 +439,7 @@ export default function ScrollWorld() {
         }
         .sw-btn--ghost:hover { background: rgba(240,244,255,0.08) !important; }
         .sw-btn--ghost:active { background: rgba(240,244,255,0.14) !important; }
-        /* Override engine's translateY(-2px) on ALL buttons — nothing moves */
+        /* Override engine's translateY(-2px) on ALL buttons - nothing moves */
         .sw-btn:hover, .sw-btn:active { transform: none !important; }
         /* Nav */
         .sw-nav {
@@ -458,7 +458,7 @@ export default function ScrollWorld() {
           border-color: rgba(255,255,255,0.15) !important;
           backdrop-filter: blur(8px) !important;
         }
-        /* hide engine default hint — we render ours in React */
+        /* hide engine default hint - we render ours in React */
         .sw-hint { display: none !important; }
 
         /* ── Tablet portrait (≤ 768px) ─────────────────────────────── */
@@ -641,7 +641,7 @@ export default function ScrollWorld() {
 
         // ── Z-index flick fix ────────────────────────────────────────────
         // The engine sets scene.style.zIndex = 120 the instant the active
-        // segment index (ci) changes — a hard snap that makes the new scene
+        // segment index (ci) changes - a hard snap that makes the new scene
         // suddenly appear on top mid-crossfade. We correct every frame so
         // z-index always reflects actual opacity (highest opacity = on top).
         const stage = worldRef.current.querySelector(".sw-stage");

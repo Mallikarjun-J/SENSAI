@@ -3,7 +3,7 @@ import { Fragment } from "react";
 import { BulletLines, ContactLine, has, hasText } from "../_templates/shared";
 import { DEFAULT_SECTION_ORDER } from "../_components/SectionOrderForm";
 
-/** Classic section header — bold ALL CAPS label with a thick accent bottom border */
+/** Classic section header - bold ALL CAPS label with a thick accent bottom border */
 function ClassicSection({ label, children }) {
   return (
     <section className="break-inside-avoid mt-3 first:mt-0">
