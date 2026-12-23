@@ -143,10 +143,10 @@ export default function HeroTrackBackground({ sectionRef }) {
           const laneOffset = [0, laneWidth / 2, laneWidth][Math.floor(Math.random() * 3)];
 
           this.startX = -height + randomTrack * trackSpacing + laneOffset;
-          this.y = -40 - initialOffset;
+          this.y = -54 - initialOffset;
           this.x = this.startX + this.y;
-          this.speed = 1.05 + Math.random() * 0.45;
-          this.length = 42;
+          this.speed = 1.45 + Math.random() * 0.5;
+          this.length = 46;
         },
         update() {
           const prevX = this.x;
@@ -157,7 +157,7 @@ export default function HeroTrackBackground({ sectionRef }) {
           const hit = findFirstHit(prevX, prevY, nextX, nextY);
           if (hit) {
             createBlast(hit.x, hit.y, hit.edge);
-            this.reset(Math.random() * 240);
+            this.reset(Math.random() * 90);
             return;
           }
 
@@ -167,7 +167,7 @@ export default function HeroTrackBackground({ sectionRef }) {
           const bottomEdge = height - 4;
           if (this.y >= bottomEdge) {
             createBlast(this.x, bottomEdge, "top");
-            this.reset(Math.random() * 240);
+            this.reset(Math.random() * 90);
           }
         },
         draw() {
@@ -175,13 +175,13 @@ export default function HeroTrackBackground({ sectionRef }) {
           const tailY = this.y - this.length;
 
           const grad = bgCtx.createLinearGradient(this.x, this.y, tailX, tailY);
-          grad.addColorStop(0, "#f59e0b");
-          grad.addColorStop(0.6, "rgba(245, 158, 11, 0.35)");
+          grad.addColorStop(0, "#fbbf24");
+          grad.addColorStop(0.55, "rgba(245, 158, 11, 0.48)");
           grad.addColorStop(1, "rgba(245, 158, 11, 0)");
 
           bgCtx.save();
           bgCtx.strokeStyle = grad;
-          bgCtx.lineWidth = 1.6;
+          bgCtx.lineWidth = 1.75;
           bgCtx.lineCap = "round";
           bgCtx.beginPath();
           bgCtx.moveTo(this.x, this.y);
@@ -195,20 +195,14 @@ export default function HeroTrackBackground({ sectionRef }) {
     };
 
     resize();
-    const beams = [
-      makeBeam(0),
-      makeBeam(180),
-      makeBeam(360),
-      makeBeam(540),
-      makeBeam(720),
-    ];
+    const beams = Array.from({ length: 12 }, (_, i) => makeBeam(i * 115));
 
     const drawBackground = () => {
       bgCtx.fillStyle = "#161616";
       bgCtx.fillRect(0, 0, width, height);
 
       bgCtx.save();
-      bgCtx.fillStyle = "rgba(0, 0, 0, 0.24)";
+      bgCtx.fillStyle = "rgba(0, 0, 0, 0.36)";
       bgCtx.beginPath();
       bgCtx.moveTo(width * 0.14, 0);
       bgCtx.lineTo(width * 0.3, 0);
@@ -227,16 +221,16 @@ export default function HeroTrackBackground({ sectionRef }) {
       bgCtx.restore();
 
       bgCtx.save();
-      bgCtx.lineWidth = 1.2;
-      bgCtx.setLineDash([2, 6]);
+      bgCtx.lineWidth = 1.35;
+      bgCtx.setLineDash([2, 5.5]);
       for (let startX = -height; startX < width + height; startX += trackSpacing) {
-        bgCtx.strokeStyle = "rgba(255, 255, 255, 0.055)";
+        bgCtx.strokeStyle = "rgba(255, 255, 255, 0.12)";
         bgCtx.beginPath();
         bgCtx.moveTo(startX, 0);
         bgCtx.lineTo(startX + height, height);
         bgCtx.stroke();
 
-        bgCtx.strokeStyle = "rgba(255, 255, 255, 0.13)";
+        bgCtx.strokeStyle = "rgba(255, 255, 255, 0.24)";
         bgCtx.beginPath();
         bgCtx.moveTo(startX + laneWidth, 0);
         bgCtx.lineTo(startX + laneWidth + height, height);

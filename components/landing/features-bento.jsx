@@ -14,170 +14,20 @@ import {
 } from "lucide-react";
 import { CARD_MOTION } from "./constants";
 import IndustryGlobe from "./industry-globe";
+import SectionHeading from "./section-heading";
 
 export default function FeaturesBento() {
   return (
-    <section id="features" className="py-24 lg:py-28">
+    <section
+      id="features"
+      className="scroll-mt-20 bg-[#0A0A0A] py-24 lg:snap-start lg:py-28"
+    >
       <div className="mx-auto max-w-[1480px] px-4 sm:px-6 lg:px-10">
         {/* Animated Figma-style Bounding Box Header */}
-        <motion.div
-          initial="hidden"
-          whileInView="visible"
-          viewport={{ once: true, margin: "-80px" }}
-          className="mb-12 flex flex-col items-center text-center"
-        >
-          <motion.div
-            whileHover="hover"
-            className="group relative inline-block bg-white/[0.02] px-7 py-3 transition-colors duration-300 hover:bg-white/[0.04] cursor-default"
-          >
-            <motion.span
-              aria-hidden
-              variants={{
-                hidden: { scaleX: 0 },
-                visible: {
-                  scaleX: 1,
-                  transition: { duration: 0.55, ease: [0.22, 1, 0.36, 1] },
-                },
-              }}
-              style={{ transformOrigin: "left" }}
-              className="pointer-events-none absolute inset-x-0 top-0 h-px bg-white/20"
-            />
-            <motion.span
-              aria-hidden
-              variants={{
-                hidden: { scaleX: 0 },
-                visible: {
-                  scaleX: 1,
-                  transition: { duration: 0.55, delay: 0.08, ease: [0.22, 1, 0.36, 1] },
-                },
-              }}
-              style={{ transformOrigin: "right" }}
-              className="pointer-events-none absolute inset-x-0 bottom-0 h-px bg-white/20"
-            />
-            <motion.span
-              aria-hidden
-              variants={{
-                hidden: { scaleY: 0 },
-                visible: {
-                  scaleY: 1,
-                  transition: { duration: 0.45, delay: 0.14, ease: [0.22, 1, 0.36, 1] },
-                },
-              }}
-              style={{ transformOrigin: "top" }}
-              className="pointer-events-none absolute inset-y-0 left-0 w-px bg-white/20"
-            />
-            <motion.span
-              aria-hidden
-              variants={{
-                hidden: { scaleY: 0 },
-                visible: {
-                  scaleY: 1,
-                  transition: { duration: 0.45, delay: 0.14, ease: [0.22, 1, 0.36, 1] },
-                },
-              }}
-              style={{ transformOrigin: "bottom" }}
-              className="pointer-events-none absolute inset-y-0 right-0 w-px bg-white/20"
-            />
-
-            <span
-              aria-hidden
-              className="pointer-events-none absolute inset-x-0 top-0 h-px overflow-hidden"
-            >
-              <motion.span
-                animate={{ x: ["-100%", "300%"] }}
-                transition={{
-                  duration: 3.6,
-                  repeat: Infinity,
-                  repeatDelay: 2.2,
-                  ease: "easeInOut",
-                }}
-                className="block h-full w-1/3 bg-gradient-to-r from-transparent via-white/80 to-transparent"
-              />
-            </span>
-            <span
-              aria-hidden
-              className="pointer-events-none absolute inset-x-0 bottom-0 h-px overflow-hidden"
-            >
-              <motion.span
-                animate={{ x: ["300%", "-100%"] }}
-                transition={{
-                  duration: 3.6,
-                  repeat: Infinity,
-                  repeatDelay: 2.2,
-                  ease: "easeInOut",
-                }}
-                className="block h-full w-1/3 bg-gradient-to-r from-transparent via-white/80 to-transparent"
-              />
-            </span>
-
-            {[
-              { pos: "-top-1 -left-1", hx: -2, hy: -2, delay: 0.22 },
-              { pos: "-top-1 -right-1", hx: 2, hy: -2, delay: 0.27 },
-              { pos: "-bottom-1 -left-1", hx: -2, hy: 2, delay: 0.32 },
-              { pos: "-bottom-1 -right-1", hx: 2, hy: 2, delay: 0.37 },
-            ].map((c, idx) => (
-              <motion.span
-                key={idx}
-                aria-hidden
-                variants={{
-                  hidden: { scale: 0, opacity: 0 },
-                  visible: {
-                    scale: 1,
-                    opacity: 1,
-                    x: 0,
-                    y: 0,
-                    transition: { type: "spring", stiffness: 420, damping: 22, delay: c.delay },
-                  },
-                  hover: {
-                    x: c.hx,
-                    y: c.hy,
-                    scale: 1.15,
-                    backgroundColor: "#ffffff",
-                    transition: { type: "spring", stiffness: 400, damping: 20 },
-                  },
-                }}
-                className={`pointer-events-none absolute h-2 w-2 bg-white/70 ${c.pos}`}
-              />
-            ))}
-
-            <h2 className="relative flex flex-wrap justify-center gap-x-[0.28em] text-3xl font-semibold tracking-[-0.03em] text-[#FAFAFA] sm:text-4xl">
-              {["Career", "prep", "made", "structured"].map((word, i) => (
-                <motion.span
-                  key={word}
-                  variants={{
-                    hidden: { opacity: 0, y: 12, filter: "blur(4px)" },
-                    visible: {
-                      opacity: 1,
-                      y: 0,
-                      filter: "blur(0px)",
-                      transition: {
-                        duration: 0.45,
-                        delay: 0.12 + i * 0.07,
-                        ease: [0.22, 1, 0.36, 1],
-                      },
-                    },
-                  }}
-                >
-                  {word}
-                </motion.span>
-              ))}
-            </h2>
-          </motion.div>
-
-          <motion.p
-            variants={{
-              hidden: { opacity: 0, y: 8 },
-              visible: {
-                opacity: 1,
-                y: 0,
-                transition: { duration: 0.45, delay: 0.42, ease: [0.22, 1, 0.36, 1] },
-              },
-            }}
-            className="mt-4 max-w-md text-sm text-[#A1A1AA]"
-          >
-            Prepare with clarity, leave guesswork behind.
-          </motion.p>
-        </motion.div>
+        <SectionHeading
+          words={["Career", "prep", "made", "structured"]}
+          subtitle="Prepare with clarity, leave guesswork behind."
+        />
 
         {/* 2x2 Asymmetric Bento Grid */}
         <div id="workflow" className="grid grid-cols-1 gap-4 lg:grid-cols-12">
@@ -308,6 +158,7 @@ export default function FeaturesBento() {
           {/* ── CARD 2 (5 cols): Edge-Bleeding White ATS & Resume Window ── */}
           <motion.div
             {...CARD_MOTION}
+            transition={{ ...CARD_MOTION.transition, delay: 0.08 }}
             className="group relative flex flex-col justify-between overflow-hidden rounded-2xl border border-white/[0.08] bg-[#141416] p-6 pb-0 transition-colors duration-300 hover:border-white/[0.16] lg:col-span-5"
           >
             <div>
@@ -417,6 +268,7 @@ export default function FeaturesBento() {
           {/* ── CARD 3 (5 cols): Interactive 3D Continent & Market Hub Globe ── */}
           <motion.div
             {...CARD_MOTION}
+            transition={{ ...CARD_MOTION.transition, delay: 0.04 }}
             className="group relative flex flex-col justify-between overflow-hidden rounded-2xl border border-white/[0.08] bg-[#141416] p-6 pb-0 transition-colors duration-300 hover:border-white/[0.16] lg:col-span-5"
           >
             <div>
@@ -437,6 +289,7 @@ export default function FeaturesBento() {
           <motion.div
             id="roadmap"
             {...CARD_MOTION}
+            transition={{ ...CARD_MOTION.transition, delay: 0.12 }}
             className="group relative flex flex-col justify-between overflow-hidden rounded-2xl border border-white/[0.08] bg-[#141416] p-6 pb-0 transition-colors duration-300 hover:border-white/[0.16] lg:col-span-7"
           >
             <div>

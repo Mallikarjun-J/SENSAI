@@ -195,7 +195,7 @@ export default function RoadmapShowcase() {
       <div className="grid grid-cols-1 gap-3 lg:grid-cols-12">
         <div
           ref={canvasRef}
-          className="relative overflow-hidden rounded-xl border border-neutral-200 bg-neutral-50 p-5 lg:col-span-8"
+          className="relative overflow-hidden rounded-xl border border-neutral-200 bg-neutral-50 p-3 sm:p-5 lg:col-span-8"
           style={{
             backgroundImage: "radial-gradient(rgba(15,23,42,0.12) 1px, transparent 1px)",
             backgroundSize: "18px 18px",
@@ -265,9 +265,9 @@ export default function RoadmapShowcase() {
             </svg>
           )}
 
-          <div className="relative z-10 space-y-9">
-            <div className="grid grid-cols-1 items-center gap-8 sm:grid-cols-3">
-              <div className="space-y-3">
+          <div className="relative z-10 space-y-6 sm:space-y-9">
+            <div className="grid grid-cols-1 items-center gap-3 sm:grid-cols-3 sm:gap-4 xl:gap-6">
+              <div className="space-y-2.5 sm:space-y-3">
                 {renderStepCard("p1s1", 1)}
                 {renderStepCard("p1s2", 2)}
               </div>
@@ -276,29 +276,29 @@ export default function RoadmapShowcase() {
                 ref={(el) => {
                   nodeRefs.current.p1 = el;
                 }}
-                className="rounded-2xl border-2 border-neutral-900 bg-white p-3.5 shadow-sm"
+                className="order-first rounded-2xl border-2 border-neutral-900 bg-white p-3 shadow-sm sm:order-none sm:p-3.5"
               >
                 <div className="flex items-center gap-2.5">
                   <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-neutral-900 text-white">
                     <Target className="h-4 w-4" />
                   </div>
-                  <div>
+                  <div className="min-w-0">
                     <p className="text-[9px] font-semibold uppercase tracking-wider text-neutral-500">
                       Phase 1
                     </p>
-                    <p className="text-xs font-bold text-neutral-900">Foundation</p>
+                    <p className="truncate text-xs font-bold text-neutral-900">Foundation</p>
                   </div>
                 </div>
               </div>
 
-              <div className="space-y-3">
+              <div className="space-y-2.5 sm:space-y-3">
                 {renderStepCard("p1s3", 3)}
                 {renderStepCard("p1s4", 4)}
               </div>
             </div>
 
-            <div className="grid grid-cols-1 items-center gap-8 sm:grid-cols-3">
-              <div className="space-y-3">
+            <div className="grid grid-cols-1 items-center gap-3 sm:grid-cols-3 sm:gap-4 xl:gap-6">
+              <div className="space-y-2.5 sm:space-y-3">
                 {renderStepCard("p2s1", 1)}
                 {renderStepCard("p2s2", 2)}
               </div>
@@ -307,13 +307,13 @@ export default function RoadmapShowcase() {
                 ref={(el) => {
                   nodeRefs.current.p2 = el;
                 }}
-                className="rounded-2xl border-2 border-neutral-900 bg-white p-3.5 shadow-sm"
+                className="order-first rounded-2xl border-2 border-neutral-900 bg-white p-3 shadow-sm sm:order-none sm:p-3.5"
               >
                 <div className="flex items-center gap-2.5">
                   <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-neutral-900 text-white">
                     <Target className="h-4 w-4" />
                   </div>
-                  <div>
+                  <div className="min-w-0">
                     <p className="text-[9px] font-semibold uppercase tracking-wider text-neutral-500">
                       Phase 2
                     </p>
@@ -324,7 +324,7 @@ export default function RoadmapShowcase() {
                 </div>
               </div>
 
-              <div className="space-y-3">
+              <div className="space-y-2.5 sm:space-y-3">
                 {renderStepCard("p2s3", 3)}
                 {renderStepCard("p2s4", 4)}
               </div>
@@ -332,7 +332,7 @@ export default function RoadmapShowcase() {
           </div>
         </div>
 
-        <div className="flex flex-col justify-between rounded-xl border border-neutral-200 bg-neutral-50 p-4 lg:col-span-4">
+        <div className="flex min-w-0 flex-col justify-between rounded-xl border border-neutral-200 bg-neutral-50 p-3.5 sm:p-4 lg:col-span-4">
           <AnimatePresence mode="wait">
             <motion.div
               key={selectedNode.id}
@@ -342,8 +342,8 @@ export default function RoadmapShowcase() {
               transition={{ duration: 0.18 }}
               className="space-y-3.5"
             >
-              <div className="flex items-start justify-between border-b border-neutral-200 pb-3">
-                <div>
+              <div className="flex items-start justify-between gap-2 border-b border-neutral-200 pb-3">
+                <div className="min-w-0">
                   <p className="text-[9px] font-semibold uppercase tracking-wider text-neutral-500">
                     {selectedNode.stepLabel}
                   </p>

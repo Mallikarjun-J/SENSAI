@@ -10,12 +10,42 @@ import {
 } from "lucide-react";
 
 export const PREVIEW_TABS = [
-  { id: "insights", label: "Industry Insights", icon: LayoutGrid },
-  { id: "resume", label: "Resume Builder", icon: FileText },
-  { id: "analyzer", label: "Resume Analyzer", icon: Sparkles },
-  { id: "interview", label: "Interview Prep", icon: Mic },
-  { id: "cover-letter", label: "Cover Letters", icon: Edit3 },
-  { id: "roadmap", label: "Career Roadmap", icon: Target },
+  {
+    id: "insights",
+    label: "Industry Insights",
+    description: "Weekly salary bands, growth signals, and in-demand skills.",
+    icon: LayoutGrid,
+  },
+  {
+    id: "resume",
+    label: "Resume Builder",
+    description: "Live template switching with crisp A4 PDF and Markdown export.",
+    icon: FileText,
+  },
+  {
+    id: "analyzer",
+    label: "Resume Analyzer",
+    description: "ATS compatibility scoring with category-by-category fixes.",
+    icon: Sparkles,
+  },
+  {
+    id: "interview",
+    label: "Interview Prep",
+    description: "Live AI voice interviews with adaptive follow-up questions.",
+    icon: Mic,
+  },
+  {
+    id: "cover-letter",
+    label: "Cover Letters",
+    description: "Role-tailored drafts with instant profile fill and clean copy.",
+    icon: Edit3,
+  },
+  {
+    id: "roadmap",
+    label: "Career Roadmap",
+    description: "Interactive phase-by-phase skill graphs with tracked progress.",
+    icon: Target,
+  },
 ];
 
 export const ROADMAP_NODES = {
@@ -134,8 +164,8 @@ export const ROADMAP_NODES = {
 };
 
 export const CARD_MOTION = {
-  initial: { opacity: 0, y: 16 },
-  whileInView: { opacity: 1, y: 0 },
-  viewport: { once: true, amount: 0.12 },
-  transition: { duration: 0.45, ease: [0.22, 1, 0.36, 1] },
+  initial: { opacity: 0, y: 32, scale: 0.975 },
+  whileInView: { opacity: 1, y: 0, scale: 1 },
+  viewport: { once: true, amount: 0.14 },
+  transition: { duration: 0.65, ease: [0.22, 1, 0.36, 1] },
 };

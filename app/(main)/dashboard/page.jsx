@@ -18,7 +18,7 @@ const IndustryInsightsPage = async() => {
   ]);
 
   return (
-    <div className='container mx-auto'>
+    <div className="w-full min-w-0">
       <DashboardView insights={insights} userProfile={userProfile} />
     </div>
   )

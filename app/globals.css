@@ -237,4 +237,12 @@ body {
   }
 }
 
+/* Gentle section settling scoped strictly to the public landing page */
+@media (min-width: 1024px) {
+  html:has([data-landing-snap]) {
+    scroll-snap-type: y proximity;
+  }
+}
+
+
 

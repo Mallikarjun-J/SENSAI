@@ -133,12 +133,14 @@ const DashboardView = ({ insights, userProfile }) => {
 
   return (
     <>
-      <div className="space-y-6">
-        <div className="flex flex-wrap justify-between items-center gap-2">
-          <Badge className="rounded-md border border-white/20">Last updated: {lastUpdatedDate}</Badge>
+      <div className="space-y-5 sm:space-y-6">
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
+          <Badge className="rounded-md border border-white/20 px-2.5 py-1 text-xs">
+            Last updated: {lastUpdatedDate}
+          </Badge>
           <Button
             onClick={() => setEditOpen(true)}
-            className="bg-white text-black hover:bg-white/90"
+            className="h-9 shrink-0 cursor-pointer bg-white text-black hover:bg-white/90"
           >
             <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
@@ -149,14 +151,14 @@ const DashboardView = ({ insights, userProfile }) => {
 
         {/* ── Profile Info Strip ─────────────────────────────────────────────── */}
       {industryName && (
-        <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-          <span className="text-2xl sm:text-3xl md:text-4xl font-bold tracking-tighter bg-gradient-to-b from-gray-400 via-gray-200 to-gray-600 bg-clip-text text-transparent">
+        <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1">
+          <span className="break-words text-xl font-bold tracking-tighter bg-gradient-to-b from-gray-400 via-gray-200 to-gray-600 bg-clip-text text-transparent sm:text-3xl lg:text-4xl">
             {industryName}
           </span>
           {specialization && (
             <>
-              <span className="text-base text-white/20">/</span>
-              <span className="text-2xl sm:text-3xl md:text-4xl font-bold tracking-tighter bg-gradient-to-b from-gray-400 via-gray-200 to-gray-600 bg-clip-text text-transparent">
+              <span className="text-sm text-white/20 sm:text-base">/</span>
+              <span className="break-words text-xl font-bold tracking-tighter bg-gradient-to-b from-gray-400 via-gray-200 to-gray-600 bg-clip-text text-transparent sm:text-3xl lg:text-4xl">
                 {specialization}
               </span>
             </>
@@ -165,62 +167,66 @@ const DashboardView = ({ insights, userProfile }) => {
       )}
 
       {/* Market Overview Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 ">
-        <Card className="border border-white/50">
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2 ">
-            <CardTitle className="text-base font-bold ">
+      <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 sm:gap-4 lg:grid-cols-4">
+        <Card className="min-w-0 border border-white/50">
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-bold sm:text-base">
               Market Outlook
             </CardTitle>
-            <OutlookIcon className={`h-4 w-4 ${outlookColor}`} />
+            <OutlookIcon className={`h-4 w-4 shrink-0 ${outlookColor}`} />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{insights.marketOutlook}</div>
+            <div className="text-xl font-bold sm:text-2xl">{insights.marketOutlook}</div>
             <p className="text-xs text-muted-foreground">
               Next update {nextUpdateDistance}
             </p>
           </CardContent>
         </Card>
 
-        <Card className="border border-white/50">
+        <Card className="min-w-0 border border-white/50">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-base font-bold ">
+            <CardTitle className="text-sm font-bold sm:text-base">
               Industry Growth
             </CardTitle>
-            <TrendingUp className="h-4 w-4 text-muted-foreground" />
+            <TrendingUp className="h-4 w-4 shrink-0 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">
+            <div className="text-xl font-bold sm:text-2xl">
               {insights.growthRate.toFixed(1)}%
             </div>
             <Progress value={insights.growthRate} className="mt-2" />
           </CardContent>
         </Card>
 
-        <Card className="border border-white/50">
+        <Card className="min-w-0 border border-white/50">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-base font-bold ">Demand Level</CardTitle>
-            <BriefcaseIcon className="h-4 w-4 text-muted-foreground" />
+            <CardTitle className="text-sm font-bold sm:text-base">Demand Level</CardTitle>
+            <BriefcaseIcon className="h-4 w-4 shrink-0 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{insights.demandLevel}</div>
+            <div className="text-xl font-bold sm:text-2xl">{insights.demandLevel}</div>
             <div
-              className={`h-2 w-full rounded-full mt-2 ${getDemandLevelColor(
+              className={`mt-2 h-2 w-full rounded-full ${getDemandLevelColor(
                 insights.demandLevel
               )}`}
             />
           </CardContent>
         </Card>
 
-        <Card className="border border-white/50">
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-0">
-            <CardTitle className="text-base font-bold ">Top Skills</CardTitle>
-            <Brain className="h-4 w-4 text-muted-foreground" />
+        <Card className="min-w-0 border border-white/50">
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-bold sm:text-base">Top Skills</CardTitle>
+            <Brain className="h-4 w-4 shrink-0 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="flex flex-wrap gap-1">
+            <div className="flex flex-wrap gap-1.5">
               {insights.topSkills.map((skill) => (
-                <Badge key={skill} variant="secondary" className="rounded-md whitespace-normal wrap-break-words px-2 py-1 text-xs">
-                  {skill} 
+                <Badge
+                  key={skill}
+                  variant="secondary"
+                  className="max-w-full rounded-md whitespace-normal break-words px-2 py-1 text-left text-xs leading-snug"
+                >
+                  {skill}
                 </Badge>
               ))}
             </div>
@@ -229,76 +235,83 @@ const DashboardView = ({ insights, userProfile }) => {
       </div>
 
       {/* Salary Ranges Chart */}
-      <Card className="col-span-4 border border-white/50">
+      <Card className="min-w-0 border border-white/50">
         <CardHeader>
-          <CardTitle className="text-base font-bold ">Salary Ranges by Role</CardTitle>
-          <CardDescription className="sm-base font-bold ">
+          <CardTitle className="text-base font-bold">Salary Ranges by Role</CardTitle>
+          <CardDescription className="text-xs sm:text-sm">
             Displaying minimum, median, and maximum salaries (in thousands)
           </CardDescription>
         </CardHeader>
-        <CardContent>
-          <div className="h-[280px] sm:h-[400px]">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={salaryData} margin={{ bottom: 16 }}>
-                <CartesianGrid strokeDasharray="3 3" />
-                <XAxis
-                  dataKey="name"
-                  height={65}
-                  stroke="#71717A"
-                  tick={<WrappedXAxisTick />}
-                  interval={0}
-                />
-                <YAxis />
-                <Tooltip
-                  content={({ active, payload, label }) => {
-                    if (active && payload && payload.length) {
-                      return (
-                        <div className="bg-black border rounded-lg p-2 shadow-md">
-                          <p className="font-base">{label}</p>
-                          {payload.map((item) => (
-                            <p key={item.name} className="text-sm">
-                              {item.name}: ${item.value}K
-                            </p>
-                          ))}
-                        </div>
-                      );
-                    }
-                    return null;
-                  }}
-                />
-                <Bar dataKey="min" fill="#94a3b8" name="Min Salary (K)" />
-                <Bar dataKey="median" fill="#64748b" name="Median Salary (K)" />
-                <Bar dataKey="max" fill="#475569" name="Max Salary (K)" />
-              </BarChart>
-            </ResponsiveContainer>
+        <CardContent className="px-2 sm:px-6">
+          <div className="w-full overflow-x-auto">
+            <div className="h-[260px] min-w-[500px] sm:h-[340px] sm:min-w-0 lg:h-[400px]">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={salaryData} margin={{ top: 8, right: 12, left: 0, bottom: 20 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.08)" />
+                  <XAxis
+                    dataKey="name"
+                    height={68}
+                    stroke="#71717A"
+                    tick={<WrappedXAxisTick />}
+                    interval={0}
+                  />
+                  <YAxis
+                    width={48}
+                    stroke="#71717A"
+                    tick={{ fill: "#A1A1AA", fontSize: 11 }}
+                    tickFormatter={(v) => `$${v}K`}
+                  />
+                  <Tooltip
+                    content={({ active, payload, label }) => {
+                      if (active && payload && payload.length) {
+                        return (
+                          <div className="rounded-lg border border-white/15 bg-black/95 p-2.5 shadow-xl">
+                            <p className="mb-1 text-xs font-semibold text-white">{label}</p>
+                            {payload.map((item) => (
+                              <p key={item.name} className="text-xs text-zinc-300 sm:text-sm">
+                                {item.name}: ${item.value}K
+                              </p>
+                            ))}
+                          </div>
+                        );
+                      }
+                      return null;
+                    }}
+                  />
+                  <Bar dataKey="min" fill="#94a3b8" name="Min Salary (K)" radius={[3, 3, 0, 0]} />
+                  <Bar dataKey="median" fill="#64748b" name="Median Salary (K)" radius={[3, 3, 0, 0]} />
+                  <Bar dataKey="max" fill="#475569" name="Max Salary (K)" radius={[3, 3, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
           </div>
         </CardContent>
       </Card>
 
       {/* Industry Trends */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <Card className="border border-white/50">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <Card className="min-w-0 border border-white/50">
           <CardHeader>
-            <CardTitle className="text-base font-bold ">Key Industry Trends</CardTitle>
+            <CardTitle className="text-base font-bold">Key Industry Trends</CardTitle>
             <CardDescription>
               Current trends shaping the industry
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <ul className="space-y-4" >
+            <ul className="space-y-3 sm:space-y-4">
               {insights.keyTrends.map((trend, index) => (
-                <li key={index} className="flex items-start space-x-2">
-                  <div className="h-2 w-2 mt-2 rounded-full bg-primary" />
-                  <span>{trend}</span>
+                <li key={index} className="flex items-start gap-2.5 text-sm sm:text-base">
+                  <div className="mt-2 h-2 w-2 shrink-0 rounded-full bg-primary" />
+                  <span className="min-w-0 break-words leading-relaxed">{trend}</span>
                 </li>
               ))}
             </ul>
           </CardContent>
         </Card>
 
-        <Card className="border border-white/50">
+        <Card className="min-w-0 border border-white/50">
           <CardHeader>
-            <CardTitle className="text-base font-bold ">Recommended Skills</CardTitle>
+            <CardTitle className="text-base font-bold">Recommended Skills</CardTitle>
             <CardDescription>Skills to consider developing</CardDescription>
           </CardHeader>
           <CardContent>
@@ -307,7 +320,7 @@ const DashboardView = ({ insights, userProfile }) => {
                 <Badge
                   key={skill}
                   variant="secondary"
-                  className="rounded-md whitespace-normal text-left h-auto py-1.5 px-3 break-words max-w-full leading-snug"
+                  className="h-auto max-w-full rounded-md whitespace-normal break-words px-3 py-1.5 text-left text-xs leading-snug sm:text-sm"
                 >
                   {skill}
                 </Badge>

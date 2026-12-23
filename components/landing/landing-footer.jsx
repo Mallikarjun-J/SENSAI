@@ -1,7 +1,9 @@
 "use client";
 
+import { useRef } from "react";
 import Link from "next/link";
-import Image from "next/image"
+import Image from "next/image";
+import { motion, useReducedMotion, useScroll, useTransform } from "framer-motion";
 
 const FOOTER_COLUMNS = [
   {
@@ -37,12 +39,38 @@ const FOOTER_COLUMNS = [
   },
 ];
 
-/** Footer with Oversized Watermark */
+/** Footer with Oversized Parallax Watermark */
 export default function LandingFooter() {
+  const footerRef = useRef(null);
+  const prefersReducedMotion = useReducedMotion();
+  const { scrollYProgress } = useScroll({
+    target: footerRef,
+    offset: ["start end", "end end"],
+  });
+  const watermarkY = useTransform(
+    scrollYProgress,
+    [0, 1],
+    prefersReducedMotion ? [0, 0] : [56, 0]
+  );
+  const watermarkOpacity = useTransform(
+    scrollYProgress,
+    [0, 0.7, 1],
+    prefersReducedMotion ? [1, 1, 1] : [0.15, 0.7, 1]
+  );
+
   return (
-      <footer className="overflow-hidden border-t border-white/[0.08] pt-24 pb-8">
-        <div className="mx-auto max-w-[1480px] px-4 sm:px-6 lg:px-10">
-        <div className="grid grid-cols-1 gap-12 md:grid-cols-[1.5fr_repeat(4,1fr)]">
+    <footer
+      ref={footerRef}
+      className="overflow-hidden bg-[#070709] pt-24 pb-8 lg:snap-end"
+    >
+      <div className="mx-auto max-w-[1480px] px-4 sm:px-6 lg:px-10">
+        <motion.div
+          initial={prefersReducedMotion ? false : { opacity: 0, y: 24 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, amount: 0.15 }}
+          transition={{ duration: 0.65, ease: [0.22, 1, 0.36, 1] }}
+          className="grid grid-cols-1 gap-12 md:grid-cols-[1.5fr_repeat(4,1fr)]"
+        >
           <div>
             <Image
               src="/logo.png"
@@ -73,19 +101,21 @@ export default function LandingFooter() {
               </ul>
             </div>
           ))}
-        </div>
+        </motion.div>
 
-        <div
+        <motion.div
           aria-hidden
-          className="mt-16 select-none text-center text-[18vw] font-bold leading-none tracking-[-0.04em] text-white/[0.04]"
           style={{
+            y: watermarkY,
+            opacity: watermarkOpacity,
             maskImage: "linear-gradient(to bottom, black 35%, transparent 100%)",
             WebkitMaskImage:
               "linear-gradient(to bottom, black 35%, transparent 100%)",
           }}
+          className="mt-16 transform-gpu select-none text-center text-[18vw] font-bold leading-none tracking-[-0.04em] text-white/[0.04] will-change-transform"
         >
           SENSAI
-        </div>
+        </motion.div>
       </div>
     </footer>
   );

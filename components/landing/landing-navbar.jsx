@@ -46,6 +46,12 @@ export default function LandingNavbar() {
             Features
           </a>
           <a
+            href="#workspace"
+            className="text-sm text-[#A1A1AA] transition-colors hover:text-[#FAFAFA]"
+          >
+            Product Tour
+          </a>
+          <a
             href="#contact"
             className="text-sm text-[#A1A1AA] transition-colors hover:text-[#FAFAFA]"
           >
@@ -104,6 +110,13 @@ export default function LandingNavbar() {
                 className="text-sm text-[#A1A1AA] hover:text-white"
               >
                 Features
+              </a>
+              <a
+                href="#workspace"
+                onClick={() => setMobileOpen(false)}
+                className="text-sm text-[#A1A1AA] hover:text-white"
+              >
+                Product Tour
               </a>
               <a
                 href="#contact"

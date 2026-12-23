@@ -40,7 +40,7 @@ export default function RootLayout({ children }) {
           </ThemeProvider>
               <Analytics/>
               <>
-      {/* Your application */}
+
       {<Agentation />}
     </>
         </body>
