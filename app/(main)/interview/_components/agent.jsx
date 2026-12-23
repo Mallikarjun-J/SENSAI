@@ -5,6 +5,7 @@ import { cn } from "@/lib/utils";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Room, RoomEvent, Track } from "livekit-client";
+import { motion } from "framer-motion";
 import { interviewerPromptTemplate } from "@/constants/interview";
 import { createVoiceFeedback } from "@/actions/interview";
 import { Mic, MicOff, PhoneOff, Phone, Loader2, VideoOff } from "lucide-react";
@@ -15,6 +16,102 @@ const CallStatus = {
   ACTIVE:     "ACTIVE",
   FINISHED:   "FINISHED",
 };
+
+const WAVE_BARS = [
+  { rest: 6,  active: 14, delay: 0.0  },
+  { rest: 10, active: 26, delay: 0.1  },
+  { rest: 7,  active: 18, delay: 0.2  },
+  { rest: 9,  active: 22, delay: 0.06 },
+  { rest: 5,  active: 10, delay: 0.24 },
+  { rest: 6,  active: 14, delay: 0.14 },
+  { rest: 5,  active: 11, delay: 0.28 },
+  { rest: 7,  active: 16, delay: 0.08 },
+];
+
+function VoiceOrb({ connecting, compact = false, speaking = false }) {
+  return (
+    <div
+      className={cn(
+        "flex flex-col items-center justify-center shrink-0",
+        compact ? "gap-2.5" : "gap-5"
+      )}
+      aria-hidden="true"
+    >
+      {/* Solid white circular mic badge */}
+      <div className="relative flex items-center justify-center">
+        {(speaking || connecting) && (
+          <motion.span
+            animate={{ scale: [1, 1.32, 1], opacity: [0.28, 0, 0.28] }}
+            transition={{
+              repeat: Infinity,
+              duration: speaking ? 1.4 : 1.8,
+              ease: "easeInOut",
+            }}
+            className="absolute inset-0 rounded-full bg-white/40 pointer-events-none"
+          />
+        )}
+        <motion.div
+          animate={
+            speaking
+              ? { scale: [1, 1.05, 1] }
+              : { scale: [1, 1.015, 1] }
+          }
+          transition={{
+            repeat: Infinity,
+            duration: speaking ? 1.1 : 3.6,
+            ease: "easeInOut",
+          }}
+          className={cn(
+            "relative flex items-center justify-center rounded-full bg-white text-[#0A0A0A] shadow-[0_10px_36px_rgba(255,255,255,0.12)]",
+            compact ? "size-12" : "size-20 sm:size-24"
+          )}
+        >
+          <Mic
+            className={compact ? "h-5 w-5" : "h-9 w-9 sm:h-10 sm:w-10"}
+            strokeWidth={1.75}
+          />
+        </motion.div>
+      </div>
+
+      {/* White capsule waveform beneath the circle */}
+      <div
+        className={cn(
+          "flex items-center justify-center",
+          compact ? "h-4 gap-1" : "h-7 gap-1.5"
+        )}
+      >
+        {WAVE_BARS.map((bar, i) => {
+          const minH = compact ? Math.max(3, Math.round(bar.rest * 0.5)) : bar.rest;
+          const maxH = compact
+            ? Math.max(4, Math.round((speaking ? bar.active : bar.rest + 3) * 0.55))
+            : connecting
+            ? Math.round(bar.active * 0.72)
+            : speaking
+            ? bar.active
+            : bar.rest + 3;
+          return (
+            <motion.span
+              key={i}
+              animate={{ height: [minH, maxH, minH] }}
+              transition={{
+                repeat: Infinity,
+                duration: speaking ? 0.6 : connecting ? 0.9 : 2.2,
+                delay: bar.delay,
+                ease: "easeInOut",
+              }}
+              className={cn(
+                "rounded-full bg-white",
+                compact ? "w-[3px]" : "w-1 sm:w-[5px]",
+                speaking ? "opacity-100" : connecting ? "opacity-85" : "opacity-65"
+              )}
+              style={{ height: minH }}
+            />
+          );
+        })}
+      </div>
+    </div>
+  );
+}
 
 const Agent = ({
   userName,
@@ -35,6 +132,7 @@ const Agent = ({
   const videoRef                = useRef(null);   // <video> for webcam
   const cameraStreamRef         = useRef(null);   // MediaStream for cleanup
   const roomNameRef             = useRef(null);   // Active LiveKit room name for deletion
+  const submittedRef            = useRef(false);  // Guard against double feedback submission
 
   const [isSpeaking,         setIsSpeaking]         = useState(false);
   const [callStatus,         setCallStatus]         = useState(CallStatus.INACTIVE);
@@ -86,7 +184,11 @@ const Agent = ({
   const appendTranscriptMessage = (role, content) => {
     const cleaned = content.trim();
     if (!cleaned) return;
-    setMessages((prev) => [...prev, { role, content: cleaned }]);
+    setMessages((prev) => {
+      const last = prev[prev.length - 1];
+      if (last && last.role === role && last.content === cleaned) return prev;
+      return [...prev, { role, content: cleaned }];
+    });
   };
 
   const inferRoleFromParticipant = (room, participant) => {
@@ -266,7 +368,8 @@ const Agent = ({
     if (callStatus === CallStatus.FINISHED) {
       if (type === "generate") {
         router.push("/interview/voice");
-      } else {
+      } else if (!submittedRef.current) {
+        submittedRef.current = true;
         setIsGeneratingReport(true);
         handleGenerateFeedback(messages);
       }
@@ -278,6 +381,7 @@ const Agent = ({
     try {
       setCallStatus(CallStatus.CONNECTING);
       processedSegmentIdsRef.current.clear();
+      submittedRef.current = false;
       setMessages([]);
 
       const response = await fetch("/api/livekit/token", {
@@ -456,16 +560,12 @@ const Agent = ({
 
           {/* Content area */}
           {!isActive ? (
-            /* Before call - show AI avatar */
-            <div className={cn(
-              "relative size-24 sm:size-32 rounded-full ring-4 transition-all duration-500 overflow-hidden",
-              "ring-white/10"
-            )}>
-              <Image src="/ai.png" alt="AI Interviewer" fill className="object-cover" priority />
-            </div>
+            /* Before call - minimalist monochrome voice orb */
+            <VoiceOrb connecting={isConnecting} />
           ) : (
-            /* During call - show latest AI message */
-            <div className="z-10 w-full px-2 text-center">
+            /* During call - compact reactive orb + latest AI message */
+            <div className="z-10 flex flex-col items-center gap-4 w-full px-2 text-center">
+              <VoiceOrb compact speaking={isSpeaking} />
               {displayText ? (
                 <p className="text-white text-sm sm:text-base leading-relaxed font-medium">
                   {displayText}

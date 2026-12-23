@@ -4,7 +4,8 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Loader2, RotateCcw, ArrowLeft } from "lucide-react";
+import { Loader2, RotateCcw } from "lucide-react";
+import BackButton from "@/components/back-button";
 import { Button } from "@/components/ui/button";
 import { generateQuiz, saveQuizResult } from "@/actions/interview";
 import MockQuizForm from "./mock-quiz-form";
@@ -110,24 +111,16 @@ export default function MockQuizWrapper({ defaultTopic = "", defaultTopics = [] 
   // ──────────────────────────────────────────────────────────────────────────
 
   const pageHeader = (
-    <div className="flex flex-col gap-2">
-      <Button
-        variant="outline"
-        size="sm"
-        asChild
-        className="w-fit gap-1.5 border-white/15 bg-white/[0.04] text-zinc-300 hover:bg-white/10 hover:text-white"
-      >
-        <Link href="/interview">
-          <ArrowLeft className="h-3.5 w-3.5" />
-          Back to Interview Preparation
-        </Link>
-      </Button>
-      <h1 className="text-3xl sm:text-4xl md:text-5xl font-bold gradient-title">
-        Mock Quiz
-      </h1>
-      <p className="text-muted-foreground text-sm sm:text-base">
-        Configure your quiz and let AI generate targeted MCQ questions for you.
-      </p>
+    <div className="flex flex-col gap-4">
+      <BackButton href="/interview" label="Back to Interview Prep" />
+      <div>
+        <h1 className="text-3xl sm:text-4xl md:text-5xl font-bold gradient-title">
+          Mock Quiz
+        </h1>
+        <p className="text-muted-foreground text-sm sm:text-base">
+          Configure your quiz and let AI generate targeted MCQ questions for you.
+        </p>
+      </div>
     </div>
   );
 
@@ -191,17 +184,7 @@ export default function MockQuizWrapper({ defaultTopic = "", defaultTopics = [] 
       <div className="w-full max-w-3xl mx-auto space-y-3.5">
         {/* Compact bar: Back + config summary badges */}
         <div className="flex items-center justify-between flex-wrap gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            asChild
-            className="w-fit gap-1.5 border-white/15 bg-white/[0.04] text-zinc-300 hover:bg-white/10 hover:text-white"
-          >
-            <Link href="/interview">
-              <ArrowLeft className="h-3.5 w-3.5" />
-              Back
-            </Link>
-          </Button>
+          <BackButton href="/interview" label="Back to Interview Prep" />
           <div className="flex flex-wrap gap-2">
             <span className="text-xs px-2.5 py-0.5 rounded-md bg-white/5 border border-white/10 text-muted-foreground">
               {config?.topic}
@@ -327,18 +310,8 @@ export default function MockQuizWrapper({ defaultTopic = "", defaultTopics = [] 
   // 5. Result screen fallback
   if (stage === "result" && result) {
     return (
-      <div className="w-full max-w-4xl lg:max-w-5xl mx-auto space-y-6 pb-12">
-        <Button
-          variant="outline"
-          size="sm"
-          asChild
-          className="w-fit gap-1.5 border-white/15 bg-white/[0.04] text-zinc-300 hover:bg-white/10 hover:text-white"
-        >
-          <Link href="/interview">
-            <ArrowLeft className="h-3.5 w-3.5" />
-            Back
-          </Link>
-        </Button>
+      <div className="w-full max-w-4xl lg:max-w-5xl mx-auto space-y-4 pb-12">
+        <BackButton href="/interview" label="Back to Interview Prep" />
         <QuizResult result={result} hideStartNew />
         <div className="flex flex-col sm:flex-row gap-4">
           <Button onClick={handleRetry} className="flex-1 gap-2">

@@ -433,7 +433,6 @@ function StackedDeckCard({ index, deckPos, isActive, prefersReducedMotion, child
  *   up smoothly right in front of the previous card (which subtly dims and scales back).
  * - Every chapter fits completely inside laptop viewports (`1536×730`+) and pauses briefly before
  *   the next card rises into place, while the quiet left rail tracks progress with hairline rules.
- * Rollback backup of the prior 3-window cascade layout: `workspace-showcase.cascade-backup.jsx`.
  */
 export default function WorkspaceShowcase() {
   const trackRef = useRef(null);

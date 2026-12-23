@@ -1,6 +1,4 @@
-import { ArrowLeft } from "lucide-react";
-import Link from "next/link";
-import { Button } from "@/components/ui/button";
+import BackButton from "@/components/back-button";
 import { currentUser } from "@clerk/nextjs/server";
 import { redirect } from "next/navigation";
 import VoiceInterviewForm from "../_components/voice-interview-form";
@@ -53,23 +51,14 @@ export default async function VoiceInterviewSetupPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-2">
-        <Button
-          variant="outline"
-          size="sm"
-          asChild
-          className="w-fit gap-1.5 border-white/15 bg-white/[0.04] text-zinc-300 hover:bg-white/10 hover:text-white"
-        >
-          <Link href="/interview/voice">
-            <ArrowLeft className="h-3.5 w-3.5" />
-            Back to Voice Interviews
-          </Link>
-        </Button>
-        <h1 className="text-4xl font-bold gradient-title">New Voice Interview</h1>
-        <p className="text-muted-foreground">
-          Configure your session and let AI generate personalised questions for you.
-        </p>
-
+      <div className="flex flex-col gap-4">
+        <BackButton href="/interview/voice" label="Back to Voice Interviews" />
+        <div>
+          <h1 className="text-4xl font-bold gradient-title">New Voice Interview</h1>
+          <p className="text-muted-foreground">
+            Configure your session and let AI generate personalised questions for you.
+          </p>
+        </div>
       </div>
 
       <VoiceInterviewForm

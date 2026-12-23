@@ -1,7 +1,8 @@
 "use client";
 import { useCallback, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { ArrowLeft, Sparkles, CircleCheckBig } from "lucide-react";
+import { Sparkles, CircleCheckBig } from "lucide-react";
+import BackButton from "@/components/back-button";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import RoadmapCanvas from "../../_components/roadmap-canvas";
@@ -63,22 +64,16 @@ export default function RoadmapViewer({ roadmap }) {
   return (
     <div
       data-full-bleed
-      className="flex flex-col h-[calc(100vh-4rem)] -mt-8 -mb-20 -mx-4 sm:-mx-6 lg:-mx-8"
+      className="flex flex-col h-[calc(100vh-5rem)] -mt-4 -mb-20 -mx-4 sm:-mx-6 lg:-mx-8"
     >
       {/* Top bar */}
       <div className="flex items-center justify-between px-4 sm:px-6 lg:px-8 py-3 border-b border-white/10 bg-background/80 backdrop-blur-sm flex-shrink-0">
         <div className="flex items-center gap-4">
-          <Button
-            variant="outline"
-            size="sm"
-            asChild
-            className="w-fit gap-1.5 border-white/15 bg-white/[0.04] text-zinc-300 hover:bg-white/10 hover:text-white"
-          >
-            <Link href="/career-roadmap">
-              <ArrowLeft className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Back</span>
-            </Link>
-          </Button>
+          <BackButton
+            href="/career-roadmap"
+            label="Back to Roadmaps"
+            labelClassName="hidden sm:inline"
+          />
           <div>
             <h1 className="font-semibold text-white text-sm sm:text-base leading-tight">
               {roadmap.title}

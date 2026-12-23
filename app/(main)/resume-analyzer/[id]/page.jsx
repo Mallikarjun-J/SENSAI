@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import {
-  ArrowLeft, ExternalLink, AlertCircle,
+  ExternalLink, AlertCircle,
   Clock, Plus, CheckCircle2, AlertTriangle,
 } from "lucide-react";
 import { getResumeAnalysis } from "@/actions/resume-analysis";
@@ -12,6 +12,7 @@ import ResumeBreakdown from "../_components/resume-breakdown";
 import { ScoreBadge } from "../_components/score-badge";
 import { BuilderResumePreview } from "../_components/builder-resume-preview";
 import PdfThumbnail from "@/components/pdf-thumbnail";
+import BackButton from "@/components/back-button";
 
 export async function generateMetadata({ params }) {
   const { id } = await params;
@@ -144,16 +145,7 @@ export default async function AnalysisPage({ params }) {
     <div className="space-y-0 -mt-4">
       {/* Back bar */}
       <div className="flex items-center gap-4 mb-6">
-        <Button
-          variant="outline"
-          size="sm"
-          asChild
-          className="w-fit gap-1.5 border-white/15 bg-white/[0.04] text-zinc-300 hover:bg-white/10 hover:text-white"
-        >
-          <Link href="/resume-analyzer">
-            <ArrowLeft className="h-3.5 w-3.5" /> Back
-          </Link>
-        </Button>
+        <BackButton href="/resume-analyzer" label="Back to Resume Analyzer" />
         <div className="h-4 w-px bg-white/10" />
         <p className="text-sm text-muted-foreground truncate">
           {analysis.jobTitle} at {analysis.companyName}

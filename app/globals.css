@@ -179,9 +179,17 @@ body {
   transform: rotateX(0deg) scale(1) translateY(40px);
 }
 
-/* ── Resume builder print styles ── */
+/* ── Resume builder & interview report print styles ── */
 @media print {
-  .no-print {
+  @page report {
+    size: A4;
+    margin: 14mm 14mm 12mm 14mm;
+  }
+  .no-print,
+  [data-agentation-portal],
+  [data-feedback-toolbar],
+  [data-annotation-popup],
+  [data-annotation-marker] {
     display: none !important;
   }
   body {

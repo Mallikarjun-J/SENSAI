@@ -1,8 +1,6 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { auth } from "@clerk/nextjs/server";
-import { Button } from "@/components/ui/button";
-import { ArrowLeft } from "lucide-react";
+import BackButton from "@/components/back-button";
 import UploadForm from "../_components/upload-form";
 import prisma from "@/lib/prisma";
 
@@ -43,22 +41,14 @@ export default async function NewAnalysisPage() {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex flex-col gap-2">
-        <Button
-          variant="outline"
-          size="sm"
-          asChild
-          className="w-fit gap-1.5 border-white/15 bg-white/[0.04] text-zinc-300 hover:bg-white/10 hover:text-white"
-        >
-          <Link href="/resume-analyzer">
-            <ArrowLeft className="h-3.5 w-3.5" />
-            Back to Analyzer
-          </Link>
-        </Button>
-        <h1 className="text-2xl sm:text-3xl md:text-4xl font-bold gradient-title">Analyze Your Resume</h1>
-        <p className="text-muted-foreground">
-          Get AI feedback on ATS compatibility, content, structure, tone, and skills.
-        </p>
+      <div className="flex flex-col gap-4">
+        <BackButton href="/resume-analyzer" label="Back to Resume Analyzer" />
+        <div>
+          <h1 className="text-2xl sm:text-3xl md:text-4xl font-bold gradient-title">Analyze Your Resume</h1>
+          <p className="text-muted-foreground">
+            Get AI feedback on ATS compatibility, content, structure, tone, and skills.
+          </p>
+        </div>
       </div>
 
       {/* Form card */}

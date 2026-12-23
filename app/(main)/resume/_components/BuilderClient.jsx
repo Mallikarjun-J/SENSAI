@@ -1,10 +1,9 @@
 "use client";
 import { useState, useRef, useCallback, useEffect, useSyncExternalStore } from "react";
-import Link from "next/link";
 import { useMutation } from "@tanstack/react-query";
 import { toast } from "sonner";
+import BackButton from "@/components/back-button";
 import {
-  ArrowLeft,
   ChevronLeft,
   ChevronRight,
   FileText,
@@ -305,17 +304,7 @@ export function BuilderClient({ resumeId, initial }) {
       {/* ── ROW 1: Top bar - Back (left) | .md PDF Save (right) ── */}
       <div className="no-print shrink-0 rounded-t-md border-b border-white/10">
         <div className="w-full flex items-center justify-between px-4 sm:px-6 py-2.5">
-          <Button
-            variant="outline"
-            size="sm"
-            asChild
-            className="w-fit gap-1.5 border-white/15 bg-white/[0.04] text-zinc-300 hover:bg-white/10 hover:text-white"
-          >
-            <Link href="/resume">
-              <ArrowLeft className="h-3.5 w-3.5" />
-              Back
-            </Link>
-          </Button>
+          <BackButton href="/resume" label="Back to Resumes" />
 
           <div className="flex items-center gap-2">
             <button

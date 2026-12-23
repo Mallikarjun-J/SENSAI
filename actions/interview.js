@@ -516,6 +516,23 @@ export async function getVoiceInterviewsByUserId() {
   }
 }
 
+function mergeTranscriptTurns(transcript) {
+  if (!Array.isArray(transcript)) return [];
+  const merged = [];
+  for (const entry of transcript) {
+    const role = entry?.role === "user" ? "user" : "assistant";
+    const content = typeof entry?.content === "string" ? entry.content.trim() : "";
+    if (!content) continue;
+    const prev = merged[merged.length - 1];
+    if (prev && prev.role === role) {
+      prev.content = `${prev.content} ${content}`;
+    } else {
+      merged.push({ role, content });
+    }
+  }
+  return merged;
+}
+
 /**
  * Score a transcript with Gemini and save as VoiceFeedback.
  */
@@ -539,9 +556,14 @@ export async function createVoiceFeedback({ interviewId, transcript, feedbackId 
   }
 
   try {
-    const formattedTranscript = transcript
-      .map((s) => `- ${s.role}: ${s.content}\n`)
-      .join("");
+    const mergedTranscript = mergeTranscriptTurns(transcript);
+    const formattedTranscript = mergedTranscript
+      .map((s, idx) => `[${idx}] ${s.role === "user" ? "Candidate" : "Interviewer"}: ${s.content}`)
+      .join("\n");
+    const preparedQuestionsText =
+      Array.isArray(interview.questions) && interview.questions.length > 0
+        ? interview.questions.map((q, i) => `Q${i + 1}: ${q}`).join("\n")
+        : "None provided";
 
     const { object } = await generateObject({
       model: getInterviewSdkModel(),
@@ -604,6 +626,16 @@ export async function createVoiceFeedback({ interviewId, transcript, feedbackId 
         For areasForImprovement (global): 4–5 gaps separated by ||| - short, named precisely, second person. These are the things a hiring manager would note as concerns.
         For finalAssessment: 3–5 sentences. Give an honest verdict - would this candidate likely pass a real interview at a competitive company at this level? What is the single most important thing to fix before the next interview?
 
+        Prepared Questions (reference for accurate Q1/Q2 numbering):
+        ${preparedQuestionsText}
+
+        For questionReviews:
+        - Include one entry for each real interview question asked by the Interviewer (skip greetings, mic checks, and closing goodbyes).
+        - "label": use the matching prepared question label ("Q1", "Q2", ...) or "Follow-up" for follow-up questions.
+        - "question": the exact question asked in the transcript (only fix obvious speech-to-text punctuation; do not change meaning).
+        - "answerTurnIndices": numeric [index] values from the Transcript above where the Candidate answered that question. Include ONLY Candidate turn indices, never Interviewer indices. Return [] if unanswered or skipped.
+        - "improvement": 1–2 concise, direct plain-English sentences naming specifically what was missing, vague, or inaccurate in that answer and what to say instead. Second person ("you"/"your"). No praise padding, no filler, no markdown.
+
         Accuracy matters more than encouragement here.
       `,
       system:
@@ -638,6 +670,27 @@ export async function createVoiceFeedback({ interviewId, transcript, feedbackId 
       },
     ];
 
+    const resolvedQuestionReviews = (object.questionReviews ?? [])
+      .map((item, idx) => {
+        const seen = new Set();
+        const answerParts = [];
+        for (const turnIdx of item.answerTurnIndices ?? []) {
+          if (seen.has(turnIdx)) continue;
+          seen.add(turnIdx);
+          const turn = mergedTranscript[turnIdx];
+          if (turn && turn.role === "user" && turn.content) {
+            answerParts.push(turn.content);
+          }
+        }
+        return {
+          label: (item.label || `Q${idx + 1}`).trim(),
+          question: (item.question || "").trim(),
+          answer: answerParts.join(" ").trim(),
+          improvement: (item.improvement || "").trim(),
+        };
+      })
+      .filter((item) => item.question);
+
     const feedbackData = {
       interviewId,
       userId: user.id, // F-003: always use session user - never trust client-supplied userId
@@ -646,6 +699,8 @@ export async function createVoiceFeedback({ interviewId, transcript, feedbackId 
       strengths: object.strengths,
       areasForImprovement: object.areasForImprovement,
       finalAssessment: object.finalAssessment,
+      transcript: mergedTranscript,
+      questionReviews: resolvedQuestionReviews,
     };
 
     let resultId;

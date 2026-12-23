@@ -1,6 +1,4 @@
-import { ArrowLeft } from "lucide-react";
-import Link from "next/link";
-import { Button } from "@/components/ui/button";
+import BackButton from "@/components/back-button";
 import { redirect } from "next/navigation";
 import { currentUser } from "@clerk/nextjs/server";
 import { auth } from "@clerk/nextjs/server";
@@ -45,17 +43,7 @@ export default async function VoiceInterviewSessionPage({ params }) {
     <div className="space-y-8">
       {/* Header */}
       <div className="flex flex-col gap-4">
-        <Button
-          variant="outline"
-          size="sm"
-          asChild
-          className="w-fit gap-1.5 border-white/15 bg-white/[0.04] text-zinc-300 hover:bg-white/10 hover:text-white"
-        >
-          <Link href="/interview/voice">
-            <ArrowLeft className="h-3.5 w-3.5" />
-            Back to Interview Prep
-          </Link>
-        </Button>
+        <BackButton href="/interview/voice" label="Back to Voice Interviews" />
 
         <div className="flex flex-row gap-4 items-center justify-between flex-wrap">
           <div className="flex flex-row gap-3 items-center flex-wrap">
