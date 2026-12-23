@@ -5,7 +5,7 @@ import {
   ExternalLink,
   Play,
   Search,
-  Sparkles,
+  ListOrdered,
   BookOpen,
   BookMarked,
   CheckCircle2,
@@ -82,7 +82,7 @@ export default function NodeDetail({ node, allNodes = [], onClose, isCompleted =
         className="pointer-events-auto w-full sm:w-96 max-h-[85vh] flex flex-col rounded-2xl shadow-2xl shadow-black/60 overflow-hidden animate-in slide-in-from-right-4 duration-300"
         style={{
           background: "rgba(15, 15, 20, 0.97)",
-          border: "1px solid rgba(167,139,250,0.15)",
+          border: "1px solid rgba(255,255,255,0.15)",
           backdropFilter: "blur(20px)",
         }}
       >
@@ -93,14 +93,12 @@ export default function NodeDetail({ node, allNodes = [], onClose, isCompleted =
         >
           <div className="flex-1 mr-3">
             {node.isPhase && (
-              <p className="text-xs font-semibold uppercase tracking-wider mb-1"
-                style={{ color: "rgba(167,139,250,0.8)" }}>
+              <p className="text-xs font-semibold uppercase tracking-wider mb-1 text-white/80">
                 Phase {node.phaseNumber}
               </p>
             )}
             {node.isStep && (
-              <p className="text-xs font-semibold uppercase tracking-wider mb-1"
-                style={{ color: "rgba(167,139,250,0.55)" }}>
+              <p className="text-xs font-semibold uppercase tracking-wider mb-1 text-white/75">
                 Step {node.stepNumber}
               </p>
             )}
@@ -114,12 +112,12 @@ export default function NodeDetail({ node, allNodes = [], onClose, isCompleted =
           </button>
         </div>
 
-        {/* Mark complete — steps only */}
+        {/* Mark complete - steps only */}
         {node.isStep && onToggleComplete && (
           <div className="px-5 py-3" style={{ borderBottom: "1px solid rgba(255,255,255,0.06)" }}>
             <button
               onClick={() => onToggleComplete(node.id, !isCompleted)}
-              className="w-full flex items-center justify-center gap-2.5 py-2.5 px-4 rounded-xl font-semibold text-sm transition-all"
+              className="w-full flex items-center justify-center gap-2.5 py-2.5 px-4 rounded-md font-semibold text-sm transition-all"
               style={
                 isCompleted
                   ? {
@@ -135,7 +133,7 @@ export default function NodeDetail({ node, allNodes = [], onClose, isCompleted =
               }
             >
               {isCompleted ? (
-                <><CheckCircle2 className="w-4 h-4" /> Completed — click to undo</>
+                <><CheckCircle2 className="w-4 h-4" /> Completed - click to undo</>
               ) : (
                 <><Circle className="w-4 h-4" /> Mark as Complete</>
               )}
@@ -145,22 +143,19 @@ export default function NodeDetail({ node, allNodes = [], onClose, isCompleted =
 
         <div className="flex-1 overflow-y-auto p-5 space-y-5">
 
-          {/* Must Learn — steps and phase milestones */}
+          {/* Must Learn - steps and phase milestones */}
           {effectiveKeyTopics.length > 0 && (
             <div>
               <div className="flex items-center gap-2 mb-2.5">
-                <BookMarked className="w-3.5 h-3.5" style={{ color: "rgba(167,139,250,0.7)" }} />
-                <p className="text-xs font-semibold uppercase tracking-wider text-white/30">
+                <BookMarked className="w-3.5 h-3.5 text-white/70" />
+                <p className="text-xs font-semibold uppercase tracking-wider text-white/50">
                   {node.isPhase ? "Phase Milestones & Must Learn" : "Must Learn"}
                 </p>
               </div>
               <ul className="space-y-1.5">
                 {effectiveKeyTopics.map((topic, i) => (
                   <li key={i} className="flex items-start gap-2 text-sm text-white/65">
-                    <span
-                      className="mt-1.5 w-1.5 h-1.5 rounded-full flex-shrink-0"
-                      style={{ background: "rgba(167,139,250,0.5)" }}
-                    />
+                    <span className="mt-1.5 w-1.5 h-1.5 rounded-full flex-shrink-0 bg-white/60" />
                     <span className="leading-relaxed">{topic}</span>
                   </li>
                 ))}
@@ -172,8 +167,8 @@ export default function NodeDetail({ node, allNodes = [], onClose, isCompleted =
           {node.resources?.aiSummary && (
             <div>
               <div className="flex items-center gap-2 mb-2">
-                <BookOpen className="w-3.5 h-3.5 text-white/30" />
-                <p className="text-xs font-semibold uppercase tracking-wider text-white/30">
+                <BookOpen className="w-3.5 h-3.5 text-white/70" />
+                <p className="text-xs font-semibold uppercase tracking-wider text-white/50">
                   Summary
                 </p>
               </div>
@@ -188,17 +183,17 @@ export default function NodeDetail({ node, allNodes = [], onClose, isCompleted =
             <div>
               <div className="flex items-center justify-between mb-2">
                 <div className="flex items-center gap-2">
-                  <Sparkles className="w-3.5 h-3.5" style={{ color: "rgba(167,139,250,0.7)" }} />
-                  <p className="text-xs font-semibold uppercase tracking-wider text-white/30">
+                  <ListOrdered className="w-3.5 h-3.5 text-white/70" />
+                  <p className="text-xs font-semibold uppercase tracking-wider text-white/50">
                     AI Instructions
                   </p>
                 </div>
                 {!instructions.length && (
                   <button
+                    type="button"
                     onClick={loadInstructions}
                     disabled={loadingAI}
-                    className="text-xs font-medium disabled:opacity-60 flex items-center gap-1 hover:underline"
-                    style={{ color: "rgba(167,139,250,0.8)" }}
+                    className="text-xs font-medium text-white hover:text-white/80 disabled:opacity-60 flex items-center gap-1 cursor-pointer"
                   >
                     {loadingAI ? (
                       <><Loader2 className="w-3 h-3 animate-spin" /> Loading...</>
@@ -212,10 +207,7 @@ export default function NodeDetail({ node, allNodes = [], onClose, isCompleted =
                 <ol className="space-y-2">
                   {instructions.map((ins, i) => (
                     <li key={i} className="flex gap-2.5 text-sm text-white/60">
-                      <span
-                        className="font-bold text-xs mt-0.5 flex-shrink-0"
-                        style={{ color: "rgba(167,139,250,0.7)" }}
-                      >
+                      <span className="font-bold text-xs mt-0.5 flex-shrink-0 text-white/75">
                         {i + 1}.
                       </span>
                       <span className="leading-relaxed">{ins}</span>
@@ -230,8 +222,8 @@ export default function NodeDetail({ node, allNodes = [], onClose, isCompleted =
           {node.resources?.youtubeVideos?.length > 0 && (
             <div>
               <div className="flex items-center gap-2 mb-3">
-                <Play className="w-3.5 h-3.5 text-red-400" />
-                <p className="text-xs font-semibold uppercase tracking-wider text-white/30">
+                <Play className="w-3.5 h-3.5 text-white/70" />
+                <p className="text-xs font-semibold uppercase tracking-wider text-white/50">
                   Video Resources
                 </p>
               </div>

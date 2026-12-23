@@ -2,14 +2,15 @@ import { redirect, notFound } from "next/navigation";
 import { auth } from "@clerk/nextjs/server";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import {
-  ArrowLeft, ExternalLink, AlertCircle, FileText,
+  ArrowLeft, ExternalLink, AlertCircle,
   Clock, Plus, CheckCircle2, AlertTriangle,
 } from "lucide-react";
 import { getResumeAnalysis } from "@/actions/resume-analysis";
 import ResumeBreakdown from "../_components/resume-breakdown";
+import { ScoreBadge } from "../_components/score-badge";
+import { BuilderResumePreview } from "../_components/builder-resume-preview";
 import PdfThumbnail from "@/components/pdf-thumbnail";
 
 export async function generateMetadata({ params }) {
@@ -17,24 +18,9 @@ export async function generateMetadata({ params }) {
   const analysis = await getResumeAnalysis(id);
   return {
     title: analysis
-      ? `${analysis.jobTitle} at ${analysis.companyName} — SensAI`
-      : "Resume Analysis — SensAI",
+      ? `${analysis.jobTitle} at ${analysis.companyName} - SensAI`
+      : "Resume Analysis - SensAI",
   };
-}
-
-/* ─── Score helpers ──────────────────────────────────────────────────────── */
-function getBadgeClass(score) {
-  if (score >= 85) return "bg-green-500/20 text-green-400 border-green-500/30";
-  if (score >= 70) return "bg-lime-500/20 text-lime-400 border-lime-500/30";
-  if (score >= 50) return "bg-amber-500/20 text-amber-400 border-amber-500/30";
-  return "bg-red-500/20 text-red-400 border-red-500/30";
-}
-
-function getBadgeLabel(score) {
-  if (score >= 85) return "Excellent";
-  if (score >= 70) return "Good";
-  if (score >= 50) return "Average";
-  return "Poor";
 }
 
 /* ─── Score bar (sidebar) ────────────────────────────────────────────────── */
@@ -87,7 +73,7 @@ function OverallGauge({ score }) {
 
   return (
     <svg viewBox="0 0 330 165" className="w-full">
-      <path d={arc} fill="none" stroke="#1a1d2e" strokeWidth="20" strokeLinecap="round" />
+      <path d={arc} fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth="20" strokeLinecap="round" />
       {zones.map((z, i) => {
         const start = z.from * T;
         const len   = (z.to - z.from) * T;
@@ -111,9 +97,9 @@ function OverallGauge({ score }) {
 }
 
 /* ─── Category score card ────────────────────────────────────────────────── */
-function CategoryCard({ name, score }) {
+function CategoryCard({ name, score, className = "" }) {
   return (
-    <Card className="border-white/10 bg-white/[0.03]">
+    <Card className={`border-white/10 bg-white/[0.03] ${className}`}>
       <CardContent className="p-4 space-y-2">
         <p className="text-xs font-medium text-muted-foreground leading-snug">{name}</p>
         <div className="flex items-center justify-between">
@@ -121,9 +107,7 @@ function CategoryCard({ name, score }) {
             {score}
             <span className="text-sm font-normal text-muted-foreground"> /100</span>
           </span>
-          <Badge variant="outline" className={getBadgeClass(score)}>
-            {getBadgeLabel(score)}
-          </Badge>
+          <ScoreBadge score={score} />
         </div>
       </CardContent>
     </Card>
@@ -160,11 +144,16 @@ export default async function AnalysisPage({ params }) {
     <div className="space-y-0 -mt-4">
       {/* Back bar */}
       <div className="flex items-center gap-4 mb-6">
-        <Link href="/resume-analyzer">
-          <Button variant="ghost" size="sm" className="gap-2 rounded-full">
-            <ArrowLeft className="h-4 w-4" /> Back
-          </Button>
-        </Link>
+        <Button
+          variant="outline"
+          size="sm"
+          asChild
+          className="w-fit gap-1.5 border-white/15 bg-white/[0.04] text-zinc-300 hover:bg-white/10 hover:text-white"
+        >
+          <Link href="/resume-analyzer">
+            <ArrowLeft className="h-3.5 w-3.5" /> Back
+          </Link>
+        </Button>
         <div className="h-4 w-px bg-white/10" />
         <p className="text-sm text-muted-foreground truncate">
           {analysis.jobTitle} at {analysis.companyName}
@@ -210,7 +199,7 @@ export default async function AnalysisPage({ params }) {
         <div className="flex max-lg:flex-col gap-6">
 
           {/* ── LEFT SIDEBAR ─────────────────────────────────────────────── */}
-          <aside className="lg:w-[280px] flex-shrink-0 space-y-4 order-last lg:order-first">
+          <aside className="lg:w-[290px] xl:w-[320px] flex-shrink-0 space-y-4 order-last lg:order-first">
             {/* PDF preview or Builder resume card */}
             {analysis.resumeUrl?.startsWith("http") ? (
               <>
@@ -223,83 +212,22 @@ export default async function AnalysisPage({ params }) {
                 </div>
 
                 <a href={analysis.resumeUrl} target="_blank" rel="noopener noreferrer" className="block">
-                  <Button variant="outline" className="w-full border-white/10 gap-2">
+                  <Button variant="outline" className="w-full rounded-lg border-white/10 gap-2">
                     <ExternalLink className="h-4 w-4" /> Open Full PDF
                   </Button>
                 </a>
               </>
             ) : (
               <div className="space-y-3">
-                <div className="rounded-xl overflow-hidden border border-zinc-200/80 aspect-[3/4] relative bg-white text-zinc-900 p-4 shadow-sm select-none flex flex-col justify-between">
-                  {/* Top document strip: Resume Name + Builder pill */}
-                  <div>
-                    <div className="flex items-center justify-between gap-1.5 pb-2 border-b border-zinc-200/90">
-                      <div className="flex items-center gap-1.5 min-w-0">
-                        <FileText className="w-3.5 h-3.5 text-purple-600 shrink-0" />
-                        <span className="text-xs font-bold text-zinc-900 truncate tracking-tight">
-                          {analysis.resumeTitle || "SensAI Resume"}
-                        </span>
-                      </div>
-                      <span className="shrink-0 text-[9px] font-semibold px-1.5 py-0.5 rounded bg-purple-100 text-purple-700 border border-purple-200">
-                        Builder
-                      </span>
-                    </div>
-
-                    {/* Simulated Realistic Document Body */}
-                    <div className="mt-3 space-y-2.5">
-                      <div className="text-center pb-1 border-b border-zinc-100">
-                        <div className="h-2 bg-zinc-800 rounded-sm w-28 mx-auto mb-1" />
-                        <div className="h-1 bg-zinc-400 rounded-sm w-16 mx-auto" />
-                      </div>
-
-                      <div>
-                        <span className="text-[8px] font-bold tracking-widest text-zinc-700 block uppercase mb-0.5">
-                          Summary
-                        </span>
-                        <div className="space-y-0.5">
-                          <div className="h-1 bg-zinc-300 rounded-sm w-full" />
-                          <div className="h-1 bg-zinc-300 rounded-sm w-4/5" />
-                        </div>
-                      </div>
-
-                      <div>
-                        <span className="text-[8px] font-bold tracking-widest text-zinc-700 block uppercase mb-0.5">
-                          Experience
-                        </span>
-                        <div className="space-y-0.5">
-                          <div className="flex justify-between items-center">
-                            <div className="h-1 bg-zinc-600 rounded-sm w-20" />
-                            <div className="h-1 bg-zinc-300 rounded-sm w-8" />
-                          </div>
-                          <div className="h-1 bg-zinc-300 rounded-sm w-full" />
-                          <div className="h-1 bg-zinc-300 rounded-sm w-5/6" />
-                        </div>
-                      </div>
-
-                      <div>
-                        <span className="text-[8px] font-bold tracking-widest text-zinc-700 block uppercase mb-0.5">
-                          Skills
-                        </span>
-                        <div className="flex flex-wrap gap-1 mt-0.5">
-                          <div className="h-1.5 bg-zinc-200 rounded-sm w-8" />
-                          <div className="h-1.5 bg-zinc-200 rounded-sm w-10" />
-                          <div className="h-1.5 bg-zinc-200 rounded-sm w-7" />
-                          <div className="h-1.5 bg-zinc-200 rounded-sm w-9" />
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Bottom footer bar of document */}
-                  <div className="pt-2 border-t border-zinc-200/80 flex items-center justify-between text-[9px] text-zinc-500 font-medium">
-                    <span className="truncate">SensAI Resume</span>
-                    <span className="capitalize shrink-0">{analysis.resumeTemplate || "Classic"}</span>
-                  </div>
-                </div>
+                <BuilderResumePreview
+                  title={analysis.resumeTitle}
+                  template={analysis.resumeTemplate}
+                  variant="detail"
+                />
 
                 {analysis.resumeKey && (
                   <Link href={`/resume/builder/${analysis.resumeKey}`} className="block">
-                    <Button variant="outline" className="w-full border-white/10 gap-2">
+                    <Button variant="outline" className="w-full rounded-lg border-white/10 gap-2">
                       <ExternalLink className="h-4 w-4" /> Edit in Resume Builder
                     </Button>
                   </Link>
@@ -324,14 +252,14 @@ export default async function AnalysisPage({ params }) {
           </aside>
 
           {/* ── RIGHT MAIN ───────────────────────────────────────────────── */}
-          <main className="flex-1 space-y-6 min-w-0 max-w-5xl order-first lg:order-none">
+          <div className="flex-1 space-y-6 min-w-0 order-first lg:order-none">
 
             {/* Gauge + category grid */}
-            <div className="grid grid-cols-1 lg:grid-cols-5 gap-4">
+            <div className="grid grid-cols-1 lg:grid-cols-5 gap-4 items-stretch">
 
               {/* Gauge card */}
-              <Card className="lg:col-span-2 border-white/10 bg-[#0c0e14]">
-                <CardContent className="p-5 flex flex-col items-center gap-1">
+              <Card className="lg:col-span-2 h-full border-white/10 bg-white/[0.03]">
+                <CardContent className="p-5 h-full flex flex-col items-center justify-center gap-1">
                   <p className="text-sm font-medium text-muted-foreground self-start">Overall Score</p>
                   <OverallGauge score={feedback.overallScore} />
                   <div className="flex items-end gap-2 -mt-1">
@@ -339,9 +267,7 @@ export default async function AnalysisPage({ params }) {
                     <span className="text-base text-muted-foreground mb-1">/100</span>
                   </div>
                   <div className="mt-1 space-y-1 text-center">
-                    <Badge variant="outline" className={getBadgeClass(feedback.overallScore)}>
-                      {getBadgeLabel(feedback.overallScore)} Resume
-                    </Badge>
+                    <ScoreBadge score={feedback.overallScore} suffix=" Resume" />
                     <p className="text-xs text-muted-foreground">
                       {analysis.jobTitle} at {analysis.companyName}
                     </p>
@@ -353,12 +279,12 @@ export default async function AnalysisPage({ params }) {
               </Card>
 
               {/* Category grid */}
-              <div className="lg:col-span-3 grid grid-cols-2 gap-3 content-start">
+              <div className="lg:col-span-3 grid grid-cols-2 gap-3 content-stretch">
                 <CategoryCard name="ATS Compatibility" score={feedback.ATS.score} />
                 <CategoryCard name="Tone & Style"      score={feedback.toneAndStyle.score} />
                 <CategoryCard name="Content"           score={feedback.content.score} />
                 <CategoryCard name="Structure"         score={feedback.structure.score} />
-                <CategoryCard name="Skills"            score={feedback.skills.score} />
+                <CategoryCard name="Skills"            score={feedback.skills.score} className="col-span-2" />
               </div>
             </div>
 
@@ -404,18 +330,18 @@ export default async function AnalysisPage({ params }) {
               </div>
             )}
 
-            {/* Detailed Breakdown — Tabs */}
+            {/* Detailed Breakdown - Tabs */}
             <ResumeBreakdown categories={breakdownCategories} />
 
             {/* CTA */}
             <div className="pt-4 border-t border-white/5">
-              <Button asChild variant="outline" className="w-full border-white/10 gap-2 rounded-full h-11">
+              <Button asChild variant="outline" className="w-full border-white/10 gap-2 rounded-lg h-11">
                 <Link href="/resume-analyzer/new">
                   <Plus className="h-4 w-4" /> Analyze Another Resume
                 </Link>
               </Button>
             </div>
-          </main>
+          </div>
         </div>
       )}
     </div>

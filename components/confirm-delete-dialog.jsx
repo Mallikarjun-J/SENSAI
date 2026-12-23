@@ -15,8 +15,8 @@ import {
  * Reusable styled delete-confirmation dialog built on Shadcn AlertDialog.
  *
  * Two usage modes:
- *  1. Trigger mode  — pass `trigger` prop; dialog opens when trigger is clicked.
- *  2. Controlled mode — pass `open` + `onOpenChange`; you control visibility yourself.
+ *  1. Trigger mode  - pass `trigger` prop; dialog opens when trigger is clicked.
+ *  2. Controlled mode - pass `open` + `onOpenChange`; you control visibility yourself.
  */
 export function ConfirmDeleteDialog({
   // Trigger mode
@@ -44,7 +44,7 @@ export function ConfirmDeleteDialog({
         <AlertDialogAction
           onClick={onConfirm}
           disabled={loading}
-          className="bg-red-600 text-white hover:bg-red-700 focus:ring-red-600"
+          className="bg-red-600 !bg-red-600 text-white !text-white hover:bg-red-700 hover:!bg-red-700 focus:ring-red-600"
         >
           {loading ? "Deleting…" : "Delete"}
         </AlertDialogAction>

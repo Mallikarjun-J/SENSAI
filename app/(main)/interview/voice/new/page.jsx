@@ -26,7 +26,7 @@ function industryToRole(industry) {
 }
 
 export const metadata = {
-  title: "New Voice Interview — SensAI",
+  title: "New Voice Interview - SensAI",
   description: "Set up your AI-powered live voice interview session",
 };
 
@@ -54,12 +54,17 @@ export default async function VoiceInterviewSetupPage() {
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-2">
-        <Link href="/interview/voice">
-          <Button variant="link" className="gap-2 pl-0">
-            <ArrowLeft className="h-4 w-4" />
+        <Button
+          variant="outline"
+          size="sm"
+          asChild
+          className="w-fit gap-1.5 border-white/15 bg-white/[0.04] text-zinc-300 hover:bg-white/10 hover:text-white"
+        >
+          <Link href="/interview/voice">
+            <ArrowLeft className="h-3.5 w-3.5" />
             Back to Voice Interviews
-          </Button>
-        </Link>
+          </Link>
+        </Button>
         <h1 className="text-4xl font-bold gradient-title">New Voice Interview</h1>
         <p className="text-muted-foreground">
           Configure your session and let AI generate personalised questions for you.

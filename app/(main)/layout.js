@@ -1,7 +1,14 @@
 import React from "react";
+import SiteShell from "@/components/site-shell";
 
-const MainLayout = async ({ children }) => {
-  return <div className="container mx-auto mt-24 mb-20 px-4 sm:px-6 lg:px-8">{children}</div>;
+const MainLayout = ({ children }) => {
+  return (
+    <SiteShell>
+      <div className="container mx-auto pt-24 pb-20 px-4 sm:px-6 lg:px-8 has-[[data-full-bleed]]:!max-w-none">
+        {children}
+      </div>
+    </SiteShell>
+  );
 };
 
 export default MainLayout;

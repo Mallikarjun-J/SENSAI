@@ -7,9 +7,12 @@ import UploadForm from "../_components/upload-form";
 import prisma from "@/lib/prisma";
 
 export const metadata = {
-  title: "Analyze Resume — SensAI",
+  title: "Analyze Resume - SensAI",
   description: "Upload your resume for AI-powered analysis",
 };
+
+// Server-side clock helper outside component scope for react-hooks/purity compliance
+const getCurrentTimestamp = () => Date.now();
 
 export default async function NewAnalysisPage() {
   const { userId } = await auth();
@@ -29,6 +32,7 @@ export default async function NewAnalysisPage() {
       })
     : [];
 
+  const now = getCurrentTimestamp();
   const resumes = builderResumes.map((r) => ({
     id: r.id,
     title: r.title,
@@ -40,12 +44,17 @@ export default async function NewAnalysisPage() {
     <div className="space-y-6">
       {/* Header */}
       <div className="flex flex-col gap-2">
-        <Link href="/resume-analyzer">
-          <Button variant="link" className="gap-2 pl-0">
-            <ArrowLeft className="h-4 w-4" />
+        <Button
+          variant="outline"
+          size="sm"
+          asChild
+          className="w-fit gap-1.5 border-white/15 bg-white/[0.04] text-zinc-300 hover:bg-white/10 hover:text-white"
+        >
+          <Link href="/resume-analyzer">
+            <ArrowLeft className="h-3.5 w-3.5" />
             Back to Analyzer
-          </Button>
-        </Link>
+          </Link>
+        </Button>
         <h1 className="text-2xl sm:text-3xl md:text-4xl font-bold gradient-title">Analyze Your Resume</h1>
         <p className="text-muted-foreground">
           Get AI feedback on ATS compatibility, content, structure, tone, and skills.
@@ -53,8 +62,8 @@ export default async function NewAnalysisPage() {
       </div>
 
       {/* Form card */}
-      <div className="max-w-2xl mx-auto rounded-2xl border border-white/10 bg-gradient-to-b from-[#1A1C20] to-[#08090D] p-4 sm:p-8">
-        <UploadForm resumes={resumes} />
+      <div className="max-w-2xl mx-auto rounded-xl border border-white/20 bg-card text-card-foreground shadow-sm p-4 sm:p-8">
+        <UploadForm resumes={resumes} now={now} />
       </div>
     </div>
   );

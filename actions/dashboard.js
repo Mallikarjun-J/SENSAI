@@ -34,7 +34,7 @@ export const generateAIInsights = async (industry) => {
           Include at least 5 skills and trends.
         `;
 
-  // ── Cache: industry insights are NOT user-specific — shared across all users ──
+  // ── Cache: industry insights are NOT user-specific - shared across all users ──
   // Key is just the industry name (normalised). TTL = 24 hours.
   const cacheKey = makeCacheKey("dashboard:insights", industry.toLowerCase().trim());
 
@@ -68,7 +68,7 @@ export async function getIndustryInsights() {
   if (!user.industryInsight) {
     const insights = await generateAIInsights(user.industry);
 
-    // F-009: Destructure only the known schema fields — never spread the raw AI
+    // F-009: Destructure only the known schema fields - never spread the raw AI
     // object into Prisma, as a prompt-injection attack could add arbitrary keys.
     const {
       salaryRanges,

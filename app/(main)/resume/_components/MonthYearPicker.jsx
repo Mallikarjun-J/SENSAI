@@ -155,7 +155,7 @@ export function MonthYearPicker({
               </button>
             )}
 
-            {/* Year row — click year number to open year grid */}
+            {/* Year row - click year number to open year grid */}
             <div className="flex items-center justify-between">
               <button
                 type="button"

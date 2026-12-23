@@ -18,7 +18,7 @@ function SideLabel({ children }) {
   );
 }
 
-/** Main area section label — uses accent CSS var for color + border */
+/** Main area section label - uses accent CSS var for color + border */
 function MainLabel({ children }) {
   return (
     <div
@@ -203,7 +203,7 @@ export function PhotoTemplate({ data }) {
     );
   });
 
-  // Skills are in sidebar — exclude from main render
+  // Skills are in sidebar - exclude from main render
   const mainOrder = order.filter((k) => k !== "skills" && !hidden.has(k));
 
   return (
@@ -247,7 +247,7 @@ export function PhotoTemplate({ data }) {
           </div>
         )}
 
-        {/* Contact — clickable links */}
+        {/* Contact - clickable links */}
         {contactItems.length > 0 && (
           <div className="mb-4">
             <SideLabel>Contact</SideLabel>

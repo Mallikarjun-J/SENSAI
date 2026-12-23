@@ -16,7 +16,7 @@ import NodeDetail from "./node-detail";
 const nodeTypes = { customNode: CustomRoadmapNode };
 const edgeTypes = { customEdge: CustomEdge };
 
-const THEME = { primary: "#a78bfa", secondary: "#8b5cf6" };
+const THEME = { primary: "#ffffff", secondary: "#ffffff" };
 
 export default function RoadmapCanvas({ nodes: rawNodes, completedSteps, onToggleStep }) {
   const [selectedNode, setSelectedNode] = useState(null);
@@ -99,9 +99,18 @@ export default function RoadmapCanvas({ nodes: rawNodes, completedSteps, onToggl
           variant={BackgroundVariant.Dots}
           gap={32}
           size={1}
-          color="rgba(167,139,250,0.08)"
+          color="rgba(255,255,255,0.08)"
         />
-        <Controls className="!rounded-xl" />
+        <Controls
+          className="!rounded-xl !overflow-hidden !border !border-white/15 !bg-black"
+          style={{
+            "--xy-controls-button-background-color": "#000000",
+            "--xy-controls-button-background-color-hover": "#18181b",
+            "--xy-controls-button-color": "#ffffff",
+            "--xy-controls-button-color-hover": "#ffffff",
+            "--xy-controls-button-border-color": "rgba(255, 255, 255, 0.15)",
+          }}
+        />
       </ReactFlow>
 
       {selectedNode && (

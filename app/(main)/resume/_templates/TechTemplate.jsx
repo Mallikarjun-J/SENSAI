@@ -3,7 +3,7 @@ import { Fragment } from "react";
 import { BulletLines, ContactLine, has, hasText } from "../_templates/shared";
 import { DEFAULT_SECTION_ORDER } from "../_components/SectionOrderForm";
 
-/** Tech section header — clean uppercase label colored with accent, tight margins */
+/** Tech section header - clean uppercase label colored with accent, tight margins */
 function TechSection({ label, children }) {
   return (
     <section className="break-inside-avoid mt-3 first:mt-1">
@@ -35,7 +35,7 @@ export function TechTemplate({ data }) {
                 <div className="text-[0.952em]">
                   <span className="font-bold text-gray-950">{entry.title}</span>
                   {entry.subtitle && (
-                    <span className="text-gray-700"> — {entry.subtitle}</span>
+                    <span className="text-gray-700"> - {entry.subtitle}</span>
                   )}
                 </div>
                 {entry.date && (
@@ -112,7 +112,7 @@ export function TechTemplate({ data }) {
                   </a>
                 )}
                 {p.type && (
-                  <span className="text-gray-700 font-normal"> — {p.type}</span>
+                  <span className="text-gray-700 font-normal"> - {p.type}</span>
                 )}
               </div>
               {hasText(p.description) && (
@@ -136,7 +136,7 @@ export function TechTemplate({ data }) {
                 <div className="text-[0.952em]">
                   <span className="font-bold text-gray-950">{e.position}</span>
                   {e.company && (
-                    <span className="text-gray-700 font-semibold"> — {e.company}</span>
+                    <span className="text-gray-700 font-semibold"> - {e.company}</span>
                   )}
                 </div>
                 <div className="text-[0.81em] text-gray-500 whitespace-nowrap text-right shrink-0">

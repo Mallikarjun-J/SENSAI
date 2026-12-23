@@ -264,11 +264,11 @@ async function getDbUser() {
 // ─── Public Actions ───────────────────────────────────────────────────────────
 
 /**
- * Generate roadmap phases + nodes via Gemini — no DB write.
+ * Generate roadmap phases + nodes via Gemini - no DB write.
  * Called from the API route so generation can stream/timeout properly.
  */
 export async function generateRoadmap(career, { skills = [], experience = 0 } = {}) {
-  // Use the career input directly as the title — no AI name generation
+  // Use the career input directly as the title - no AI name generation
   // (AI was producing random phase names like "Continuous Delivery" instead of the actual career)
   const projectName = career
     .split(" ")
@@ -282,7 +282,7 @@ export async function generateRoadmap(career, { skills = [], experience = 0 } = 
   const expLine =
     experience > 0
       ? `The candidate has ${experience} year${experience === 1 ? "" : "s"} of experience. Skip absolute basics and pitch the roadmap at the right level.`
-      : "The candidate is a beginner — start from fundamentals.";
+      : "The candidate is a beginner - start from fundamentals.";
 
   const phasesPrompt = `You are a Principal Engineer and Engineering Director who has designed onboarding curriculums and hiring bars at top tech companies.
 Design an industry-calibrated, pragmatic career roadmap for becoming a professional ${career}.
@@ -320,7 +320,7 @@ Generate roadmap for: ${career}`;
   let phases = parsePhasesFromResponse(phasesResult.response.text());
   if (!phases.length) throw new Error("Failed to parse AI response into phases");
 
-  // F-008: hard cap — AI prompt asks for 4–6 phases, but enforce server-side so
+  // F-008: hard cap - AI prompt asks for 4–6 phases, but enforce server-side so
   // an unexpected model response cannot produce an oversized roadmap.
   if (phases.length > 6) phases = phases.slice(0, 6);
 

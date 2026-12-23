@@ -31,10 +31,10 @@ const VoiceInterviewCard = async ({
   const formattedDate = dayjs(feedback?.createdAt ?? createdAt).format("MMM D, YYYY");
 
   return (
-    <div className="rounded-2xl border border-white/10 bg-gradient-to-b from-[#1A1C20] to-[#08090D] p-6 flex flex-col gap-5 justify-between min-h-[320px] w-full relative overflow-hidden hover:border-white/20 transition-colors">
+    <div className="rounded-xl border border-white/20 bg-card text-card-foreground shadow-sm p-6 flex flex-col gap-5 justify-between min-h-[320px] w-full relative overflow-hidden hover:bg-muted/80 transition-colors">
       {/* Type badge */}
       <div className="absolute top-4 right-4">
-        <Badge variant={badgeVariant} className="text-xs font-semibold capitalize">
+        <Badge variant={badgeVariant} className="rounded-md text-xs font-semibold capitalize">
           {normalizedType}
         </Badge>
       </div>

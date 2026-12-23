@@ -12,7 +12,7 @@ import prisma from "@/lib/prisma";
 import { Suspense } from "react";
 
 export const metadata = {
-  title: "Voice Interviews — SensAI",
+  title: "Voice Interviews - SensAI",
   description: "AI-powered live voice interview practice with instant feedback",
 };
 
@@ -51,8 +51,8 @@ export default async function VoiceInterviewPage() {
       <section className="space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-purple-500/10 border border-purple-500/20 flex items-center justify-center">
-              <Mic className="h-5 w-5 text-purple-400" />
+            <div className="w-10 h-10 rounded-xl bg-white/10 border border-white/20 flex items-center justify-center">
+              <Mic className="h-5 w-5 text-white" />
             </div>
             <div>
               <h2 className="text-2xl font-bold text-white">Voice Interviews</h2>
@@ -74,7 +74,7 @@ export default async function VoiceInterviewPage() {
         <VoicePerformanceChart feedbacks={voiceFeedbacks} />
 
         {/* Recent Interviews card */}
-        <div className="rounded-2xl border border-white/20 bg-gradient-to-b from-[#1A1C20] to-[#08090D]">
+        <div className="rounded-xl border border-white/20 bg-card text-card-foreground shadow-sm">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 p-6 pb-4">
             <div>
               <h3 className="gradient-title text-xl sm:text-2xl md:text-3xl font-bold">Recent Interviews</h3>
@@ -105,8 +105,8 @@ export default async function VoiceInterviewPage() {
               </div>
             ) : (
               <div className="rounded-xl border border-white/10 p-10 text-center space-y-4">
-                <div className="w-14 h-14 rounded-2xl bg-purple-500/10 border border-purple-500/20 flex items-center justify-center mx-auto">
-                  <Mic className="h-7 w-7 text-purple-400" />
+                <div className="w-14 h-14 rounded-2xl bg-white/10 border border-white/20 flex items-center justify-center mx-auto">
+                  <Mic className="h-7 w-7 text-white" />
                 </div>
                 <div>
                   <p className="text-white font-semibold">No voice interviews yet</p>

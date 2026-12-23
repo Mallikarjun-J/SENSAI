@@ -1,4 +1,4 @@
-# SensAI — Exhaustive Project Documentation
+# SensAI - Exhaustive Project Documentation
 
 > **Scope**: Every file, every function, every state variable, every AI prompt, every database query, every constant, every config setting. Nothing skipped.
 
@@ -12,17 +12,17 @@
 4. [Database Schema (Prisma)](#4-database-schema-prisma)
 5. [Authentication & Middleware](#5-authentication--middleware)
 6. [Utility Functions & Hooks](#6-utility-functions--hooks)
-7. [Server Actions — Every Function](#7-server-actions--every-function)
-8. [API Routes — Every Endpoint](#8-api-routes--every-endpoint)
+7. [Server Actions - Every Function](#7-server-actions--every-function)
+8. [API Routes - Every Endpoint](#8-api-routes--every-endpoint)
 9. [Layouts & Root Pages](#9-layouts--root-pages)
 10. [Feature: Dashboard & Industry Insights](#10-feature-dashboard--industry-insights)
 11. [Feature: Resume Builder](#11-feature-resume-builder)
 12. [Feature: Resume Analyzer](#12-feature-resume-analyzer)
 13. [Feature: AI Cover Letter](#13-feature-ai-cover-letter)
-14. [Feature: Interview — Quiz Practice](#14-feature-interview--quiz-practice)
-15. [Feature: Interview — Voice Mock Interview](#15-feature-interview--voice-mock-interview)
+14. [Feature: Interview - Quiz Practice](#14-feature-interview--quiz-practice)
+15. [Feature: Interview - Voice Mock Interview](#15-feature-interview--voice-mock-interview)
 16. [Feature: Career Roadmap](#16-feature-career-roadmap)
-17. [LiveKit Python Agent — Full Breakdown](#17-livekit-python-agent--full-breakdown)
+17. [LiveKit Python Agent - Full Breakdown](#17-livekit-python-agent--full-breakdown)
 18. [Static Data & Constants](#18-static-data--constants)
 19. [Shadcn/Radix UI Components](#19-shadcnradix-ui-components)
 
@@ -39,21 +39,21 @@
 | Auth | Clerk (`@clerk/nextjs`) | 6.35.4 |
 | Database | PostgreSQL (Neon) via Prisma ORM | Prisma 7.8.0 |
 | AI/LLM (primary) | Google Gemini (`@google/genai`, `@google/generative-ai`) | Various models |
-| AI/LLM (voice) | OpenAI GPT-4.1-mini (via LiveKit agent) | — |
+| AI/LLM (voice) | OpenAI GPT-4.1-mini (via LiveKit agent) | - |
 | Vercel AI SDK | `ai` + `@ai-sdk/google` | 7.0.22 |
-| Real-time Voice | LiveKit (`livekit-client`, `livekit-server-sdk`) | — |
-| STT | Deepgram Nova-3 (English) | — |
-| TTS | Cartesia Sonic-3 (Voice: "Tessa") | — |
+| Real-time Voice | LiveKit (`livekit-client`, `livekit-server-sdk`) | - |
+| STT | Deepgram Nova-3 (English) | - |
+| TTS | Cartesia Sonic-3 (Voice: "Tessa") | - |
 | File Uploads | UploadThing | 7.7.4 |
 | Background Jobs | Inngest | 3.46.0 |
 | Charts | Recharts | 3.5.0 |
 | Interactive Graphs | `@xyflow/react` (ReactFlow) | 12.11.2 |
 | Markdown Editor | `@uiw/react-md-editor` | 4.0.8 |
 | Forms | `react-hook-form` + `zod` | 7.66.1 / 4.1.12 |
-| Date Utils | `date-fns`, `dayjs` | — |
+| Date Utils | `date-fns`, `dayjs` | - |
 | Toasts | Sonner | 2.0.7 |
-| Loaders | `react-spinners` (`BarLoader`, `ClipLoader`) | — |
-| PDF Export | `html2pdf.js` + browser `window.print()` | — |
+| Loaders | `react-spinners` (`BarLoader`, `ClipLoader`) | - |
+| PDF Export | `html2pdf.js` + browser `window.print()` | - |
 | Icons | `lucide-react` | 0.554.0 |
 | React Compiler | `babel-plugin-react-compiler` (experimental) | 1.0.0 |
 
@@ -97,7 +97,7 @@ images.remotePatterns: [
 ```
 
 ### [`tailwind.config.js`](file:///c:/Users/malli/OneDrive/Desktop/sensai/tailwind.config.js)
-- `darkMode: ["class"]` — toggled via CSS class
+- `darkMode: ["class"]` - toggled via CSS class
 - Scans `./pages`, `./components`, `./app` for utility classes
 - Extends colors with CSS variables: `background`, `foreground`, `card`, `popover`, `primary`, `secondary`, `muted`, `accent`, `destructive`, `border`, `input`, `ring`, and 5 `chart` colors
 - Custom animations: `accordion-down`, `accordion-up`
@@ -212,8 +212,8 @@ Located at [`prisma/schema.prisma`](file:///c:/Users/malli/OneDrive/Desktop/sens
 | `userId` | `String` | FK → User (cascade delete) |
 | `title` | `String` | |
 | `phases` | `Json` | Default: `"[]"` |
-| `roadmapNodes` | `Json` | Default: `"[]"` — ReactFlow node definitions |
-| `completedSteps` | `Json` | Default: `"[]"` — IDs of completed steps |
+| `roadmapNodes` | `Json` | Default: `"[]"` - ReactFlow node definitions |
+| `completedSteps` | `Json` | Default: `"[]"` - IDs of completed steps |
 
 ### Model: `ResumeAnalysis`
 | Field | Type | Notes |
@@ -313,7 +313,7 @@ export default function useFetch(cb)
 
 ---
 
-## 7. Server Actions — Every Function
+## 7. Server Actions - Every Function
 
 ### [`actions/cover-letter.js`](file:///c:/Users/malli/OneDrive/Desktop/sensai/actions/cover-letter.js)
 
@@ -549,7 +549,7 @@ Uses helper `getDbUser()` for auth.
 #### `analyzeResumeWithGemini(resumeUrl, jobDescription)`
 - **AI SDK**: `@google/genai` (newer SDK), model `gemini-3.1-flash-lite`
 - **API Key**: `process.env.RESUME_ANALYSIS_KEY`
-- **Prompt**: `"You are a world-class expert in ATS..."` — asks for strict JSON output
+- **Prompt**: `"You are a world-class expert in ATS..."` - asks for strict JSON output
 - **Output Schema** (exact fields): `overallScore` (0-100), `ATS` (score + tips), `toneAndStyle` (score + tips), `content` (score + tips), `structure` (score + tips), `skills` (score + tips)
 - Each category tip has `type: "good" | "improve"` and a `text` string
 
@@ -583,7 +583,7 @@ Uses helper `getDbUser()` for auth.
 - Calls `generateAIInsights` if no `IndustryInsight` exists for user's industry
 
 #### `getUserOnboardingStatus()`
-- Returns `{ isOnboarded: Boolean }` — checks if `industry` field is set
+- Returns `{ isOnboarded: Boolean }` - checks if `industry` field is set
 
 #### `getUserProfile()`
 - Returns `{ experience, skills, bio }`
@@ -593,7 +593,7 @@ Uses helper `getDbUser()` for auth.
 
 ---
 
-## 8. API Routes — Every Endpoint
+## 8. API Routes - Every Endpoint
 
 ### `POST /api/livekit/token`
 **Request**:
@@ -648,12 +648,12 @@ Wraps children in a container div. Renders a header section.
 ### [`app/page.js`](file:///c:/Users/malli/OneDrive/Desktop/sensai/app/page.js) (Landing Page)
 - Checks `auth().userId` → redirects to `/dashboard` if logged in
 - Renders in order:
-  1. `<HeroSection />` — banner image with scroll parallax effect
+  1. `<HeroSection />` - banner image with scroll parallax effect
   2. **Features grid** (4 items from `data/features.js`)
   3. **Stats section**: `50+` Industries, `1000+` Questions, `95%` Success Rate, `24/7` Support
   4. **How It Works** (4 steps from `data/howItWorks.js`)
   5. **Testimonials** (3 from `data/testimonial.js`)
-  6. `<FaqAccordion />` — 6 FAQs from `data/faqs.js`
+  6. `<FaqAccordion />` - 6 FAQs from `data/faqs.js`
   7. **CTA** linking to `/dashboard`
 
 ### Auth Pages
@@ -681,7 +681,7 @@ Wraps children in a container div. Renders a header section.
 - Wraps children in `<Suspense>` with `<BarLoader>` fallback
 
 ### [`dashboard/_components/dashboard-view.jsx`](file:///c:/Users/malli/OneDrive/Desktop/sensai/app/(main)/dashboard/_components/dashboard-view.jsx)
-**State**: `editOpen` (boolean — controls Edit Profile modal)
+**State**: `editOpen` (boolean - controls Edit Profile modal)
 
 **Helper functions**:
 - `parseIndustry(slug)` → `{ industry, sub }` from slug like `"tech-software-development"`
@@ -693,7 +693,7 @@ Wraps children in a container div. Renders a header section.
 2. Edit Profile button → opens `<EditProfileModal>`
 3. Industry/sub-industry header strip
 4. **4 market overview cards**: Market Outlook, Industry Growth (`<Progress>` bar), Demand Level, Top Skills (as `<Badge>` components)
-5. **Salary Ranges Chart**: `recharts` `<BarChart>` — transforms `salaryRanges` dividing values by 1000 for "K" display
+5. **Salary Ranges Chart**: `recharts` `<BarChart>` - transforms `salaryRanges` dividing values by 1000 for "K" display
 6. **Industry Trends list**: maps `insights.keyTrends`
 7. **Recommended Skills**: maps `insights.recommendedSkills` into `<Badge>` components
 
@@ -731,11 +731,11 @@ Server component. Fetches `getResumeById(id)`. Sets up `initial` object with saf
 
 ### [`resume/_components/BuilderClient.jsx`](file:///c:/Users/malli/OneDrive/Desktop/sensai/app/(main)/resume/_components/BuilderClient.jsx)
 **State**:
-- `data` — complete resume data tree (the entire resume object)
-- `step` — current wizard step index (0-7)
-- `leftPct` — width % of the left form panel (drag-to-resize)
-- `showTemplates`, `showColors` — toggle dropdowns
-- `formLeft` — pixel offset synced via `ResizeObserver` on `backLinkRef`
+- `data` - complete resume data tree (the entire resume object)
+- `step` - current wizard step index (0-7)
+- `leftPct` - width % of the left form panel (drag-to-resize)
+- `showTemplates`, `showColors` - toggle dropdowns
+- `formLeft` - pixel offset synced via `ResizeObserver` on `backLinkRef`
 
 **Refs**: `containerRef`, `isDragging`, `templateRef`, `colorRef`, `backLinkRef`
 
@@ -808,7 +808,7 @@ Uses `<MDEditor value={content} preview="preview" height={700} />` from `@uiw/re
 
 ---
 
-## 14. Feature: Interview — Quiz Practice
+## 14. Feature: Interview - Quiz Practice
 
 ### [`interview/page.jsx`](file:///c:/Users/malli/OneDrive/Desktop/sensai/app/(main)/interview/page.jsx)
 Server component. Auth → fetches user + `getAssessments()`. Checks `QUIZ_LIMIT` (7). Renders `<InterviewNav>` tabs, usage counter, `<StatsCards>`, `<PerformanceChart>`, `<QuizList>` (or empty state).
@@ -839,7 +839,7 @@ List of past quizzes. Each card: score, date, improvement tip, delete button. Cl
 
 ---
 
-## 15. Feature: Interview — Voice Mock Interview
+## 15. Feature: Interview - Voice Mock Interview
 
 ### [`interview/voice/page.jsx`](file:///c:/Users/malli/OneDrive/Desktop/sensai/app/(main)/interview/voice/page.jsx)
 Server component. Fetches `getVoiceInterviewsByUserId()` + `getVoiceFeedbacksForUser()`. Checks `VOICE_LIMIT` (7). Renders `<InterviewNav>`, `<VoiceStatsCards>`, `<VoicePerformanceChart>`, and interview cards.
@@ -861,7 +861,7 @@ Renders `<VoiceInterviewForm />`.
 - Question count: HTML `<input type="range">` (3-15) with CSS linear-gradient track fill
 - Submit button with `<Loader2>` spinner
 
-### [`interview/_components/agent.jsx`](file:///c:/Users/malli/OneDrive/Desktop/sensai/app/(main)/interview/_components/agent.jsx) — **THE CORE VOICE UI**
+### [`interview/_components/agent.jsx`](file:///c:/Users/malli/OneDrive/Desktop/sensai/app/(main)/interview/_components/agent.jsx) - **THE CORE VOICE UI**
 **State**:
 - `callStatus`: `INACTIVE` | `CONNECTING` | `ACTIVE` | `FINISHED`
 - `messages`: transcript log array `[{ role: "user"|"assistant", content }]`
@@ -929,7 +929,7 @@ Server component. Fetches `getRoadmapsByUser()`. Limit: `ROADMAP_LIMIT` (2). Ren
 
 ---
 
-## 17. LiveKit Python Agent — Full Breakdown
+## 17. LiveKit Python Agent - Full Breakdown
 
 **File**: [`livekit-agent/agent.py`](file:///c:/Users/malli/OneDrive/Desktop/sensai/livekit-agent/agent.py)
 
@@ -1097,18 +1097,18 @@ All located in [`components/ui/`](file:///c:/Users/malli/OneDrive/Desktop/sensai
 |---|---|---|
 | `Accordion` | `@radix-ui/react-accordion` | Includes `AccordionItem`, `AccordionTrigger`, `AccordionContent` |
 | `AlertDialog` | `@radix-ui/react-alert-dialog` | `AlertDialogAction`, `AlertDialogCancel`, `AlertDialogContent`, etc. |
-| `Button` | — | cva variants: `default`, `destructive`, `outline`, `secondary`, `ghost`, `link`. Sizes: `default`, `sm`, `lg`, `icon` |
-| `Card` | — | `Card`, `CardHeader`, `CardTitle`, `CardDescription`, `CardContent`, `CardFooter` |
+| `Button` | - | cva variants: `default`, `destructive`, `outline`, `secondary`, `ghost`, `link`. Sizes: `default`, `sm`, `lg`, `icon` |
+| `Card` | - | `Card`, `CardHeader`, `CardTitle`, `CardDescription`, `CardContent`, `CardFooter` |
 | `Dialog` | `@radix-ui/react-dialog` | `DialogContent`, `DialogHeader`, `DialogFooter`, `DialogTitle`, etc. |
 | `DropdownMenu` | `@radix-ui/react-dropdown-menu` | Full menu with items, separators, checkboxes, radio groups |
-| `Input` | — | Standard styled `<input>` |
+| `Input` | - | Standard styled `<input>` |
 | `Label` | `@radix-ui/react-label` | |
 | `Progress` | `@radix-ui/react-progress` | Animated bar with `translateX` transform |
 | `RadioGroup` | `@radix-ui/react-radio-group` | `RadioGroup`, `RadioGroupItem` |
 | `Select` | `@radix-ui/react-select` | Full select with scroll buttons, groups, labels |
 | `Tabs` | `@radix-ui/react-tabs` | `Tabs`, `TabsList`, `TabsTrigger`, `TabsContent` |
-| `Textarea` | — | Standard styled `<textarea>` |
-| `Badge` | — | Variants: `default`, `secondary`, `destructive`, `outline` |
+| `Textarea` | - | Standard styled `<textarea>` |
+| `Badge` | - | Variants: `default`, `secondary`, `destructive`, `outline` |
 
 ---
 

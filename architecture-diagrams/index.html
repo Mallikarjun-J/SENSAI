@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>SensAI — Software Architecture &amp; UML Design Suite</title>
+  <title>SensAI - Software Architecture &amp; UML Design Suite</title>
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -131,11 +131,28 @@
   <div class="container">
     <header>
       <div class="badge">Architecture &amp; UML Design Suite</div>
-      <h1>SensAI — Software Architecture &amp; UML Engineering Diagrams</h1>
+      <h1>SensAI - Software Architecture &amp; UML Engineering Diagrams</h1>
       <p class="subtitle">Complete technical diagrams built following the official Architecture Diagram Skill with JetBrains Mono typography, clean white background, semantic color coding, exhaustive component details, and implementation summary cards.</p>
     </header>
 
     <div class="grid">
+      <!-- 00: System Design (Uber-style) -->
+      <div class="card">
+        <div>
+          <div class="card-num">00 / SYSTEM DESIGN</div>
+          <div class="card-title">SensAI System Design - Full Stack Flow</div>
+          <div class="card-desc">Uber-style end-to-end system design showing all 8 steps of the career journey: Auth → Gateway → Cache → AI → DB → Voice pipeline → Background jobs → Skill sync feedback loop. Color-coded zones with path legends.</div>
+          <div class="card-tags">
+            <span class="tag">8-Step Flow</span>
+            <span class="tag">LiveKit Voice</span>
+            <span class="tag">Gemini AI</span>
+            <span class="tag">Skill Sync Loop</span>
+            <span class="tag">Inngest Jobs</span>
+          </div>
+        </div>
+        <a href="00-system-design.html" class="btn-open">View Diagram →</a>
+      </div>
+
       <!-- 01: System Architecture -->
       <div class="card">
         <div>
@@ -174,7 +191,7 @@
       <div class="card">
         <div>
           <div class="card-num">03 / DATA FLOW DIAGRAM</div>
-          <div class="card-title">DFD Level 0 — System Context Diagram</div>
+          <div class="card-title">DFD Level 0 - System Context Diagram</div>
           <div class="card-desc">High-level boundary model showing Candidate interactions with the central SensAI System (Process 0.0), Auth Service, Gemini API, Voice Cloud, PostgreSQL Database, Redis Cache, and File Storage.</div>
           <div class="card-tags">
             <span class="tag">Process 0.0</span>
@@ -190,7 +207,7 @@
       <div class="card">
         <div>
           <div class="card-num">04 / DATA FLOW DIAGRAM</div>
-          <div class="card-title">DFD Level 1 — Feature-Wise Decomposition</div>
+          <div class="card-title">DFD Level 1 - Feature-Wise Decomposition</div>
           <div class="card-desc">Interactive tabbed subsystem decomposition covering all 8 features individually plus a master overview: mapping directional data exchanges across data stores D1–D8 (PostgreSQL tables), D9 (Redis cache &amp; rate limit), and external Gemini API, Voice Cloud, and Video Search pipelines with zero visual collision.</div>
           <div class="card-tags">
             <span class="tag">All 8 Features</span>

@@ -46,7 +46,7 @@ export async function POST(request) {
       );
     }
 
-    // ── F-010: Authorization — verify this room belongs to the calling user ──
+    // ── F-010: Authorization - verify this room belongs to the calling user ──
     // The token route creates room names in one of two formats:
     //   interview-{interviewId}-{timestamp}   (for voice interview sessions)
     //   generate-{dbUserId}-{uuid}            (for question-generation sessions)
@@ -76,7 +76,7 @@ export async function POST(request) {
         return Response.json({ success: false, error: "Forbidden" }, { status: 403 });
       }
     } else {
-      // Unknown room name format — deny by default
+      // Unknown room name format - deny by default
       return Response.json({ success: false, error: "Forbidden" }, { status: 403 });
     }
     // ── End F-010 ─────────────────────────────────────────────────────────────

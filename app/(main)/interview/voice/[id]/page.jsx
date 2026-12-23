@@ -13,7 +13,7 @@ export async function generateMetadata({ params }) {
   const { id } = await params;
   const interview = await getVoiceInterviewById(id);
   return {
-    title: interview ? `${interview.role} Interview — SensAI` : "Voice Interview — SensAI",
+    title: interview ? `${interview.role} Interview - SensAI` : "Voice Interview - SensAI",
   };
 }
 
@@ -45,12 +45,17 @@ export default async function VoiceInterviewSessionPage({ params }) {
     <div className="space-y-8">
       {/* Header */}
       <div className="flex flex-col gap-4">
-        <Link href="/interview/voice">
-          <Button variant="link" className="gap-2 pl-0">
-            <ArrowLeft className="h-4 w-4" />
+        <Button
+          variant="outline"
+          size="sm"
+          asChild
+          className="w-fit gap-1.5 border-white/15 bg-white/[0.04] text-zinc-300 hover:bg-white/10 hover:text-white"
+        >
+          <Link href="/interview/voice">
+            <ArrowLeft className="h-3.5 w-3.5" />
             Back to Interview Prep
-          </Button>
-        </Link>
+          </Link>
+        </Button>
 
         <div className="flex flex-row gap-4 items-center justify-between flex-wrap">
           <div className="flex flex-row gap-3 items-center flex-wrap">
@@ -60,7 +65,7 @@ export default async function VoiceInterviewSessionPage({ params }) {
             <DisplayTechIcons techStack={interview.techstack} />
           </div>
 
-          <span className="px-4 py-1.5 rounded-lg bg-white/5 border border-white/10 text-sm text-muted-foreground">
+          <span className="px-4 py-1.5 rounded-md bg-white/5 border border-white/10 text-sm text-muted-foreground">
             {interview.type}
           </span>
         </div>

@@ -122,7 +122,7 @@ export async function generateCoverLetter(data) {
       : "";
 
   const prompt = `
-    You are an experienced career consultant who has helped hundreds of professionals land roles at competitive companies. You write cover letters that are direct, targeted, and grounded in the candidate's real background — not generic templates padded with enthusiasm.
+    You are an experienced career consultant who has helped hundreds of professionals land roles at competitive companies. You write cover letters that are direct, targeted, and grounded in the candidate's real background - not generic templates padded with enthusiasm.
 
     Write a professional cover letter for a ${data.jobTitle} position at ${data.companyName}.
 
@@ -166,13 +166,13 @@ ${expHighlights ? `    - Work Experience Highlights:\n${expHighlights}\n` : ""}$
        ${candidateName}
 
     Writing Standards (these are non-negotiable):
-    1. Open with a strong, specific first sentence that immediately establishes relevance — not a generic "I am excited to apply" opener. Hiring managers read dozens of letters; yours must earn their attention in one sentence.
-    2. Demonstrate genuine understanding of what the role requires — reference specific responsibilities or requirements from the job description, not just the company name.
-    3. Connect the candidate's real experience and skills to the role's actual needs — be precise, not vague. Specific > general, always.
+    1. Open with a strong, specific first sentence that immediately establishes relevance - not a generic "I am excited to apply" opener. Hiring managers read dozens of letters; yours must earn their attention in one sentence.
+    2. Demonstrate genuine understanding of what the role requires - reference specific responsibilities or requirements from the job description, not just the company name.
+    3. Connect the candidate's real experience and skills to the role's actual needs - be precise, not vague. Specific > general, always.
     4. Include at least one concrete achievement with measurable impact if the candidate's background supports it. Numbers, scale, and outcomes carry far more weight than adjectives.
-    5. Keep it under 400 words. Hiring managers do not read long cover letters — trim ruthlessly.
+    5. Keep it under 400 words. Hiring managers do not read long cover letters - trim ruthlessly.
     6. Tone: Professional, confident, and direct. Not desperate, not over-enthusiastic. Write as someone who is qualified and knows it.
-    7. Close with a clear, action-oriented statement — not a passive "I hope to hear from you."
+    7. Close with a clear, action-oriented statement - not a passive "I hope to hear from you."
   `;
 
   try {

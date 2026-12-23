@@ -1,13 +1,14 @@
 "use client";
 import { useState, useEffect } from "react";
-import { Plus, Trash2, ChevronDown, ChevronUp, Loader2, GripVertical, ArrowUp, ArrowDown, AlertCircle } from "lucide-react";
+import { Plus, Trash2, ChevronDown, ChevronUp, Loader2, GripVertical, ArrowUp, ArrowDown, AlertCircle, PenLine } from "lucide-react";
 import { toast } from "sonner";
 import { enhanceCustomEntry } from "@/actions/resume";
+import { Button } from "@/components/ui/button";
 import { customSectionsSchema, formatZodErrors } from "@/lib/resume-schema";
 import { MonthYearPicker } from "./MonthYearPicker";
 
 const BASE_INPUT =
-  "w-full rounded-xl border bg-white/5 px-3.5 py-2 text-sm placeholder:text-muted-foreground/50 focus:outline-none focus:ring-2 transition-all";
+  "w-full rounded-md border bg-white/5 px-3.5 py-2 text-sm placeholder:text-muted-foreground/50 focus:outline-none focus:ring-2 transition-all";
 
 const inputCls = (hasErr) =>
   `${BASE_INPUT} ${hasErr ? "border-red-500/50 focus:ring-red-500/30" : "border-white/10 focus:ring-primary/50"}`;
@@ -151,7 +152,7 @@ export function CustomSectionForm({ value = [], onChange, validateTrigger = 0 })
   return (
     <div className="space-y-5">
       {sections.length === 0 && (
-        <div className="rounded-xl border border-dashed border-white/20 p-8 text-center">
+        <div className="rounded-md border border-dashed border-white/20 p-8 text-center">
           <p className="text-sm text-muted-foreground mb-3">No custom sections yet.</p>
           <p className="text-xs text-muted-foreground/70 mb-4">
             Add sections like Certifications, Awards, Publications, Volunteering, etc.
@@ -160,7 +161,7 @@ export function CustomSectionForm({ value = [], onChange, validateTrigger = 0 })
       )}
 
       {sections.map((section, si) => (
-        <div key={section.id} className="rounded-xl border border-white/10 bg-white/[0.03] overflow-hidden">
+        <div key={section.id} className="rounded-md border border-white/10 bg-white/[0.03] overflow-hidden">
           {/* Section header */}
           <div className="flex items-center gap-2 px-4 py-3 border-b border-white/10 bg-white/[0.03]">
             <GripVertical className="h-4 w-4 text-muted-foreground/40 shrink-0" />
@@ -204,7 +205,7 @@ export function CustomSectionForm({ value = [], onChange, validateTrigger = 0 })
                 const isPresent = range.to.toLowerCase() === "present";
 
                 return (
-                  <div key={entry.id} className="rounded-lg border border-white/10 p-4 space-y-3 bg-white/[0.02]">
+                  <div key={entry.id} className="rounded-md border border-white/10 p-4 space-y-3 bg-white/[0.02]">
                     <div className="flex items-center justify-between mb-1">
                       <span className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Entry {ei + 1}</span>
                       {section.entries.length > 1 && (
@@ -241,7 +242,7 @@ export function CustomSectionForm({ value = [], onChange, validateTrigger = 0 })
                       </div>
                     </div>
 
-                    {/* Date Range — From + To with Present toggle */}
+                    {/* Date Range - From + To with Present toggle */}
                     <div className="space-y-2">
                       <label className="text-xs text-muted-foreground">Date / Period</label>
 
@@ -302,15 +303,23 @@ export function CustomSectionForm({ value = [], onChange, validateTrigger = 0 })
                         onChange={(e) => updateEntry(section.id, entry.id, "description", e.target.value)}
                         rows={3}
                         placeholder="Describe this achievement or activity…"
-                        className="w-full rounded-xl border border-white/10 bg-white/5 px-3.5 py-2.5 text-sm placeholder:text-muted-foreground/50 focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all resize-y"
+                        className="w-full rounded-md border border-white/10 bg-white/5 px-3.5 py-2.5 text-sm placeholder:text-muted-foreground/50 focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all resize-y"
                       />
                       <div className="flex items-center justify-between">
-                        <button type="button" disabled={enhancing[entry.id]}
+                        <Button
+                          type="button"
+                          variant="outline"
+                          disabled={enhancing[entry.id]}
                           onClick={() => handleEnhance(section.id, entry)}
-                          className="inline-flex items-center gap-2 rounded-md bg-primary/10 border border-primary/30 px-3 py-1.5 text-sm font-medium text-primary hover:bg-primary/20 disabled:opacity-40 disabled:cursor-not-allowed transition-all">
-                          {enhancing[entry.id] ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : "✨"}
+                          className="border-white/20 bg-white/5 text-white hover:bg-white/10 hover:text-white"
+                        >
+                          {enhancing[entry.id] ? (
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                          ) : (
+                            <PenLine className="h-4 w-4" />
+                          )}
                           {enhancing[entry.id] ? "Enhancing…" : "Enhance with AI"}
-                        </button>
+                        </Button>
                       </div>
                     </div>
                   </div>
@@ -318,7 +327,7 @@ export function CustomSectionForm({ value = [], onChange, validateTrigger = 0 })
               })}
 
               <button type="button" onClick={() => addEntry(section.id)}
-                className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl border border-dashed border-white/20 py-2 text-sm text-muted-foreground hover:text-foreground hover:border-white/40 hover:bg-white/5 transition-all">
+                className="w-full inline-flex items-center justify-center gap-1.5 rounded-md border border-dashed border-white/20 py-2 text-sm text-muted-foreground hover:text-foreground hover:border-white/40 hover:bg-white/5 transition-all">
                 <Plus className="h-3.5 w-3.5" /> Add Entry
               </button>
             </div>
@@ -327,7 +336,7 @@ export function CustomSectionForm({ value = [], onChange, validateTrigger = 0 })
       ))}
 
       <button type="button" onClick={addSection}
-        className="w-full inline-flex items-center justify-center gap-2 rounded-xl border border-dashed border-primary/30 py-3 text-sm font-medium text-primary hover:bg-primary/5 hover:border-primary/50 transition-all">
+        className="w-full inline-flex items-center justify-center gap-2 rounded-md border border-dashed border-primary/30 py-3 text-sm font-medium text-primary hover:bg-primary/5 hover:border-primary/50 transition-all">
         <Plus className="h-4 w-4" /> Add Custom Section
       </button>
     </div>

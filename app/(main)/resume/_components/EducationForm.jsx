@@ -69,7 +69,7 @@ export function EducationForm({ value, onChange, validateTrigger = 0 }) {
         <p className="text-sm text-muted-foreground">No education added yet. Add your degrees below.</p>
       )}
       {value.map((ed, i) => (
-        <div key={i} className="rounded-lg border border-white/10 bg-white/5 p-4 space-y-3">
+        <div key={i} className="rounded-md border border-white/10 bg-white/5 p-4 space-y-3">
           <div className="grid gap-3 sm:grid-cols-2">
             {/* Institution */}
             <div className="space-y-1.5">
@@ -109,7 +109,7 @@ export function EducationForm({ value, onChange, validateTrigger = 0 }) {
               />
             </div>
 
-            {/* Graduation Date — allows future, present, and year-only */}
+            {/* Graduation Date - allows future, present, and year-only */}
             <div className="space-y-1.5">
               <label className="text-sm font-medium text-foreground">
                 Graduation Date

@@ -26,13 +26,13 @@ export function ResumePreview({ data }) {
   const wrapperRef = useRef(null);
   const [panelScale, setPanelScale] = useState(1);
 
-  // Font config — read from data.font (set in BuilderClient state) or
+  // Font config - read from data.font (set in BuilderClient state) or
   // fall back to personalInfo._font (where it's persisted in DB)
   const fontConfig = getFontConfig(data.font ?? data.personalInfo?._font);
 
   // Inject Google Fonts link into <head> when font changes
   useEffect(() => {
-    if (!fontConfig.url) return; // system font — nothing to load
+    if (!fontConfig.url) return; // system font - nothing to load
     const existing = document.querySelector(`link[data-resume-font]`);
     if (existing) existing.remove();
     const link = document.createElement("link");
@@ -43,7 +43,7 @@ export function ResumePreview({ data }) {
     return () => link.remove();
   }, [fontConfig.url, fontConfig.id]);
 
-  // Apply the user's chosen font size directly — no auto-shrink in preview.
+  // Apply the user's chosen font size directly - no auto-shrink in preview.
   // Guard: legacy scale values (≤ 2) are treated as default 10.5pt.
   const fontSize = (data.fontScale && data.fontScale > 2) ? data.fontScale : 10.5;
 

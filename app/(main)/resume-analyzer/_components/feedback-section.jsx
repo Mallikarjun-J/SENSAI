@@ -41,7 +41,7 @@ export default function FeedbackSection({ title, score, tips, defaultOpen = fals
 
   return (
     <div className="rounded-xl border border-white/10 overflow-hidden">
-      {/* Header — clickable trigger */}
+      {/* Header - clickable trigger */}
       <button
         onClick={() => setOpen(!open)}
         className="w-full flex items-center gap-4 px-5 py-4 hover:bg-white/[0.02] transition-colors text-left"

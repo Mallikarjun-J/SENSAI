@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>SensAI — Chapter 7: System Testing (Project Report)</title>
+  <title>SensAI - Chapter 7: System Testing (Project Report)</title>
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -247,13 +247,13 @@
     <section id="sec-7-1">
       <h2>7.1 Unit Testing</h2>
       <p>
-        <strong>Unit Testing</strong> involves verifying the smallest testable parts of an application—such as isolated helper functions, algorithmic mathematical formulas, data sanitizers, and boundary checks—in total isolation from external network dependencies, live databases, or third-party cloud APIs.
+        <strong>Unit Testing</strong> involves verifying the smallest testable parts of an application-such as isolated helper functions, algorithmic mathematical formulas, data sanitizers, and boundary checks-in total isolation from external network dependencies, live databases, or third-party cloud APIs.
       </p>
 
       <div class="justification-box">
         <div class="justification-title">Engineering &amp; Academic Justification for Unit Testing</div>
         <p>
-          In SensAI, core business invariants—such as sliding-window rate limit window expiration, SHA-256 hash generation for binary PDF caches, SSRF URL whitelist filtering, and STAR prompt formatting—must function with mathematical determinism. Unit testing verifies these critical components under edge conditions (e.g., empty strings, null session claims, clock skew, and boundary quotas) without incurring the latency or financial expense of live third-party API invocations.
+          In SensAI, core business invariants-such as sliding-window rate limit window expiration, SHA-256 hash generation for binary PDF caches, SSRF URL whitelist filtering, and STAR prompt formatting-must function with mathematical determinism. Unit testing verifies these critical components under edge conditions (e.g., empty strings, null session claims, clock skew, and boundary quotas) without incurring the latency or financial expense of live third-party API invocations.
         </p>
       </div>
 
@@ -471,7 +471,7 @@
       <div class="justification-box">
         <div class="justification-title">Engineering &amp; Academic Justification for Integration Testing</div>
         <p>
-          In modern serverless and cloud architectures, individual units frequently pass tests, but systemic failures occur at integration seams—such as Prisma database connection pooling timeouts, Redis sliding-window cache serialization desync, Gemini API prompt schema mismatches, and WebRTC signaling room teardown leaks. Integration testing validates that all sub-components operate cohesively as a resilient, fault-tolerant distributed system.
+          In modern serverless and cloud architectures, individual units frequently pass tests, but systemic failures occur at integration seams-such as Prisma database connection pooling timeouts, Redis sliding-window cache serialization desync, Gemini API prompt schema mismatches, and WebRTC signaling room teardown leaks. Integration testing validates that all sub-components operate cohesively as a resilient, fault-tolerant distributed system.
         </p>
       </div>
 
@@ -735,7 +735,7 @@
       <div class="justification-box" style="background: #eff6ff; border-left-color: #2563eb;">
         <div class="justification-title" style="color: #1d4ed8;">Chapter 7 Conclusion</div>
         <p style="color: #1e3a8a;">
-          Across all four rigorous testing phases—encompassing 32 unit test assertions, 24 functional test scenarios, 18 cross-subsystem integration verifications, and empirical acceptance testing across 20 participants—<strong>SensAI achieved a 100% test pass rate with zero unresolved critical defects</strong>. The platform demonstrates enterprise-grade resilience, secure rate limiting, robust data integrity, and validated candidate satisfaction, establishing total readiness for production deployment.
+          Across all four rigorous testing phases-encompassing 32 unit test assertions, 24 functional test scenarios, 18 cross-subsystem integration verifications, and empirical acceptance testing across 20 participants-<strong>SensAI achieved a 100% test pass rate with zero unresolved critical defects</strong>. The platform demonstrates enterprise-grade resilience, secure rate limiting, robust data integrity, and validated candidate satisfaction, establishing total readiness for production deployment.
         </p>
       </div>
     </section>

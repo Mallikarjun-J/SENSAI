@@ -1,7 +1,9 @@
 "use client";
 import { useState } from "react";
+import { Loader2, PenLine } from "lucide-react";
 import { enhanceSummary } from "@/actions/resume";
 import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
 
 export function ProfessionalSummaryForm({ value, onChange }) {
   const [loading, setLoading] = useState(false);
@@ -16,8 +18,9 @@ export function ProfessionalSummaryForm({ value, onChange }) {
         className="w-full rounded-md border border-white/10 bg-white/5 px-3 py-2 text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all resize-y"
       />
       <div className="flex items-center justify-between">
-        <button
+        <Button
           type="button"
+          variant="outline"
           disabled={loading || !(value ?? "").trim() || (value ?? "").trim().length < 10}
           onClick={async () => {
             setLoading(true);
@@ -31,16 +34,15 @@ export function ProfessionalSummaryForm({ value, onChange }) {
               setLoading(false);
             }
           }}
-          className="inline-flex items-center gap-2 rounded-md bg-primary/10 border border-primary/30 px-3 py-1.5 text-sm font-medium text-primary hover:bg-primary/20 disabled:opacity-40 disabled:cursor-not-allowed transition-all"
+          className="border-white/20 bg-white/5 text-white hover:bg-white/10 hover:text-white"
         >
           {loading ? (
-            <svg className="h-3.5 w-3.5 animate-spin" fill="none" viewBox="0 0 24 24">
-              <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-              <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-            </svg>
-          ) : "✨"}
+            <Loader2 className="h-4 w-4 animate-spin" />
+          ) : (
+            <PenLine className="h-4 w-4" />
+          )}
           {loading ? "Enhancing..." : "Enhance with AI"}
-        </button>
+        </Button>
         <p className="text-xs text-muted-foreground">
           Write a draft first, then enhance.
         </p>

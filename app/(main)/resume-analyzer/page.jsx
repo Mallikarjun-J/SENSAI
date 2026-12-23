@@ -7,7 +7,7 @@ import { getResumeAnalyses } from "@/actions/resume-analysis";
 import AnalysisCard from "./_components/analysis-card";
 
 export const metadata = {
-  title: "Resume Analyzer — SensAI",
+  title: "Resume Analyzer - SensAI",
   description: "AI-powered resume analysis with ATS scoring and actionable feedback",
 };
 

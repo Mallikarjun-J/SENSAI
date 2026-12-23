@@ -17,7 +17,7 @@ const toApiHost = (url) => {
 
 export async function POST(request) {
   // ── Auth check ─────────────────────────────────────────────────────────────
-  // userId and userName MUST come from the server session — never from the
+  // userId and userName MUST come from the server session - never from the
   // client body. A client can send any userId it wants; we must ignore it.
   const { userId: clerkUserId } = await auth();
   if (!clerkUserId) {
@@ -39,7 +39,7 @@ export async function POST(request) {
     );
   }
 
-  // Server-authoritative identity — never taken from the request body
+  // Server-authoritative identity - never taken from the request body
   const serverUserId = dbUser.id;
   const serverUserName = dbUser.name ?? "Candidate";
 
@@ -83,7 +83,7 @@ export async function POST(request) {
         ? `interview-${interviewId}-${Date.now()}`
         : `generate-${serverUserId}-${randomUUID()}`;
 
-    // Identity uses the DB user ID — never the client-supplied value
+    // Identity uses the DB user ID - never the client-supplied value
     const identity = `${serverUserId}-${Date.now()}`;
 
     const token = new AccessToken(apiKey, apiSecret, {

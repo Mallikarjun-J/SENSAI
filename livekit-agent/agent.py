@@ -228,7 +228,7 @@ async def entrypoint(ctx: JobContext) -> None:
     )
 
     logger.info(
-        "Session started — user=%s, role=%s, level=%s, questions=%d",
+        "Session started - user=%s, role=%s, level=%s, questions=%d",
         user_name,
         role,
         level,
@@ -280,7 +280,7 @@ async def entrypoint(ctx: JobContext) -> None:
         )
 
         if closing_detected and not agent._ended:
-            logger.info("Closing phrase detected (%r) — ending session.", closing_detected.group())
+            logger.info("Closing phrase detected (%r) - ending session.", closing_detected.group())
             asyncio.get_running_loop().create_task(agent.end_session())
 
     await session.start(

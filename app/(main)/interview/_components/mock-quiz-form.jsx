@@ -97,7 +97,7 @@ export default function MockQuizForm({
   return (
     <div className="w-full flex items-start justify-center px-0 py-2">
       <div className="w-full max-w-4xl lg:max-w-5xl">
-        <div className="rounded-2xl border border-white/10 bg-gradient-to-b from-[#1A1C20] to-[#08090D] shadow-xl">
+        <div className="rounded-xl border border-white/20 bg-card text-card-foreground shadow-sm">
           <form onSubmit={handleSubmit} className="p-5 sm:p-8 md:p-10 flex flex-col gap-6 sm:gap-7">
 
             {/* Subject / Topic */}
@@ -107,7 +107,7 @@ export default function MockQuizForm({
                 Subject / Topic
                 <span className="text-red-400">*</span>
                 {defaultTopic && (
-                  <span className="ml-auto text-[10px] px-2 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20">
+                  <span className="ml-auto text-[10px] px-2 py-0.5 rounded-md bg-primary/10 text-primary border border-primary/20">
                     pre-filled from your profile
                   </span>
                 )}
@@ -119,11 +119,11 @@ export default function MockQuizForm({
                 onFocus={() => setShowTopicSuggestions(true)}
                 onBlur={() => setTimeout(() => setShowTopicSuggestions(false), 150)}
                 placeholder="e.g. JavaScript, System Design, React…"
-                className="rounded-xl bg-white/5 border border-white/10 focus:border-primary/50 outline-none px-4 py-3 text-white text-sm placeholder:text-muted-foreground transition-colors w-full"
+                className="rounded-md bg-white/5 border border-white/10 focus:border-primary/50 outline-none px-4 py-3 text-white text-sm placeholder:text-muted-foreground transition-colors w-full"
                 autoComplete="off"
               />
               {showTopicSuggestions && filteredTopics.length > 0 && topic.length > 0 && (
-                <div className="absolute top-full left-0 right-0 mt-1 z-20 rounded-xl border border-white/10 overflow-hidden bg-[#1A1C20] shadow-xl">
+                <div className="absolute top-full left-0 right-0 mt-1 z-20 rounded-md border border-white/15 overflow-hidden bg-zinc-900 shadow-2xl shadow-black/60">
                   {filteredTopics.slice(0, 6).map((t) => (
                     <button
                       key={t}
@@ -144,7 +144,7 @@ export default function MockQuizForm({
                       key={t}
                       type="button"
                       onClick={() => setTopic(t)}
-                      className="px-3 py-1 rounded-full bg-white/5 text-muted-foreground text-xs hover:text-white hover:bg-white/10 transition-colors border border-white/10 cursor-pointer"
+                      className="px-3 py-1 rounded-md bg-white/5 text-muted-foreground text-xs hover:text-white hover:bg-white/10 transition-colors border border-white/10 cursor-pointer"
                     >
                       {t}
                     </button>
@@ -165,7 +165,7 @@ export default function MockQuizForm({
                     key={d}
                     type="button"
                     onClick={() => setDifficulty(d)}
-                    className={`px-6 py-2 rounded-full text-sm font-semibold transition-all border cursor-pointer ${
+                    className={`px-6 py-2 rounded-md text-sm font-semibold transition-all border cursor-pointer ${
                       difficulty === d
                         ? d === "Easy"
                           ? "bg-green-600 text-white border-green-500 shadow-md"
@@ -181,10 +181,10 @@ export default function MockQuizForm({
               </div>
               <p className="text-xs text-muted-foreground">
                 {difficulty === "Easy"
-                  ? "Beginner-friendly — great for revision and fundamentals."
+                  ? "Beginner-friendly - great for revision and fundamentals."
                   : difficulty === "Hard"
-                  ? "Expert-level — deep knowledge and edge cases required."
-                  : "Balanced — suitable for candidates with working experience."}
+                  ? "Expert-level - deep knowledge and edge cases required."
+                  : "Balanced - suitable for candidates with working experience."}
               </p>
             </div>
 
@@ -200,7 +200,7 @@ export default function MockQuizForm({
                     key={t}
                     type="button"
                     onClick={() => setType(t)}
-                    className={`px-6 py-2 rounded-full text-sm font-semibold transition-all border cursor-pointer ${
+                    className={`px-6 py-2 rounded-md text-sm font-semibold transition-all border cursor-pointer ${
                       type === t
                         ? "bg-primary text-primary-foreground border-primary shadow-md"
                         : "bg-white/5 text-muted-foreground border-white/10 hover:border-primary/30 hover:text-white"
@@ -226,11 +226,11 @@ export default function MockQuizForm({
                 Specific Sub-topics
                 <span className="text-muted-foreground font-normal">(optional)</span>
               </label>
-              <div className="min-h-12 bg-white/5 rounded-xl px-4 py-2 flex flex-wrap gap-2 items-center border border-white/10 focus-within:border-primary/50 transition-colors">
+              <div className="min-h-12 bg-white/5 rounded-md px-4 py-2 flex flex-wrap gap-2 items-center border border-white/10 focus-within:border-primary/50 transition-colors">
                 {topics.map((s) => (
                   <span
                     key={s}
-                    className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary/20 text-primary text-xs font-medium"
+                    className="flex items-center gap-1.5 px-3 py-1 rounded-md bg-primary/20 text-primary text-xs font-medium"
                   >
                     {s}
                     <button
@@ -255,7 +255,7 @@ export default function MockQuizForm({
               </div>
 
               {showSubtopicSuggestions && filteredSubtopics.length > 0 && subtopicInput.length > 0 && (
-                <div className="absolute top-full left-0 right-0 mt-1 z-20 rounded-xl border border-white/10 overflow-hidden bg-[#1A1C20] shadow-xl">
+                <div className="absolute top-full left-0 right-0 mt-1 z-20 rounded-md border border-white/15 overflow-hidden bg-zinc-900 shadow-2xl shadow-black/60">
                   {filteredSubtopics.slice(0, 6).map((s) => (
                     <button
                       key={s}
@@ -277,7 +277,7 @@ export default function MockQuizForm({
                       key={s}
                       type="button"
                       onClick={() => addSubtopic(s)}
-                      className="px-3 py-1 rounded-full bg-white/5 text-muted-foreground text-xs hover:text-white hover:bg-white/10 transition-colors border border-white/10 cursor-pointer"
+                      className="px-3 py-1 rounded-md bg-white/5 text-muted-foreground text-xs hover:text-white hover:bg-white/10 transition-colors border border-white/10 cursor-pointer"
                     >
                       + {s}
                     </button>

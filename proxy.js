@@ -15,17 +15,18 @@ const isProtectedRoute = createRouteMatcher([
 // ─── Rate limiting ────────────────────────────────────────────────────────────
 // Fixed-window in-memory store. Works on single-instance servers (Railway,
 // Render, VPS). On Vercel (serverless) each function instance has its own
-// memory — upgrade to Upstash Redis if you need cross-instance limiting.
+// memory - upgrade to Upstash Redis if you need cross-instance limiting.
 //
 // Store shape: Map<"ip:pathname", { count: number, windowStart: number }>
 
 const rateLimitStore = new Map();
 
 const RATE_LIMITS = {
-  "/api/livekit/token":        { limit: 3,  windowMs: 60_000 }, // 3 / min  — room creation + agent dispatch
-  "/api/roadmap/generate":     { limit: 5,  windowMs: 60_000 }, // 5 / min  — heavy Gemini + YouTube calls
-  "/api/parse-resume-pdf":     { limit: 5,  windowMs: 60_000 }, // 5 / min  — PDF → base64 → Gemini
-  "/api/roadmap/instructions": { limit: 20, windowMs: 60_000 }, // 20 / min — lighter Gemini call per node
+  "/api/contact":              { limit: 5,  windowMs: 60_000 }, // 5 / min  - public contact form protection
+  "/api/livekit/token":        { limit: 3,  windowMs: 60_000 }, // 3 / min  - room creation + agent dispatch
+  "/api/roadmap/generate":     { limit: 5,  windowMs: 60_000 }, // 5 / min  - heavy Gemini + YouTube calls
+  "/api/parse-resume-pdf":     { limit: 5,  windowMs: 60_000 }, // 5 / min  - PDF → base64 → Gemini
+  "/api/roadmap/instructions": { limit: 20, windowMs: 60_000 }, // 20 / min - lighter Gemini call per node
 };
 
 /**
@@ -40,7 +41,7 @@ function checkRateLimit(ip, pathname) {
   const now = Date.now();
   const entry = rateLimitStore.get(key);
 
-  // No entry yet, or previous window has expired — start fresh
+  // No entry yet, or previous window has expired - start fresh
   if (!entry || now - entry.windowStart > config.windowMs) {
     rateLimitStore.set(key, { count: 1, windowStart: now });
     return { limited: false };
@@ -52,7 +53,7 @@ function checkRateLimit(ip, pathname) {
     return { limited: false };
   }
 
-  // Limit exceeded — tell client how many seconds to wait
+  // Limit exceeded - tell client how many seconds to wait
   const retryAfter = Math.ceil((config.windowMs - (now - entry.windowStart)) / 1000);
   return { limited: true, retryAfter };
 }
@@ -84,7 +85,7 @@ export default clerkMiddleware(async (auth, req) => {
     }
   }
 
-  // ── Clerk auth — redirect unauthenticated users from protected pages ────────
+  // ── Clerk auth - redirect unauthenticated users from protected pages ────────
   const { userId } = await auth();
 
   if (!userId && isProtectedRoute(req)) {

@@ -12,7 +12,7 @@ import prisma from "@/lib/prisma";
 import { Suspense } from "react";
 
 export const metadata = {
-  title: "Interview Preparation — SensAI",
+  title: "Interview Preparation - SensAI",
   description: "AI-powered quiz practice and voice interview tools",
 };
 
@@ -47,8 +47,8 @@ export default async function InterviewPage() {
       <section className="space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-blue-500/10 border border-blue-500/20 flex items-center justify-center">
-              <ClipboardList className="h-5 w-5 text-blue-400" />
+            <div className="w-10 h-10 rounded-xl bg-white/10 border border-white/20 flex items-center justify-center">
+              <ClipboardList className="h-5 w-5 text-white" />
             </div>
             <div>
               <h2 className="text-2xl font-bold text-white">Quiz Practice</h2>
@@ -72,8 +72,8 @@ export default async function InterviewPage() {
           <QuizList assessments={assessments} />
         ) : (
           <div className="rounded-2xl border border-white/10 bg-gradient-to-b from-[#1A1C20] to-[#08090D] p-12 text-center space-y-5">
-            <div className="w-16 h-16 rounded-2xl bg-blue-500/10 border border-blue-500/20 flex items-center justify-center mx-auto">
-              <ClipboardList className="h-8 w-8 text-blue-400" />
+            <div className="w-16 h-16 rounded-2xl bg-white/10 border border-white/20 flex items-center justify-center mx-auto">
+              <ClipboardList className="h-8 w-8 text-white" />
             </div>
             <div>
               <p className="text-white font-semibold text-lg">No quiz results yet</p>

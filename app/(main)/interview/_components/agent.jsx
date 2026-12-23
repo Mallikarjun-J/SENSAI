@@ -387,13 +387,13 @@ const Agent = ({
 
     return (
       <div className="flex items-center justify-center min-h-[500px] w-full px-4">
-        <div className="w-full max-w-md rounded-2xl border border-white/10 bg-gradient-to-b from-[#1A1C20] to-[#08090D] p-8 sm:p-12 text-center space-y-6 shadow-2xl">
-          {/* Glowing purple orb spinner */}
+        <div className="w-full max-w-md rounded-xl border border-white/15 bg-white/[0.03] p-8 sm:p-12 text-center space-y-6 shadow-2xl">
+          {/* Glowing white orb spinner */}
           <div className="relative w-28 h-28 mx-auto">
-            <div className="absolute inset-0 bg-purple-500/10 rounded-full animate-ping scale-150 opacity-30" />
-            <div className="absolute inset-2 bg-purple-500/5 rounded-full animate-pulse" />
-            <div className="relative w-28 h-28 bg-gradient-to-br from-purple-600 to-violet-700 rounded-full flex items-center justify-center shadow-2xl shadow-purple-500/20">
-              <Loader2 className="w-10 h-10 text-white animate-spin" />
+            <div className="absolute inset-0 bg-white/15 rounded-full animate-ping scale-150 opacity-30" />
+            <div className="absolute inset-2 bg-white/10 rounded-full animate-pulse" />
+            <div className="relative w-28 h-28 bg-white rounded-full flex items-center justify-center shadow-2xl shadow-white/15">
+              <Loader2 className="w-10 h-10 text-black animate-spin" />
             </div>
           </div>
 
@@ -414,7 +414,7 @@ const Agent = ({
                 key={i}
                 className={cn(
                   "h-1 rounded-full transition-all duration-500",
-                  i === reportStep ? "w-8 bg-purple-400 shadow-sm shadow-purple-400/50" : "w-1.5 bg-white/10"
+                  i === reportStep ? "w-8 bg-white shadow-sm shadow-white/40" : "w-1.5 bg-white/15"
                 )}
               />
             ))}
@@ -434,29 +434,29 @@ const Agent = ({
       {/* ── Two-panel grid ─────────────────────────────────────────────── */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
 
-        {/* LEFT — AI panel: avatar before call, live transcript during call */}
+        {/* LEFT - AI panel: avatar before call, live transcript during call */}
         <div className={cn(
           "relative flex flex-col items-center justify-center gap-4 p-5 sm:p-10 min-h-[220px] sm:min-h-[420px] rounded-3xl border transition-all duration-500 overflow-hidden",
-          "bg-gradient-to-br from-[#0f0c29] via-[#1a1040] to-[#0d0d1a]",
+          "bg-white/[0.03]",
           isSpeaking
-            ? "border-violet-500/60 shadow-[0_0_40px_rgba(139,92,246,0.25)]"
+            ? "border-white/45 shadow-[0_0_40px_rgba(255,255,255,0.12)]"
             : "border-white/10"
         )}>
           {/* Ambient glow */}
           <div className={cn(
             "absolute inset-0 rounded-3xl transition-opacity duration-700 pointer-events-none",
-            "bg-radial-gradient from-violet-600/10 to-transparent",
+            "bg-radial-gradient from-white/[0.06] to-transparent",
             isSpeaking ? "opacity-100" : "opacity-0"
           )} />
 
           {/* Speaking ring */}
           {isSpeaking && (
-            <span className="absolute inline-flex size-[100px] sm:size-[168px] rounded-full border-2 border-violet-400/40 animate-ping opacity-60 pointer-events-none" />
+            <span className="absolute inline-flex size-[100px] sm:size-[168px] rounded-full border-2 border-white/30 animate-ping opacity-60 pointer-events-none" />
           )}
 
           {/* Content area */}
           {!isActive ? (
-            /* Before call — show AI avatar */
+            /* Before call - show AI avatar */
             <div className={cn(
               "relative size-24 sm:size-32 rounded-full ring-4 transition-all duration-500 overflow-hidden",
               "ring-white/10"
@@ -464,7 +464,7 @@ const Agent = ({
               <Image src="/ai.png" alt="AI Interviewer" fill className="object-cover" priority />
             </div>
           ) : (
-            /* During call — show latest AI message */
+            /* During call - show latest AI message */
             <div className="z-10 w-full px-2 text-center">
               {displayText ? (
                 <p className="text-white text-sm sm:text-base leading-relaxed font-medium">
@@ -486,13 +486,13 @@ const Agent = ({
                 <>
                   <span className={cn(
                     "w-1.5 h-1.5 rounded-full",
-                    isSpeaking ? "bg-violet-400 animate-bounce" : "bg-green-400"
+                    isSpeaking ? "bg-white animate-bounce" : "bg-green-400"
                   )} />
                   <span className="text-sm text-muted-foreground">{aiStatus}</span>
                 </>
               ) : isConnecting ? (
                 <>
-                  <Loader2 className="h-3.5 w-3.5 text-violet-400 animate-spin" />
+                  <Loader2 className="h-3.5 w-3.5 text-white animate-spin" />
                   <span className="text-sm text-muted-foreground">Connecting…</span>
                 </>
               ) : (
@@ -506,12 +506,12 @@ const Agent = ({
 
           {/* Border pulse when speaking */}
           {isSpeaking && (
-            <div className="absolute inset-0 rounded-3xl border-2 border-violet-500/50 animate-pulse pointer-events-none" />
+            <div className="absolute inset-0 rounded-3xl border-2 border-white/35 animate-pulse pointer-events-none" />
           )}
         </div>
 
-        {/* RIGHT — User panel: live webcam or avatar fallback */}
-        <div className="relative flex flex-col items-center justify-center gap-4 p-5 sm:p-10 min-h-[220px] sm:min-h-[420px] rounded-3xl border border-white/10 bg-gradient-to-br from-[#111318] via-[#161a20] to-[#0d0f13] overflow-hidden">
+        {/* RIGHT - User panel: live webcam or avatar fallback */}
+        <div className="relative flex flex-col items-center justify-center gap-4 p-5 sm:p-10 min-h-[220px] sm:min-h-[420px] rounded-3xl border border-white/10 bg-white/[0.03] overflow-hidden">
 
           {cameraOn ? (
             /* ── Live webcam ── */
@@ -550,7 +550,7 @@ const Agent = ({
             /* ── Fallback: avatar ── */
             <>
               {/* Subtle ambient */}
-              <div className="absolute inset-0 rounded-3xl bg-gradient-to-br from-blue-600/5 to-transparent pointer-events-none" />
+              <div className="absolute inset-0 rounded-3xl bg-gradient-to-br from-white/[0.03] to-transparent pointer-events-none" />
 
               <div className="relative size-24 sm:size-32 rounded-full ring-4 ring-white/10 overflow-hidden shadow-xl">
                 {userImageUrl ? (
@@ -600,12 +600,12 @@ const Agent = ({
 
       {/* ── Controls ───────────────────────────────────────────────────── */}
       <div className="flex items-center justify-center gap-4">
-        {/* Mute — only when active */}
+        {/* Mute - only when active */}
         {isActive && (
           <button
             onClick={toggleMute}
             className={cn(
-              "h-12 w-12 rounded-full border flex items-center justify-center transition-all duration-200",
+              "h-12 w-12 rounded-md border flex items-center justify-center transition-all duration-200 cursor-pointer",
               isMuted
                 ? "bg-red-500/15 border-red-500/40 text-red-400 hover:bg-red-500/25"
                 : "bg-white/5 border-white/15 text-white hover:bg-white/10"
@@ -621,10 +621,10 @@ const Agent = ({
           <button
             onClick={handleCall}
             disabled={isConnecting}
-            className="relative inline-flex items-center justify-center gap-2 px-10 py-3.5 font-bold text-sm text-white bg-green-500 hover:bg-green-600 active:bg-green-700 rounded-full shadow-lg shadow-green-500/20 transition-all duration-200 min-w-40 disabled:opacity-60"
+            className="relative inline-flex items-center justify-center gap-2 px-10 py-3.5 font-bold text-sm text-black bg-white hover:bg-white/90 active:bg-white/80 rounded-md shadow-sm transition-all duration-200 min-w-40 disabled:opacity-60 cursor-pointer"
           >
             {isConnecting && (
-              <span className="absolute animate-ping rounded-full inset-0 bg-green-400 opacity-30" />
+              <span className="absolute animate-ping rounded-md inset-0 bg-white/40 opacity-30" />
             )}
             {isConnecting
               ? <><Loader2 className="h-4 w-4 animate-spin" /> Connecting…</>
@@ -634,7 +634,7 @@ const Agent = ({
         ) : (
           <button
             onClick={handleDisconnect}
-            className="inline-flex items-center justify-center gap-2 px-10 py-3.5 font-bold text-sm text-white bg-red-500 hover:bg-red-600 active:bg-red-700 rounded-full shadow-lg shadow-red-500/20 transition-all duration-200 min-w-40"
+            className="inline-flex items-center justify-center gap-2 px-10 py-3.5 font-bold text-sm text-white bg-red-600 hover:bg-red-700 active:bg-red-800 rounded-md shadow-lg shadow-red-500/20 transition-all duration-200 min-w-40 cursor-pointer"
           >
             <PhoneOff className="h-4 w-4" />
             End Call
@@ -642,7 +642,7 @@ const Agent = ({
         )}
       </div>
 
-      {/* Hidden audio output for AI voice — use sr-only not hidden, display:none can suppress audio */}
+      {/* Hidden audio output for AI voice - use sr-only not hidden, display:none can suppress audio */}
       <div
         ref={remoteAudioContainerRef}
         aria-hidden="true"

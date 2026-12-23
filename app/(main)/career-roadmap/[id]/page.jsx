@@ -7,7 +7,7 @@ export async function generateMetadata({ params }) {
   const { id } = await params;
   const roadmap = await getRoadmapById(id);
   return {
-    title: roadmap ? `${roadmap.title} — SensAI` : "Career Roadmap — SensAI",
+    title: roadmap ? `${roadmap.title} - SensAI` : "Career Roadmap - SensAI",
   };
 }
 

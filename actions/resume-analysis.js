@@ -25,12 +25,12 @@ export async function createResumeAnalysis({ companyName, jobTitle, jobDescripti
 
   // F-001 / F-012: validate that the resumeKey actually belongs to this user.
   // Strategy: only accept keys that were stored via our UploadThing onUploadComplete
-  // callback (which sets userId). For builder analyses the key is a Resume.id — verify
+  // callback (which sets userId). For builder analyses the key is a Resume.id - verify
   // ownership directly against the Resume table.
   //
   // For uploaded PDFs: we cannot yet cross-reference without an Upload table (see
   // security report F-001). As an interim measure, verify the resumeUrl is from our
-  // trusted UploadThing domain only — blocks SSRF to internal addresses (F-012).
+  // trusted UploadThing domain only - blocks SSRF to internal addresses (F-012).
   if (resumeUrl && resumeUrl !== "builder") {
     let parsedUrl;
     try {
@@ -150,7 +150,7 @@ export async function getResumeAnalyses() {
 
       let resumeMap = {};
       if (builderResumeIds.length > 0) {
-        // F-005: scope resume lookup to the current user — prevents reading another
+        // F-005: scope resume lookup to the current user - prevents reading another
         // user's resume metadata by guessing/leaking a Resume.id.
         const resumes = await prisma.resume.findMany({
           where: { id: { in: builderResumeIds }, userId: user.id },
@@ -213,7 +213,7 @@ export async function deleteResumeAnalysis(id) {
     select: { resumeKey: true },
   });
 
-  // Delete from UploadThing CDN (best-effort — don't block DB delete if this fails)
+  // Delete from UploadThing CDN (best-effort - don't block DB delete if this fails)
   if (record?.resumeKey) {
     try {
       const utapi = new UTApi();
@@ -277,7 +277,7 @@ function resumeJsonToText(resume) {
     lines.push("\nEDUCATION");
     resume.education.forEach((edu) => {
       lines.push(
-        `${edu.degree || ""} in ${edu.field || ""} — ${edu.institution || ""} (${edu.graduationDate || ""})`
+        `${edu.degree || ""} in ${edu.field || ""} - ${edu.institution || ""} (${edu.graduationDate || ""})`
       );
       if (edu.gpa) lines.push(`GPA: ${edu.gpa}`);
     });
@@ -327,7 +327,7 @@ export async function analyzeResumeFromBuilder({ resumeId, companyName, jobTitle
       companyName,
       jobTitle,
       jobDescription,
-      resumeUrl: "builder",       // placeholder — no PDF
+      resumeUrl: "builder",       // placeholder - no PDF
       resumeKey: resumeId,        // store builder resumeId here
       feedback,
       overallScore: feedback.overallScore,

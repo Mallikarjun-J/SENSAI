@@ -3,7 +3,7 @@ import { Fragment } from "react";
 import { BulletLines, ContactLine, has, hasText } from "../_templates/shared";
 import { DEFAULT_SECTION_ORDER } from "../_components/SectionOrderForm";
 
-/** Minimal section header — thin left accent bar + small muted caps label */
+/** Minimal section header - thin left accent bar + small muted caps label */
 function MinSection({ label, children }) {
   return (
     <section className="break-inside-avoid mt-4 first:mt-0">

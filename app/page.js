@@ -1,9 +1,9 @@
 import { auth } from "@clerk/nextjs/server";
 import { redirect } from "next/navigation";
-import ScrollWorld from "@/components/scroll-world";
+import LandingPage from "@/components/landing/landing-page";
 
 export default async function Home() {
   const { userId } = await auth();
   if (userId) redirect("/dashboard");
-  return <ScrollWorld />;
+  return <LandingPage />;
 }
