@@ -122,6 +122,8 @@ model VoiceFeedback {
   strengths           String
   areasForImprovement String   @map("areas_for_improvement")
   finalAssessment     String   @map("final_assessment")
+  transcript          Json?
+  questionReviews     Json?    @map("question_reviews")
   createdAt           DateTime @default(now()) @map("created_at")
 
   interview Interview @relation(fields: [interviewId], references: [id], onDelete: Cascade)

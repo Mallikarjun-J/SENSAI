@@ -183,9 +183,6 @@ export default function HeroPreview() {
               <span className="text-base font-bold tracking-tight text-neutral-900">
                 SensAI
               </span>
-              <span className="ml-auto rounded-md border border-neutral-200 bg-[#F7F8FA] px-1.5 py-0.5 font-mono text-[10px] text-neutral-500">
-                PRO
-              </span>
             </div>
 
             <div className="flex-1 p-3.5">
@@ -280,7 +277,7 @@ export default function HeroPreview() {
               <div className="flex flex-wrap items-end justify-between gap-3">
                 <div>
                   <h3 className="text-lg font-bold tracking-tight text-neutral-900 sm:text-xl lg:text-2xl">
-                    Welcome back, Jordan
+                    Welcome back
                   </h3>
                   <p className="mt-0.5 text-xs text-neutral-500 sm:text-sm">
                     Here is everything saved across your resumes, interviews, and roadmaps.

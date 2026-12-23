@@ -13,6 +13,7 @@ import {
   StarsIcon,
   Map,
   FileSearch,
+  TrendingUp,
 } from "lucide-react";
 import { SignInButton, UserButton } from "@clerk/nextjs";
 import {
@@ -37,6 +38,7 @@ const USER_BUTTON_APPEARANCE = {
 /** Morphing floating navbar shell preserving the original auth & in-app items. */
 export default function HeaderActions({ isSignedIn }) {
   const [scrolled, setScrolled] = useState(false);
+  const [overlapped, setOverlapped] = useState(false);
 
   // Delay ClerkHostRenderer (UserButton) until after hydration so clerk.loaded
   // never introduces an unhydrated <div data-clerk-component="UserButton"> mid-pass.
@@ -47,28 +49,40 @@ export default function HeaderActions({ isSignedIn }) {
   );
 
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 50);
+    const onScroll = () => {
+      setOverlapped(window.scrollY > 4);
+      setScrolled(window.scrollY > 50);
+    };
     onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
+  const isPill = !isSignedIn && scrolled;
+
   return (
     <header className="pointer-events-none fixed inset-x-0 top-0 z-50 flex justify-center px-4 pt-4 print:hidden">
+      {/* Smooth masked backdrop blur so content scrolling behind the navbar never clashes */}
+      <div
+        aria-hidden
+        className={`pointer-events-none fixed inset-x-0 top-0 h-24 bg-gradient-to-b from-[#0A0A0A]/90 via-[#0A0A0A]/65 to-transparent backdrop-blur-md transition-opacity duration-300 [-webkit-mask-image:linear-gradient(to_bottom,black_55%,transparent)] [mask-image:linear-gradient(to_bottom,black_55%,transparent)] ${
+          overlapped ? "opacity-100" : "opacity-0"
+        }`}
+      />
       <motion.nav
         layout
         transition={{ type: "spring", stiffness: 320, damping: 32 }}
         className={`pointer-events-auto relative flex items-center justify-between gap-4 transition-colors duration-300 ${
-          scrolled
+          isPill
             ? "w-full max-w-2xl rounded-full border border-white/10 bg-[#121212]/85 px-5 py-2.5 shadow-2xl backdrop-blur-md"
             : "w-full max-w-[1480px] rounded-none border border-transparent bg-transparent px-4 py-3 sm:px-6 lg:px-10"
         }`}
       >
-        {/* Subtle fading bottom hairline when expanded at top; fades out into the floating pill */}
+        {/* Subtle fading bottom hairline when expanded at top; fades out on scroll */}
         <span
           aria-hidden
           className={`pointer-events-none absolute inset-x-4 bottom-0 h-px bg-gradient-to-r from-transparent via-white/[0.14] to-transparent transition-opacity duration-300 sm:inset-x-6 lg:inset-x-10 ${
-            scrolled ? "opacity-0" : "opacity-100"
+            overlapped || isPill ? "opacity-0" : "opacity-100"
           }`}
         />
         <Link
@@ -89,15 +103,15 @@ export default function HeaderActions({ isSignedIn }) {
           {isSignedIn ? (
             <>
               <Link
-                href="/dashboard"
+                href="/overview"
                 className="hidden h-8 items-center gap-2 whitespace-nowrap rounded-lg border border-white/15 bg-[#121212]/90 px-3.5 text-sm font-medium text-[#FAFAFA] backdrop-blur-sm transition-colors hover:border-white/30 md:inline-flex"
               >
                 <LayoutDashboard className="h-4 w-4 text-[#A1A1AA]" />
-                <span>Industry Insights</span>
+                <span>Overview</span>
               </Link>
               <Link
-                href="/dashboard"
-                aria-label="Industry Insights"
+                href="/overview"
+                aria-label="Workspace Overview"
                 className="flex h-8 w-8 items-center justify-center rounded-lg border border-white/15 bg-[#121212]/90 text-[#FAFAFA] transition-colors hover:border-white/30 md:hidden"
               >
                 <LayoutDashboard className="h-4 w-4" />
@@ -117,8 +131,21 @@ export default function HeaderActions({ isSignedIn }) {
                 <DropdownMenuContent
                   align="end"
                   sideOffset={10}
-                  className="w-48 rounded-xl border border-white/10 bg-[#121212]/95 p-1.5 text-[#FAFAFA] shadow-2xl backdrop-blur-md"
+                  className="w-52 rounded-xl border border-white/10 bg-[#121212]/95 p-1.5 text-[#FAFAFA] shadow-2xl backdrop-blur-md"
                 >
+                  <DropdownMenuItem
+                    asChild
+                    className="cursor-pointer rounded-lg px-2.5 py-2 text-sm text-[#D4D4D8] transition-colors hover:bg-white hover:text-[#0A0A0A] focus:bg-white focus:text-[#0A0A0A] data-[highlighted]:bg-white data-[highlighted]:text-[#0A0A0A] hover:[&_svg]:text-[#0A0A0A] focus:[&_svg]:text-[#0A0A0A] data-[highlighted]:[&_svg]:text-[#0A0A0A]"
+                  >
+                    <Link
+                      href="/dashboard"
+                      className="flex items-center gap-2.5"
+                    >
+                      <TrendingUp className="h-4 w-4 text-[#A1A1AA] transition-colors" />
+                      Industry Insights
+                    </Link>
+                  </DropdownMenuItem>
+
                   <DropdownMenuItem
                     asChild
                     className="cursor-pointer rounded-lg px-2.5 py-2 text-sm text-[#D4D4D8] transition-colors hover:bg-white hover:text-[#0A0A0A] focus:bg-white focus:text-[#0A0A0A] data-[highlighted]:bg-white data-[highlighted]:text-[#0A0A0A] hover:[&_svg]:text-[#0A0A0A] focus:[&_svg]:text-[#0A0A0A] data-[highlighted]:[&_svg]:text-[#0A0A0A]"

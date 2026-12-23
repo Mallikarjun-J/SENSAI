@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 
 // ─── Protected page routes (redirect to sign-in if not authed) ───────────────
 const isProtectedRoute = createRouteMatcher([
+  "/overview(.*)",
   "/dashboard(.*)",
   "/resume(.*)",
   "/resume-analyzer(.*)",

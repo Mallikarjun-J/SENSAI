@@ -1,4 +1,5 @@
-import { ArrowLeft, CheckCircle2, AlertCircle, RotateCcw } from "lucide-react";
+import { CheckCircle2, AlertCircle, RotateCcw } from "lucide-react";
+import BackButton from "@/components/back-button";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -9,6 +10,8 @@ import { getVoiceInterviewById, getVoiceFeedbackByInterviewId } from "@/actions/
 import prisma from "@/lib/prisma";
 import dayjs from "dayjs";
 import DetailedBreakdown from "./_components/detailed-breakdown";
+import ReportDownloadButton from "./_components/report-download-button";
+import PrintableReport from "./_components/printable-report";
 
 export const metadata = {
   title: "Interview Feedback - SensAI",
@@ -172,32 +175,31 @@ export default async function VoiceFeedbackPage({ params }) {
   const improvements = parseBullets(feedback.areasForImprovement);
 
   const categories = Array.isArray(feedback.categoryScores) ? feedback.categoryScores : [];
+  const questionReviews = Array.isArray(feedback.questionReviews) ? feedback.questionReviews : [];
+  const transcript = Array.isArray(feedback.transcript) ? feedback.transcript : [];
 
   return (
-    <div className="space-y-8 max-w-5xl mx-auto pb-12">
+    <>
+      <div className="space-y-8 max-w-5xl mx-auto pb-12 print:hidden">
 
-      {/* ── Header ─────────────────────────────────────────────────────── */}
-      <div>
-        <Button
-          variant="outline"
-          size="sm"
-          asChild
-          className="w-fit gap-1.5 border-white/15 bg-white/[0.04] text-zinc-300 hover:bg-white/10 hover:text-white"
-        >
-          <Link href="/interview/voice">
-            <ArrowLeft className="h-3.5 w-3.5" />
-            Back
-          </Link>
-        </Button>
-        <h1 className="text-4xl font-bold text-white mt-1 capitalize">
-          {interview.role} Feedback
-        </h1>
-        <p className="text-muted-foreground mt-1 text-sm">
-          {dayjs(feedback.createdAt).format("MMMM D, YYYY")}
-          {interview.level && ` · ${interview.level}`}
-          {interview.type  && ` · ${interview.type} interview`}
-        </p>
-      </div>
+        {/* ── Header ─────────────────────────────────────────────────────── */}
+        <div className="flex flex-col gap-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <BackButton href="/interview/voice" label="Back to Voice Interviews" />
+
+            <ReportDownloadButton />
+          </div>
+          <div>
+            <h1 className="text-4xl font-bold text-white capitalize">
+              {interview.role} Feedback
+            </h1>
+            <p className="text-muted-foreground mt-1 text-sm">
+              {dayjs(feedback.createdAt).format("MMMM D, YYYY")}
+              {interview.level && ` · ${interview.level}`}
+              {interview.type  && ` · ${interview.type} interview`}
+            </p>
+          </div>
+        </div>
 
       {/* ── Score overview ──────────────────────────────────────────────── */}
       <div className="grid grid-cols-1 lg:grid-cols-5 gap-4">
@@ -283,6 +285,17 @@ export default async function VoiceFeedbackPage({ params }) {
           <Link href="/interview/voice">Back to Voice Interviews</Link>
         </Button>
       </div>
-    </div>
+      </div>
+
+      <PrintableReport
+        interview={interview}
+        feedback={feedback}
+        categories={categories}
+        strengths={strengths}
+        improvements={improvements}
+        questionReviews={questionReviews}
+        transcript={transcript}
+      />
+    </>
   );
 }

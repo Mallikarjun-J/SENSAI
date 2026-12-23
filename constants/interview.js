@@ -186,6 +186,13 @@ const bulletPoint = z.object({
   seenIn:  z.string().optional(),       // e.g. "Question 3" or "Question 3, Question 8"
 });
 
+const questionReview = z.object({
+  label:             z.string(),                                    // e.g. "Q1", "Q2", "Follow-up"
+  question:          z.string(),                                    // exact question asked in the transcript
+  answerTurnIndices: z.array(z.number().int().nonnegative()).default([]),
+  improvement:       z.string(),                                    // concise 1-2 sentence fix (no fluff)
+});
+
 export const feedbackSchema = z.object({
   totalScore: z.number(),
 
@@ -217,6 +224,7 @@ export const feedbackSchema = z.object({
   strengths:            z.string(),
   areasForImprovement:  z.string(),
   finalAssessment:      z.string(),
+  questionReviews:      z.array(questionReview).default([]),
 });
 
 // ─── Interview cover images ────────────────────────────────────────────────────

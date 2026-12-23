@@ -1,4 +1,5 @@
-import { ArrowLeft, RotateCcw } from "lucide-react";
+import { RotateCcw } from "lucide-react";
+import BackButton from "@/components/back-button";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { auth } from "@clerk/nextjs/server";
@@ -21,18 +22,8 @@ export default async function QuizResultPage({ params }) {
   if (!assessment) redirect("/interview");
 
   return (
-    <div className="w-full max-w-4xl lg:max-w-5xl mx-auto space-y-6 pb-12">
-      <Button
-        variant="outline"
-        size="sm"
-        asChild
-        className="w-fit gap-1.5 border-white/15 bg-white/[0.04] text-zinc-300 hover:bg-white/10 hover:text-white"
-      >
-        <Link href="/interview">
-          <ArrowLeft className="h-3.5 w-3.5" />
-          Back
-        </Link>
-      </Button>
+    <div className="w-full max-w-4xl lg:max-w-5xl mx-auto space-y-4 pb-12">
+      <BackButton href="/interview" label="Back to Interview Prep" />
 
       <QuizResult result={assessment} hideStartNew />
 

@@ -1,6 +1,4 @@
-import { ArrowLeft } from "lucide-react";
-import Link from "next/link";
-import { Button } from "@/components/ui/button";
+import BackButton from "@/components/back-button";
 import { redirect } from "next/navigation";
 import { auth } from "@clerk/nextjs/server";
 import prisma from "@/lib/prisma";
@@ -42,22 +40,14 @@ export default async function NewRoadmapPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-2">
-        <Button
-          variant="outline"
-          size="sm"
-          asChild
-          className="w-fit gap-1.5 border-white/15 bg-white/[0.04] text-zinc-300 hover:bg-white/10 hover:text-white"
-        >
-          <Link href="/career-roadmap">
-            <ArrowLeft className="h-3.5 w-3.5" />
-            Back to Roadmaps
-          </Link>
-        </Button>
-        <h1 className="text-4xl font-bold gradient-title">New Career Roadmap</h1>
-        <p className="text-muted-foreground">
-          AI will generate a roadmap tailored to your profile - skills, experience, and career goal.
-        </p>
+      <div className="flex flex-col gap-4">
+        <BackButton href="/career-roadmap" label="Back to Roadmaps" />
+        <div>
+          <h1 className="text-4xl font-bold gradient-title">New Career Roadmap</h1>
+          <p className="text-muted-foreground">
+            AI will generate a roadmap tailored to your profile - skills, experience, and career goal.
+          </p>
+        </div>
       </div>
 
       <CreateRoadmapForm 
