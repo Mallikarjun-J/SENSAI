@@ -1,8 +1,10 @@
 "use client";
 import { Fragment } from "react";
 import NextImage from "next/image";
-import { BulletLines, has, hasText, safeHref } from "../_templates/shared";
+import { BulletLines, has, hasText, safeHref, safeMailtoHref, safeTelHref } from "../_templates/shared";
 import { DEFAULT_SECTION_ORDER } from "../_components/SectionOrderForm";
+
+const SAFE_PHOTO_DATA_URL_RE = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
 
 function getInitials(name) {
   if (!name?.trim()) return "?";
@@ -37,10 +39,10 @@ export function PhotoTemplate({ data }) {
 
   // ── Sidebar contact items with clickable hrefs ──────────────────────────
   const contactItems = [];
-  if (pi.email?.trim())
-    contactItems.push({ text: pi.email.trim(), href: `mailto:${pi.email.trim()}` });
-  if (pi.phone?.trim())
-    contactItems.push({ text: pi.phone.trim(), href: `tel:${pi.phone.trim()}` });
+  const mailHref = safeMailtoHref(pi.email);
+  if (mailHref) contactItems.push({ text: pi.email.trim(), href: mailHref });
+  const telHref = safeTelHref(pi.phone);
+  if (telHref) contactItems.push({ text: pi.phone.trim(), href: telHref });
   if (pi.location?.trim())
     contactItems.push({
       text: pi.location.trim(),
@@ -219,7 +221,7 @@ export function PhotoTemplate({ data }) {
       >
         {/* Photo */}
         <div className="text-center mb-3.5">
-          {pi.photo ? (
+          {typeof pi.photo === "string" && SAFE_PHOTO_DATA_URL_RE.test(pi.photo) ? (
             <NextImage
               src={pi.photo}
               alt={pi.fullName ?? "Profile"}

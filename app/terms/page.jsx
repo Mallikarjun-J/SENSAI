@@ -41,6 +41,14 @@ const SECTIONS = [
       "SensAI may suspend or restrict access if an account engages in abuse or threatens service availability.",
     ],
   },
+  {
+    title: "6. Warranty, Liability & Contact",
+    items: [
+      "SensAI is provided on an \"as is\" and \"as available\" basis without warranties of uninterrupted availability, fitness for a particular purpose, or accuracy of AI-generated outputs.",
+      "To the extent permitted by applicable law, SensAI is not liable for indirect, incidental, or consequential damages arising from reliance on AI suggestions or temporary service outages.",
+      "These terms are governed by the laws applicable to the service operator's jurisdiction unless local consumer law requires otherwise. Questions may be sent via the Contact form on the home page.",
+    ],
+  },
 ];
 
 export default function TermsOfServicePage() {

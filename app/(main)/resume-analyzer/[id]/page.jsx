@@ -26,22 +26,39 @@ export async function generateMetadata({ params }) {
   };
 }
 
+const ALLOWED_PDF_HOSTS = ["utfs.io", "uploadthing.com", "ufs.sh"];
+function isSafeResumeUrl(rawUrl) {
+  if (typeof rawUrl !== "string" || !rawUrl.trim()) return false;
+  try {
+    const parsed = new URL(rawUrl.trim());
+    if (parsed.protocol !== "https:") return false;
+    const host = parsed.hostname.toLowerCase();
+    return ALLOWED_PDF_HOSTS.some((d) => host === d || host.endsWith(`.${d}`));
+  } catch {
+    return false;
+  }
+}
+
 /* ─── Score bar (sidebar) ────────────────────────────────────────────────── */
 function ScoreBar({ label, score }) {
-  const barColor  = score >= 85 ? "#22c55e" : score >= 70 ? "#a3e635" : score >= 50 ? "#f59e0b" : "#ef4444";
-  const textColor = score >= 85 ? "#4ade80" : score >= 70 ? "#a3e635" : score >= 50 ? "#fbbf24" : "#f87171";
+  const numericScore = Number(score);
+  const clampedScore = Number.isFinite(numericScore)
+    ? Math.min(100, Math.max(0, numericScore))
+    : 0;
+  const barColor  = clampedScore >= 85 ? "#22c55e" : clampedScore >= 70 ? "#a3e635" : clampedScore >= 50 ? "#f59e0b" : "#ef4444";
+  const textColor = clampedScore >= 85 ? "#4ade80" : clampedScore >= 70 ? "#a3e635" : clampedScore >= 50 ? "#fbbf24" : "#f87171";
   return (
     <div>
       <div className="flex items-center justify-between mb-1.5 text-xs">
         <span className="text-muted-foreground font-medium">{label}</span>
         <span className="font-bold tabular-nums" style={{ color: textColor }}>
-          {score}<span className="text-muted-foreground font-normal">/100</span>
+          {clampedScore}<span className="text-muted-foreground font-normal">/100</span>
         </span>
       </div>
       <div className="h-1.5 bg-white/5 rounded-full overflow-hidden">
         <div
           className="h-full rounded-full transition-all duration-1000 ease-out"
-          style={{ width: `${score}%`, background: barColor }}
+          style={{ width: `${clampedScore}%`, background: barColor }}
         />
       </div>
     </div>
@@ -195,7 +212,7 @@ export default async function AnalysisPage({ params }) {
           {/* ── LEFT SIDEBAR ─────────────────────────────────────────────── */}
           <aside className="lg:w-[290px] xl:w-[320px] flex-shrink-0 space-y-4 order-last lg:order-first">
             {/* PDF preview or Builder resume card */}
-            {analysis.resumeUrl?.startsWith("http") ? (
+            {isSafeResumeUrl(analysis.resumeUrl) ? (
               <>
                 {/* PDF Canvas preview */}
                 <div className="rounded-xl overflow-hidden border border-white/10 bg-white/[0.02] aspect-[3/4] relative">

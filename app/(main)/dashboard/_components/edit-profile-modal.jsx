@@ -10,6 +10,7 @@ export function EditProfileModal({ open, onClose, initialData }) {
   const router = useRouter();
   const [saving, setSaving] = useState(false);
   const [deleteStep, setDeleteStep] = useState(0); // 0 = idle, 1 = confirm visible
+  const [deleteConfirmText, setDeleteConfirmText] = useState("");
   const [deleting, setDeleting] = useState(false);
 
   // ── Form state ──────────────────────────────────────────────────────────────
@@ -27,6 +28,7 @@ export function EditProfileModal({ open, onClose, initialData }) {
       setSkills(initialData?.skills ?? []);
       setSkillInput("");
       setDeleteStep(0);
+      setDeleteConfirmText("");
     }
   }, [open, initialData]);
 
@@ -82,7 +84,12 @@ export function EditProfileModal({ open, onClose, initialData }) {
   // ── Delete account ──────────────────────────────────────────────────────────
   const handleDeleteAccount = async () => {
     if (deleteStep === 0) {
+      setDeleteConfirmText("");
       setDeleteStep(1);
+      return;
+    }
+    if (deleteConfirmText.trim() !== "DELETE") {
+      toast.error('Please type "DELETE" to confirm account deletion');
       return;
     }
     // Step 1 → confirmed
@@ -95,6 +102,7 @@ export function EditProfileModal({ open, onClose, initialData }) {
       toast.error(e?.message ?? "Failed to delete account");
       setDeleting(false);
       setDeleteStep(0);
+      setDeleteConfirmText("");
     }
   };
 
@@ -227,10 +235,25 @@ export function EditProfileModal({ open, onClose, initialData }) {
                   <li>All interviews and feedback reports</li>
                   <li>All career roadmaps and cover letters</li>
                 </ul>
+                <div className="space-y-1.5">
+                  <label className="text-xs text-muted-foreground">
+                    Type <span className="font-semibold text-white">DELETE</span> to confirm
+                  </label>
+                  <input
+                    value={deleteConfirmText}
+                    onChange={(e) => setDeleteConfirmText(e.target.value)}
+                    placeholder="DELETE"
+                    autoComplete="off"
+                    className="w-full rounded-lg border border-red-500/30 bg-black/30 px-3 py-2 text-xs text-white placeholder:text-muted-foreground/60 focus:outline-none focus:ring-2 focus:ring-red-500/40"
+                  />
+                </div>
                 <div className="flex gap-2 pt-1">
                   <button
                     type="button"
-                    onClick={() => setDeleteStep(0)}
+                    onClick={() => {
+                      setDeleteStep(0);
+                      setDeleteConfirmText("");
+                    }}
                     disabled={deleting}
                     className="flex-1 rounded-lg border border-white/10 bg-white/5 py-2 text-xs font-medium text-white hover:bg-white/10 disabled:opacity-50 transition-all"
                   >
@@ -239,7 +262,7 @@ export function EditProfileModal({ open, onClose, initialData }) {
                   <button
                     type="button"
                     onClick={handleDeleteAccount}
-                    disabled={deleting}
+                    disabled={deleting || deleteConfirmText.trim() !== "DELETE"}
                     className="flex-1 rounded-lg bg-red-600 py-2 text-xs font-semibold text-white hover:bg-red-700 disabled:opacity-50 disabled:cursor-not-allowed transition-all flex items-center justify-center gap-1.5"
                   >
                     {deleting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}

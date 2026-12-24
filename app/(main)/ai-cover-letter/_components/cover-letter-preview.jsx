@@ -12,17 +12,17 @@ import { updateCoverLetter, getUserContactInfo } from "@/actions/cover-letter";
 function markdownToPlainText(md) {
   if (!md) return "";
   return md
-    // Bold & italic
-    .replace(/\*\*\*(.*?)\*\*\*/g, "$1")
-    .replace(/\*\*(.*?)\*\*/g, "$1")
-    .replace(/\*(.*?)\*/g, "$1")
-    .replace(/___(.*?)___/g, "$1")
-    .replace(/__(.*?)__/g, "$1")
-    .replace(/_(.*?)_/g, "$1")
+    // Bold & italic (non-backtracking line-bounded matches)
+    .replace(/\*\*\*([^*\r\n]+)\*\*\*/g, "$1")
+    .replace(/\*\*([^*\r\n]+)\*\*/g, "$1")
+    .replace(/\*([^*\r\n]+)\*/g, "$1")
+    .replace(/___([^_\r\n]+)___/g, "$1")
+    .replace(/__([^_\r\n]+)__/g, "$1")
+    .replace(/_([^_\r\n]+)_/g, "$1")
     // Headers
     .replace(/^#{1,6}\s+/gm, "")
     // Links [text](url) -> url if text is placeholder or identical, else text
-    .replace(/\[([^\]]+)\]\(([^)]+)\)/g, (match, text, url) => {
+    .replace(/\[([^\[\]]+)\]\(([^)]+)\)/g, (match, text, url) => {
       return text.trim() === url.trim() ? text : `${text} (${url})`;
     })
     // Blockquotes
@@ -105,19 +105,19 @@ const CoverLetterPreview = ({ content: initialContent = "", id }) => {
 
       if (info.hasRealName && info.candidateName !== "[Your Name]") {
         if (/\[(?:Your Name|Candidate Name|Full Name|Name)\]/i.test(updated)) {
-          updated = updated.replace(/\[(?:Your Name|Candidate Name|Full Name|Name)\]/gi, info.candidateName);
+          updated = updated.replace(/\[(?:Your Name|Candidate Name|Full Name|Name)\]/gi, () => info.candidateName);
           filledCount++;
         }
       }
       if (info.hasRealEmail && info.candidateEmail !== "[Your Email]") {
         if (/\[(?:Your Email|Candidate Email|Email Address|Email)\]/i.test(updated)) {
-          updated = updated.replace(/\[(?:Your Email|Candidate Email|Email Address|Email)\]/gi, info.candidateEmail);
+          updated = updated.replace(/\[(?:Your Email|Candidate Email|Email Address|Email)\]/gi, () => info.candidateEmail);
           filledCount++;
         }
       }
       if (info.hasRealPhone && info.candidatePhone !== "[Your Phone Number]") {
         if (/\[(?:Your Phone Number|Your Phone|Candidate Phone|Phone Number|Phone)\]/i.test(updated)) {
-          updated = updated.replace(/\[(?:Your Phone Number|Your Phone|Candidate Phone|Phone Number|Phone)\]/gi, info.candidatePhone);
+          updated = updated.replace(/\[(?:Your Phone Number|Your Phone|Candidate Phone|Phone Number|Phone)\]/gi, () => info.candidatePhone);
           filledCount++;
         }
       }
@@ -125,13 +125,13 @@ const CoverLetterPreview = ({ content: initialContent = "", id }) => {
         if (/\[(?:Your LinkedIn Profile\/Portfolio URL|Your LinkedIn Profile|Your Portfolio URL|LinkedIn Profile|Portfolio URL|LinkedIn\/Portfolio URL|Your Portfolio\/LinkedIn URL)\]/i.test(updated)) {
           updated = updated.replace(
             /\[(?:Your LinkedIn Profile\/Portfolio URL|Your LinkedIn Profile|Your Portfolio URL|LinkedIn Profile|Portfolio URL|LinkedIn\/Portfolio URL|Your Portfolio\/LinkedIn URL)\]/gi,
-            info.candidateLink
+            () => info.candidateLink
           );
           filledCount++;
         }
       }
       if (/\[(?:Date|Today's Date|Current Date)\]/i.test(updated)) {
-        updated = updated.replace(/\[(?:Date|Today's Date|Current Date)\]/gi, info.currentDate);
+        updated = updated.replace(/\[(?:Date|Today's Date|Current Date)\]/gi, () => info.currentDate);
         filledCount++;
       }
 

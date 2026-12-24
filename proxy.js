@@ -1,25 +1,32 @@
 import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server";
 import { NextResponse } from "next/server";
 
-// ─── Protected page routes (redirect to sign-in if not authed) ───────────────
-const isProtectedRoute = createRouteMatcher([
-  "/overview(.*)",
-  "/dashboard(.*)",
-  "/resume(.*)",
-  "/resume-analyzer(.*)",
-  "/career-roadmap(.*)",
-  "/interview(.*)",
-  "/ai-cover-letter(.*)",
-  "/onboarding(.*)",
+// ─── Explicit public route allowlist (everything else requires auth) ─────────
+const isPublicRoute = createRouteMatcher([
+  "/",
+  "/sign-in(.*)",
+  "/sign-up(.*)",
+  "/privacy",
+  "/terms",
+  "/api/contact",
+  "/api/inngest",
+  "/api/uploadthing",
 ]);
 
 // ─── Middleware ───────────────────────────────────────────────────────────────
 // Rate limiting is enforced per-route via Upstash Redis sliding-window limiters
 // (lib/rate-limit.js) rather than an in-memory Map here.
 export default clerkMiddleware(async (auth, req) => {
-  const { userId, redirectToSignIn } = await auth();
+  if (isPublicRoute(req)) {
+    return NextResponse.next();
+  }
 
-  if (!userId && isProtectedRoute(req)) {
+  const { userId, redirectToSignIn } = await auth();
+  if (!userId) {
+    const pathname = req.nextUrl.pathname;
+    if (pathname.startsWith("/api/") || pathname.startsWith("/trpc/")) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
     return redirectToSignIn();
   }
 
@@ -28,8 +35,9 @@ export default clerkMiddleware(async (auth, req) => {
 
 export const config = {
   matcher: [
-    // Skip Next.js internals and all static files
-    '/((?!_next|[^?]*\\.(?:html?|css|js(?!on)|jpe?g|webp|png|gif|svg|ttf|woff2?|ico|csv|docx?|xlsx?|zip|webmanifest)).*)',
+    // Skip Next.js internals and top-level public static assets only (so dynamic
+    // routes like /resume/x.png still pass through authentication middleware).
+    '/((?!_next/|[^/?]+\\.(?:html?|css|js(?!on)|mjs|jpe?g|webp|png|gif|svg|ttf|woff2?|ico|csv|docx?|xlsx?|zip|webmanifest)(?:\\?|$)).*)',
     // Always run for API routes
     '/(api|trpc)(.*)',
   ],

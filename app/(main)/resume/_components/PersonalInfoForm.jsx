@@ -14,6 +14,32 @@ import { personalInfoSchema, formatZodErrors } from "@/lib/resume-schema";
 
 const CROP_PX = 280; // crop preview circle diameter
 const OUT_PX  = 300; // saved output size
+const MAX_IMAGE_DIM = 8000;
+const MAX_IMAGE_PIXELS = 25_000_000;
+const ALLOWED_IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
+const SAFE_PHOTO_DATA_URL_RE = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
+
+function hasValidImageHeader(mime, buffer) {
+  const bytes = new Uint8Array(buffer);
+  if (mime === "image/jpeg") {
+    return bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+  }
+  if (mime === "image/png") {
+    return (
+      bytes.length >= 8 &&
+      bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47 &&
+      bytes[4] === 0x0d && bytes[5] === 0x0a && bytes[6] === 0x1a && bytes[7] === 0x0a
+    );
+  }
+  if (mime === "image/webp") {
+    return (
+      bytes.length >= 12 &&
+      bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x46 &&
+      bytes[8] === 0x57 && bytes[9] === 0x45 && bytes[10] === 0x42 && bytes[11] === 0x50
+    );
+  }
+  return false;
+}
 
 const BASE_INPUT =
   "w-full rounded-md border bg-white/5 px-3.5 py-2.5 text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-2 transition-all";
@@ -258,8 +284,25 @@ export function PersonalInfoForm({ value, onChange, validateTrigger = 0 }) {
   const [errors,  setErrors]  = useState({});
 
   // Crop dialog state
-  const [cropData, setCropData] = useState(null); // { src, natW, natH }
+  const [cropData, setCropData] = useState(null); // { src, natW, natH, isObjectUrl }
   const photoInputRef = useRef(null);
+  const objectUrlRef = useRef(null);
+
+  const revokeObjectUrl = () => {
+    if (objectUrlRef.current) {
+      URL.revokeObjectURL(objectUrlRef.current);
+      objectUrlRef.current = null;
+    }
+  };
+
+  useEffect(() => {
+    return () => {
+      if (objectUrlRef.current) {
+        URL.revokeObjectURL(objectUrlRef.current);
+        objectUrlRef.current = null;
+      }
+    };
+  }, []);
 
   const runValidation = (data) => {
     const result = personalInfoSchema.safeParse(data);
@@ -331,28 +374,60 @@ export function PersonalInfoForm({ value, onChange, validateTrigger = 0 }) {
   const updateLink = (idx, field, val) =>
     setLinks(links.map((l, i) => (i === idx ? { ...l, [field]: val } : l)));
 
-  // Photo upload → open crop dialog
-  const handlePhotoChange = (e) => {
+  // Photo upload → validate MIME, magic bytes, dimensions → open crop dialog
+  const handlePhotoChange = async (e) => {
     const file = e.target.files?.[0];
+    e.target.value = "";
     if (!file) return;
-    if (file.size > 10 * 1024 * 1024) {
+    if (!ALLOWED_IMAGE_TYPES.has(file.type)) {
+      toast.error("Only JPEG, PNG, or WebP images are supported");
+      return;
+    }
+    if (file.size === 0 || file.size > 10 * 1024 * 1024) {
       toast.error("Image must be smaller than 10 MB");
       return;
     }
-    const reader = new FileReader();
-    reader.onload = (ev) => {
-      const img = new Image();
-      img.onload = () => {
-        setCropData({ src: ev.target.result, natW: img.naturalWidth, natH: img.naturalHeight });
-      };
-      img.src = ev.target.result;
+    try {
+      const header = await file.slice(0, 12).arrayBuffer();
+      if (!hasValidImageHeader(file.type, header)) {
+        toast.error("File contents do not match a valid image");
+        return;
+      }
+    } catch {
+      toast.error("Failed to read selected image");
+      return;
+    }
+
+    revokeObjectUrl();
+    const url = URL.createObjectURL(file);
+    objectUrlRef.current = url;
+    const img = new Image();
+    img.onerror = () => {
+      if (objectUrlRef.current === url) revokeObjectUrl();
+      toast.error("Could not decode the selected image");
     };
-    reader.readAsDataURL(file);
-    e.target.value = "";
+    img.onload = () => {
+      const w = img.naturalWidth;
+      const h = img.naturalHeight;
+      if (
+        w <= 0 ||
+        h <= 0 ||
+        w > MAX_IMAGE_DIM ||
+        h > MAX_IMAGE_DIM ||
+        w * h > MAX_IMAGE_PIXELS
+      ) {
+        if (objectUrlRef.current === url) revokeObjectUrl();
+        toast.error("Image dimensions are too large or invalid");
+        return;
+      }
+      setCropData({ src: url, natW: w, natH: h });
+    };
+    img.src = url;
   };
 
   const handleCropApply = (base64) => {
     set("photo", base64);
+    revokeObjectUrl();
     setCropData(null);
   };
 
@@ -366,7 +441,10 @@ export function PersonalInfoForm({ value, onChange, validateTrigger = 0 }) {
           natW={cropData.natW}
           natH={cropData.natH}
           onApply={handleCropApply}
-          onClose={() => setCropData(null)}
+          onClose={() => {
+            revokeObjectUrl();
+            setCropData(null);
+          }}
         />
       )}
 
@@ -425,15 +503,23 @@ export function PersonalInfoForm({ value, onChange, validateTrigger = 0 }) {
               {v.photo ? "Change Photo" : "Upload Photo"}
             </Button>
             {/* Re-crop existing photo */}
-            {v.photo && (
+            {typeof v.photo === "string" && SAFE_PHOTO_DATA_URL_RE.test(v.photo) && (
               <Button
                 type="button"
                 variant="outline"
                 onClick={() => {
-                  // Re-open crop dialog with the stored base64
                   const img = new Image();
-                  img.onload = () =>
-                    setCropData({ src: v.photo, natW: img.naturalWidth, natH: img.naturalHeight });
+                  img.onerror = () => toast.error("Stored photo could not be loaded");
+                  img.onload = () => {
+                    if (
+                      img.naturalWidth > 0 &&
+                      img.naturalHeight > 0 &&
+                      img.naturalWidth <= MAX_IMAGE_DIM &&
+                      img.naturalHeight <= MAX_IMAGE_DIM
+                    ) {
+                      setCropData({ src: v.photo, natW: img.naturalWidth, natH: img.naturalHeight });
+                    }
+                  };
                   img.src = v.photo;
                 }}
                 className="border-white/20 bg-white/5 hover:bg-white/10"

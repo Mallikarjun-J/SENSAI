@@ -26,18 +26,22 @@ const SECTIONS = [
   {
     title: "3. Third-Party Services & Infrastructure",
     items: [
-      "Clerk handles sign-in, authentication sessions, and account deletion.",
+      "Clerk handles sign-in, authentication sessions, cookies, and account deletion.",
       "UploadThing stores uploaded PDF resumes used for ATS resume analysis.",
-      "PostgreSQL and Upstash Redis store structured workspace records, temporary AI response caches, and rate-limit counters.",
+      "PostgreSQL and Upstash Redis store structured workspace records, temporary AI response caches, mock quiz answer sessions, and rate-limit counters (including Upstash Ratelimit usage analytics).",
+      "Resend delivers messages submitted through the public Contact form.",
+      "Inngest runs scheduled background jobs to refresh weekly industry insight benchmarks.",
       "AI & Voice providers (Google Gemini, OpenAI, LiveKit, Deepgram, and Cartesia) process prompts, uploaded PDFs, and real-time audio streams solely to deliver requested features.",
-      "Vercel Analytics collects privacy-friendly, aggregated page-view and performance metrics in production.",
+      "Google Fonts and jsDelivr CDN serve optional resume typography and technology stack icons; Vercel Analytics collects aggregated page-view and performance metrics in production.",
     ],
   },
   {
-    title: "4. Your Controls & Data Deletion",
+    title: "4. Cookies, Retention & Your Rights",
     items: [
-      "You can delete individual resumes, resume analyses (removing associated UploadThing files), cover letters, assessments, voice interviews, and roadmaps at any time.",
-      "You can permanently delete your entire SensAI account, database records, uploaded PDFs, and Clerk profile directly from Dashboard → Edit Profile → Delete Account.",
+      "Essential session cookies set by Clerk keep you signed in and protect account actions.",
+      "Workspace records remain stored until you delete them or delete your account; temporary Redis caches, quiz grading records, and rate-limit counters expire automatically.",
+      "You can delete individual resumes, resume analyses (removing associated UploadThing files), cover letters, assessments, voice interviews, and roadmaps at any time, or permanently delete your entire account via Dashboard → Edit Profile → Delete Account.",
+      "To ask privacy questions or request data assistance, reach out through the Contact form on the home page.",
     ],
   },
 ];

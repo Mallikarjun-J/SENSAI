@@ -45,6 +45,19 @@ function ScoreArc({ score }) {
   );
 }
 
+const ALLOWED_PDF_HOSTS = ["utfs.io", "uploadthing.com", "ufs.sh"];
+function isSafeResumeUrl(rawUrl) {
+  if (typeof rawUrl !== "string" || !rawUrl.trim()) return false;
+  try {
+    const parsed = new URL(rawUrl.trim());
+    if (parsed.protocol !== "https:") return false;
+    const host = parsed.hostname.toLowerCase();
+    return ALLOWED_PDF_HOSTS.some((d) => host === d || host.endsWith(`.${d}`));
+  } catch {
+    return false;
+  }
+}
+
 export default function AnalysisCard({ analysis }) {
   const router = useRouter();
   const [deleting, setDeleting] = useState(false);
@@ -102,7 +115,7 @@ export default function AnalysisCard({ analysis }) {
         </div>
 
         {/* Preview - PDF canvas thumbnail if uploaded, or Builder badge if from builder */}
-        {analysis.resumeUrl?.startsWith("http") ? (
+        {isSafeResumeUrl(analysis.resumeUrl) ? (
           <div className="flex-1 rounded-lg overflow-hidden border border-white/5 aspect-[3/4] mb-4 relative bg-white/[0.02]">
             <PdfThumbnail
               url={analysis.resumeUrl}

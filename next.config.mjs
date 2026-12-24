@@ -24,8 +24,7 @@ const REQUIRED_ENV_VARS = [
   // Resume PDF Parser
   "RESUME_PARSER_API_KEY",
   "RESUME_PARSER_MODEL",
-  // Career Roadmap
-  "ROADMAP_API",
+  // Career Roadmap (accepts ROADMAP_API_KEY or legacy ROADMAP_API below)
   "ROADMAP_MODEL",
   // AI Cover Letter
   "COVER_LETTER_API_KEY",
@@ -53,7 +52,10 @@ const REQUIRED_ENV_VARS = [
   "INNGEST_SIGNING_KEY",
 ];
 
-const missing = REQUIRED_ENV_VARS.filter((key) => !process.env[key]);
+const missing = REQUIRED_ENV_VARS.filter((key) => !process.env[key]?.trim());
+if (!process.env.ROADMAP_API_KEY?.trim() && !process.env.ROADMAP_API?.trim()) {
+  missing.push("ROADMAP_API_KEY (or ROADMAP_API)");
+}
 if (missing.length > 0) {
   throw new Error(
     `\n\n🚨 Missing required environment variables:\n\n` +
@@ -63,11 +65,18 @@ if (missing.length > 0) {
   );
 }
 
+const isProd = process.env.NODE_ENV === "production";
+const allowClerkDevOrigins =
+  !isProd || (process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY || "").trim().startsWith("pk_test_");
+
 // ─── Derive LiveKit CSP origins safely from NEXT_PUBLIC_LIVEKIT_URL ───────────
 function getLiveKitOrigins(rawUrl) {
   if (!rawUrl) return [];
   try {
-    const parsed = new URL(rawUrl);
+    const parsed = new URL(rawUrl.trim());
+    if (isProd && (parsed.protocol === "ws:" || parsed.protocol === "http:")) {
+      return [];
+    }
     const origins = new Set([parsed.origin]);
     if (parsed.protocol === "wss:") {
       origins.add(`https://${parsed.host}`);
@@ -98,7 +107,7 @@ const connectSrc = [
   "'self'",
   "https://clerk.com",
   "https://*.clerk.com",
-  "https://*.clerk.accounts.dev",
+  ...(allowClerkDevOrigins ? ["https://*.clerk.accounts.dev"] : []),
   ...(customClerkOrigin ? [customClerkOrigin] : []),
   ...liveKitOrigins,
   "https://utfs.io",
@@ -115,10 +124,10 @@ const connectSrc = [
 const scriptSrc = [
   "'self'",
   "'unsafe-inline'",
-  "'unsafe-eval'",
+  ...(!isProd ? ["'unsafe-eval'"] : []),
   "https://clerk.com",
   "https://*.clerk.com",
-  "https://*.clerk.accounts.dev",
+  ...(allowClerkDevOrigins ? ["https://*.clerk.accounts.dev"] : []),
   ...(customClerkOrigin ? [customClerkOrigin] : []),
   "https://challenges.cloudflare.com",
   "https://va.vercel-scripts.com",
@@ -127,12 +136,24 @@ const scriptSrc = [
 const frameSrc = [
   "https://clerk.com",
   "https://*.clerk.com",
-  "https://*.clerk.accounts.dev",
+  ...(allowClerkDevOrigins ? ["https://*.clerk.accounts.dev"] : []),
   ...(customClerkOrigin ? [customClerkOrigin] : []),
   "https://challenges.cloudflare.com",
   "https://utfs.io",
   "https://*.ufs.sh",
-  "https://docs.google.com",
+].join(" ");
+
+const imgSrc = [
+  "'self'",
+  "data:",
+  "blob:",
+  "https://img.clerk.com",
+  "https://utfs.io",
+  "https://*.ufs.sh",
+  "https://cdn.jsdelivr.net",
+  "https://img.youtube.com",
+  "https://i.ytimg.com",
+  "https://randomuser.me",
 ].join(" ");
 
 // ─── Security headers ─────────────────────────────────────────────────────────
@@ -164,13 +185,26 @@ const securityHeaders = [
     key: "Permissions-Policy",
     value: "camera=(self), microphone=(self), geolocation=(), payment=(), usb=()",
   },
+  // Isolate top-level window while allowing print/auth popups
+  {
+    key: "Cross-Origin-Opener-Policy",
+    value: "same-origin-allow-popups",
+  },
+  {
+    key: "Cross-Origin-Resource-Policy",
+    value: "same-origin",
+  },
+  {
+    key: "X-Permitted-Cross-Domain-Policies",
+    value: "none",
+  },
   // Content Security Policy
   // Rationale for each directive:
-  //   script-src  'unsafe-inline' + 'unsafe-eval' → required by Next.js App Router hydration
-  //   connect-src explicit origins                → Clerk, LiveKit, UploadThing, Vercel Analytics
-  //   frame-src   clerk + uploadthing domains     → Clerk auth UI & PDF previews
-  //   worker-src  'self' blob:                    → self-hosted pdf.worker.min.mjs
-  //   media-src   blob:                           → webcam MediaStream for voice interview
+  //   script-src  'unsafe-eval' gated to non-production (PDF.js runs with isEvalSupported: false)
+  //   connect-src explicit origins → Clerk, LiveKit, UploadThing, Vercel Analytics, Google Fonts
+  //   frame-src   clerk + uploadthing domains → Clerk auth UI & PDF previews
+  //   worker-src  'self' blob: → self-hosted pdf.worker.min.mjs
+  //   media-src   blob: → webcam MediaStream for voice interview
   {
     key: "Content-Security-Policy",
     value: [
@@ -178,18 +212,22 @@ const securityHeaders = [
       `script-src ${scriptSrc}`,
       "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
       "font-src 'self' https://fonts.gstatic.com data:",
-      "img-src 'self' data: blob: https:",
+      `img-src ${imgSrc}`,
       "media-src 'self' blob:",
       `connect-src ${connectSrc}`,
       `frame-src ${frameSrc}`,
       "worker-src 'self' blob:",
+      "object-src 'none'",
+      "frame-ancestors 'self'",
       "form-action 'self'",
       "base-uri 'self'",
+      ...(isProd ? ["upgrade-insecure-requests"] : []),
     ].join("; "),
   },
 ];
 
 const nextConfig = {
+  poweredByHeader: false,
   reactCompiler: true,
   images: {
     remotePatterns: [

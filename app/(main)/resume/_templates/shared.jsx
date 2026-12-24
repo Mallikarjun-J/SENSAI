@@ -37,6 +37,24 @@ export function safeHref(raw) {
   }
 }
 
+export function safeMailtoHref(raw) {
+  if (typeof raw !== "string") return null;
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.length > 254 || /[\r\n\x00-\x1f\x7f]/.test(trimmed)) return null;
+  const encoded = encodeURIComponent(trimmed)
+    .replace(/%40/g, "@")
+    .replace(/[()]/g, (ch) => (ch === "(" ? "%28" : "%29"));
+  return `mailto:${encoded}`;
+}
+
+export function safeTelHref(raw) {
+  if (typeof raw !== "string") return null;
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.length > 40) return null;
+  const cleaned = trimmed.replace(/[^\d+]/g, "");
+  return cleaned ? `tel:${cleaned}` : null;
+}
+
 export function hasText(s) {
   return !!s && s.trim().length > 0;
 }
@@ -44,10 +62,10 @@ export function hasText(s) {
 export function ContactLine({ pi }) {
   const items = [];
 
-  if (pi.email?.trim())
-    items.push({ label: pi.email.trim(), href: `mailto:${pi.email.trim()}` });
-  if (pi.phone?.trim())
-    items.push({ label: pi.phone.trim(), href: `tel:${pi.phone.trim()}` });
+  const mailHref = safeMailtoHref(pi.email);
+  if (mailHref) items.push({ label: pi.email.trim(), href: mailHref });
+  const telHref = safeTelHref(pi.phone);
+  if (telHref) items.push({ label: pi.phone.trim(), href: telHref });
   if (pi.location?.trim())
     items.push({
       label: pi.location.trim(),

@@ -30,8 +30,24 @@ yarn-debug.log*
 yarn-error.log*
 .pnpm-debug.log*
 
-# env files (can opt-in for committing if needed)
+# env files (allow placeholder template)
 .env*
+!.env.example
+
+# keys, certificates, backups, and local databases
+*.key
+*.crt
+*.cer
+*.p12
+*.pfx
+*.jks
+*.keystore
+*.dump
+*.bak
+*.sqlite
+*.db
+id_rsa*
+id_ed25519*
 
 # vercel
 .vercel

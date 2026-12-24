@@ -1,11 +1,15 @@
-import { industries } from '@/data/industries'
+import { auth } from '@clerk/nextjs/server'
 import React from 'react'
 import OnboardingForm from './_components/onboarding-form'
 import { getUserOnboardingStatus } from '@/actions/user'
 import { redirect } from 'next/navigation'
 
 const OnboardingPage = async() => {
-  
+  const { userId } = await auth();
+  if (!userId) {
+    redirect("/sign-in");
+  }
+
   const { isOnboarded } = await getUserOnboardingStatus();
 
   if(isOnboarded){

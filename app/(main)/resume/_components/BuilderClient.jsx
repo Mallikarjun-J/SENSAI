@@ -62,6 +62,20 @@ const STEP_SECTION_KEYS = {
 const MIN_WIDTH = 320;
 const DEFAULT_LEFT_PCT = 44;
 
+function isSafeGoogleFontsUrl(rawUrl) {
+  try {
+    const parsed = new URL(rawUrl);
+    return parsed.protocol === "https:" && parsed.hostname === "fonts.googleapis.com";
+  } catch {
+    return false;
+  }
+}
+
+function clampFontScale(value) {
+  const n = Number(value);
+  return Number.isFinite(n) && n > 2 ? Math.min(14, Math.max(7, n)) : 10.5;
+}
+
 function printResume(data) {
   const root = document.getElementById("resume-print-root");
   if (!root) return;
@@ -69,30 +83,70 @@ function printResume(data) {
   const contentEl = root.querySelector("[data-content]");
   if (!contentEl) return;
 
-  // Inject all app stylesheets (Tailwind, fonts, etc.) into the print window
-  const styleNodes = Array.from(
-    document.querySelectorAll('style, link[rel="stylesheet"]')
-  )
-    .map((el) => el.outerHTML)
-    .join("\n");
-
   // Google Fonts link for selected font (null for system fonts)
-  const fontConfig   = getFontConfig(data?.font);
-  const fontLinkTag  = fontConfig.url
-    ? `<link rel="stylesheet" href="${fontConfig.url}" />`
-    : "";
+  const fontConfig = getFontConfig(data?.font);
 
+  // Do NOT pass "noopener" in the 3rd arg or window.open returns null and breaks printing.
   const win = window.open("", "_blank", "width=900,height=1200");
   if (!win) return;
+  win.opener = null;
+
+  const doc = win.document;
+  doc.documentElement.lang = "en";
+  doc.title = "Resume";
+
+  if (fontConfig.url && isSafeGoogleFontsUrl(fontConfig.url)) {
+    const fontLink = doc.createElement("link");
+    fontLink.rel = "stylesheet";
+    fontLink.href = fontConfig.url;
+    doc.head.appendChild(fontLink);
+  }
+
+  // Clone app stylesheets via DOM APIs (no document.write string interpolation)
+  document.querySelectorAll('style, link[rel="stylesheet"]').forEach((el) => {
+    if (el.tagName === "LINK") {
+      const href = el.getAttribute("href") || "";
+      try {
+        const parsed = new URL(href, window.location.href);
+        if (parsed.origin !== window.location.origin && parsed.hostname !== "fonts.googleapis.com") {
+          return;
+        }
+      } catch {
+        return;
+      }
+    }
+    doc.head.appendChild(doc.importNode(el, true));
+  });
+
+  const printStyle = doc.createElement("style");
+  printStyle.textContent = `
+    @page { size: A4; margin: 0; }
+    html, body {
+      margin: 0; padding: 0;
+      background: white;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+    #resume-print-root {
+      width: 210mm !important;
+      height: 297mm !important;
+      overflow: hidden;
+      box-shadow: none !important;
+      box-sizing: border-box;
+      transform: none !important;
+    }
+    [data-content] { width: 100% !important; box-sizing: border-box !important; }
+  `;
+  doc.head.appendChild(printStyle);
 
   // Clone root and strip the preview's CSS scale transform
-  const clone = root.cloneNode(true);
-  clone.style.transform      = "none";
+  const clone = doc.importNode(root, true);
+  clone.style.transform       = "none";
   clone.style.transformOrigin = "unset";
-  clone.style.boxShadow      = "none";
-  clone.style.overflow       = "hidden";
-  clone.style.width          = "210mm";
-  clone.style.height         = "297mm";
+  clone.style.boxShadow       = "none";
+  clone.style.overflow        = "hidden";
+  clone.style.width           = "210mm";
+  clone.style.height          = "297mm";
 
   // Copy the EXACT inline pt font-size set by ResumePreview - no auto-shrink
   const safeAccent =
@@ -101,50 +155,20 @@ function printResume(data) {
       : "#a78bfa";
   const cloneContent = clone.querySelector("[data-content]");
   if (cloneContent) {
-    cloneContent.style.fontSize   = contentEl.style.fontSize; // e.g. "10.5pt"
+    cloneContent.style.fontSize   = `${clampFontScale(data?.fontScale)}pt`;
     cloneContent.style.fontFamily = fontConfig.family;
     cloneContent.style.width      = "100%";
     cloneContent.style.boxSizing  = "border-box";
     cloneContent.style.setProperty("--accent", safeAccent);
   }
 
-  win.document.write(`
-    <!DOCTYPE html>
-    <html lang="en">
-    <head>
-      <meta charset="UTF-8" />
-      ${fontLinkTag}
-      ${styleNodes}
-      <style>
-        @page { size: A4; margin: 0; }
-        html, body {
-          margin: 0; padding: 0;
-          background: white;
-          -webkit-print-color-adjust: exact;
-          print-color-adjust: exact;
-        }
-        #resume-print-root {
-          width: 210mm !important;
-          height: 297mm !important;
-          overflow: hidden;
-          box-shadow: none !important;
-          box-sizing: border-box;
-          transform: none !important;
-        }
-        [data-content] { width: 100% !important; box-sizing: border-box !important; }
-      </style>
-    </head>
-    <body>${clone.outerHTML}</body>
-    </html>
-  `);
-  win.document.close();
-  win.onload = () => {
-    setTimeout(() => {
-      win.focus();
-      win.print();
-      win.close();
-    }, 600); // slightly longer timeout so Google Fonts finishes loading
-  };
+  doc.body.replaceChildren(clone);
+
+  setTimeout(() => {
+    win.focus();
+    win.print();
+    win.close();
+  }, 600);
 }
 
 
@@ -207,7 +231,7 @@ export function BuilderClient({ resumeId, initial }) {
 
   // Local input state so typing doesn't fire preview updates on every keystroke
   const [fontSizeInput, setFontSizeInput] = useState(
-    String((initial.fontScale && initial.fontScale > 2 ? initial.fontScale : 10.5).toFixed(1))
+    clampFontScale(initial.fontScale).toFixed(1)
   );
 
   const update = (key, value) => setData((d) => ({ ...d, [key]: value }));
@@ -286,7 +310,7 @@ export function BuilderClient({ resumeId, initial }) {
           template: data.template,
           ascentColor: data.ascentColor,
           font: data.font ?? "inter",
-          fontScale: data.fontScale ?? 1.0,
+          fontScale: clampFontScale(data.fontScale),
           professionalSummary: data.professionalSummary,
           skills: data.skills ?? [],
           personalInfo: data.personalInfo ?? {},
