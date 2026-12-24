@@ -27,6 +27,7 @@ export default function MockQuizWrapper({ defaultTopic = "", defaultTopics = [] 
   const router = useRouter();
   const [stage, setStage] = useState("setup");
   const [config, setConfig] = useState(null);
+  const [quizId, setQuizId] = useState(null);
   const [questions, setQuestions] = useState([]);
   const [currentQuestion, setCurrentQuestion] = useState(0);
   const [answers, setAnswers] = useState([]);
@@ -39,12 +40,14 @@ export default function MockQuizWrapper({ defaultTopic = "", defaultTopics = [] 
     setConfig(formConfig);
     setStage("generating");
     try {
-      const qs = await generateQuiz(formConfig);
-      if (!qs || qs.length === 0) {
+      const generated = await generateQuiz(formConfig);
+      const qs = generated?.questions ?? [];
+      if (!generated?.quizId || qs.length === 0) {
         toast.error("No questions were generated. Please try again.");
         setStage("setup");
         return;
       }
+      setQuizId(generated.quizId);
       setQuestions(qs);
       setAnswers(new Array(qs.length).fill(null));
       setCurrentQuestion(0);
@@ -73,14 +76,10 @@ export default function MockQuizWrapper({ defaultTopic = "", defaultTopics = [] 
   };
 
   const finishQuiz = async () => {
-    const score =
-      (answers.filter((a, i) => a === questions[i].correctAnswer).length /
-        questions.length) *
-      100;
     setSaving(true);
     setStage("saving");
     try {
-      const res = await saveQuizResult(questions, answers, score);
+      const res = await saveQuizResult(quizId, answers);
       toast.success("Quiz completed!");
       if (res?.id) {
         router.push(`/interview/mock/${res.id}`);
@@ -99,6 +98,7 @@ export default function MockQuizWrapper({ defaultTopic = "", defaultTopics = [] 
   // ── Restart with same config ────────────────────────────────────────────────
   const handleRetry = () => {
     setResult(null);
+    setQuizId(null);
     setQuestions([]);
     setAnswers([]);
     setCurrentQuestion(0);

@@ -17,25 +17,46 @@ const roadmapResourceLinkSchema = z.object({
     .optional(),
 });
 
-const roadmapNodeSchema = z
-  .object({
-    id: z.string().min(1).max(80),
-    title: z.string().max(200),
-    description: z.string().max(1000).optional(),
-    resources: z
-      .object({
-        aiSummary: z.string().max(1000).optional(),
-        youtubeVideos: z.array(roadmapResourceLinkSchema).max(10).optional(),
-        searchResults: z.array(roadmapResourceLinkSchema).max(10).optional(),
+const roadmapPhaseSchema = z.object({
+  number: z.number().finite().int().min(0).max(50),
+  name: z.string().max(200),
+  steps: z
+    .array(
+      z.object({
+        title: z.string().max(200),
+        description: z.string().max(1000).optional().default(""),
       })
-      .passthrough()
-      .optional(),
-  })
-  .passthrough();
+    )
+    .max(20),
+});
+
+const roadmapNodeSchema = z.object({
+  id: z.string().min(1).max(80),
+  title: z.string().max(200),
+  description: z.string().max(1000).optional(),
+  x: z.number().finite().min(-20_000).max(20_000).optional(),
+  y: z.number().finite().min(-20_000).max(20_000).optional(),
+  level: z.number().finite().int().min(0).max(20).optional(),
+  category: z.string().max(60).optional(),
+  connections: z.array(z.string().max(80)).max(20).optional(),
+  isPhase: z.boolean().optional(),
+  isStep: z.boolean().optional(),
+  phaseNumber: z.number().finite().int().min(0).max(50).nullable().optional(),
+  stepNumber: z.number().finite().int().min(0).max(50).nullable().optional(),
+  isLeft: z.boolean().optional(),
+  keyTopics: z.array(z.string().max(200)).max(10).optional(),
+  resources: z
+    .object({
+      aiSummary: z.string().max(1000).optional(),
+      youtubeVideos: z.array(roadmapResourceLinkSchema).max(10).optional(),
+      searchResults: z.array(roadmapResourceLinkSchema).max(10).optional(),
+    })
+    .optional(),
+});
 
 const createRoadmapSchema = z.object({
   title: z.string().trim().min(1).max(120),
-  phases: z.array(z.any()).min(1).max(10),
+  phases: z.array(roadmapPhaseSchema).min(1).max(10),
   roadmapNodes: z.array(roadmapNodeSchema).min(1).max(60),
 });
 
@@ -87,11 +108,11 @@ export async function createRoadmap({ title, phases, roadmapNodes }) {
  */
 export async function getRoadmapsByUser() {
   const user = await getDbUser();
-  return cachedQuery({
-    key: cacheKeys.roadmaps(user.id),
-    ttl: 5 * 60, // 5 minutes
-    fn: async () => {
-      try {
+  try {
+    return await cachedQuery({
+      key: cacheKeys.roadmaps(user.id),
+      ttl: 5 * 60, // 5 minutes
+      fn: async () => {
         const roadmaps = await prisma.roadmap.findMany({
           where: { userId: user.id },
           orderBy: { createdAt: "desc" },
@@ -101,12 +122,12 @@ export async function getRoadmapsByUser() {
           createdAt: r.createdAt.toISOString(),
           updatedAt: r.updatedAt.toISOString(),
         }));
-      } catch (error) {
-        console.error("Error fetching roadmaps:", error?.code ?? error?.name ?? "unknown");
-        return [];
-      }
-    },
-  });
+      },
+    });
+  } catch (error) {
+    console.error("Error fetching roadmaps:", error?.code ?? error?.name ?? "unknown");
+    return [];
+  }
 }
 
 /**

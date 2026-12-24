@@ -181,16 +181,16 @@ End the conversation on a polite and positive note.
 
 // ─── Zod schema for AI feedback generation ────────────────────────────────────
 const bulletPoint = z.object({
-  title:   z.string(),                  // bold label, e.g. "Go deeper on trade-offs"
-  detail:  z.string(),                  // explanation paragraph
-  seenIn:  z.string().optional(),       // e.g. "Question 3" or "Question 3, Question 8"
+  title:   z.string().max(200),
+  detail:  z.string().max(2000),
+  seenIn:  z.string().max(200).optional(),
 });
 
 const questionReview = z.object({
-  label:             z.string(),                                    // e.g. "Q1", "Q2", "Follow-up"
-  question:          z.string(),                                    // exact question asked in the transcript
-  answerTurnIndices: z.array(z.number().int().nonnegative()).default([]),
-  improvement:       z.string(),                                    // concise 1-2 sentence fix (no fluff)
+  label:             z.string().max(40),
+  question:          z.string().max(2000),
+  answerTurnIndices: z.array(z.number().int().nonnegative()).max(50).default([]),
+  improvement:       z.string().max(1500),
 });
 
 const score0to100 = z
@@ -204,34 +204,34 @@ export const feedbackSchema = z.object({
   totalScore: score0to100,
 
   communicationScore:        score0to100,
-  communicationComment:      z.string(),
-  communicationImprovements: z.array(bulletPoint).default([]),
-  communicationStrengths:    z.array(bulletPoint).default([]),
+  communicationComment:      z.string().max(4000),
+  communicationImprovements: z.array(bulletPoint).max(6).default([]),
+  communicationStrengths:    z.array(bulletPoint).max(6).default([]),
 
   technicalScore:            score0to100,
-  technicalComment:          z.string(),
-  technicalImprovements:     z.array(bulletPoint).default([]),
-  technicalStrengths:        z.array(bulletPoint).default([]),
+  technicalComment:          z.string().max(4000),
+  technicalImprovements:     z.array(bulletPoint).max(6).default([]),
+  technicalStrengths:        z.array(bulletPoint).max(6).default([]),
 
   problemSolvingScore:        score0to100,
-  problemSolvingComment:      z.string(),
-  problemSolvingImprovements: z.array(bulletPoint).default([]),
-  problemSolvingStrengths:    z.array(bulletPoint).default([]),
+  problemSolvingComment:      z.string().max(4000),
+  problemSolvingImprovements: z.array(bulletPoint).max(6).default([]),
+  problemSolvingStrengths:    z.array(bulletPoint).max(6).default([]),
 
   culturalFitScore:           score0to100,
-  culturalFitComment:         z.string(),
-  culturalFitImprovements:    z.array(bulletPoint).default([]),
-  culturalFitStrengths:       z.array(bulletPoint).default([]),
+  culturalFitComment:         z.string().max(4000),
+  culturalFitImprovements:    z.array(bulletPoint).max(6).default([]),
+  culturalFitStrengths:       z.array(bulletPoint).max(6).default([]),
 
   confidenceScore:            score0to100,
-  confidenceComment:          z.string(),
-  confidenceImprovements:     z.array(bulletPoint).default([]),
-  confidenceStrengths:        z.array(bulletPoint).default([]),
+  confidenceComment:          z.string().max(4000),
+  confidenceImprovements:     z.array(bulletPoint).max(6).default([]),
+  confidenceStrengths:        z.array(bulletPoint).max(6).default([]),
 
-  strengths:            z.string(),
-  areasForImprovement:  z.string(),
-  finalAssessment:      z.string(),
-  questionReviews:      z.array(questionReview).default([]),
+  strengths:            z.string().max(4000),
+  areasForImprovement:  z.string().max(4000),
+  finalAssessment:      z.string().max(4000),
+  questionReviews:      z.array(questionReview).max(25).default([]),
 });
 
 // ─── Interview cover images ────────────────────────────────────────────────────

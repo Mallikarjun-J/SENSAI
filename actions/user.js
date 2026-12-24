@@ -4,8 +4,9 @@ import { auth } from "@clerk/nextjs/server";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { generateAIInsights, isValidIndustrySlug } from "@/lib/server/dashboard-ai";
-import { AI_CONFIG } from "@/lib/ai-config";
+import { RateLimitError, RateLimitUnavailableError } from "@/lib/rate-limit";
 import { requireUser } from "@/lib/require-user";
+import { AI_CONFIG } from "@/lib/ai-config";
 import {
   insightsRefreshLimiter,
   skillsNormalizeLimiter,
@@ -123,6 +124,9 @@ export async function updateUser(data) {
     revalidatePath("/");
     return { success: true, ...result };
   } catch (error) {
+    if (error instanceof RateLimitError || error instanceof RateLimitUnavailableError) {
+      throw error;
+    }
     console.error("Error updating user and industry:", error?.code ?? error?.name ?? "unknown");
     throw new Error("Failed to update profile");
   }
@@ -288,23 +292,31 @@ export async function saveSkillsToProfile(skillNames = []) {
   if (!user) throw new Error("User not found");
   if (!safeSkills.length) return { success: true, added: [] };
 
-  // Deduplicate case-insensitively (against existing + within batch)
-  const existingLower = new Set(user.skills.map((s) => s.toLowerCase()));
+  const MAX_TOTAL_SKILLS = 150;
   const toAdd = [];
-  for (const skill of safeSkills) {
-    if (!skill) continue;
-    if (!existingLower.has(skill.toLowerCase())) {
-      toAdd.push(skill);
-      existingLower.add(skill.toLowerCase());
-    }
-  }
-
-  if (toAdd.length > 0) {
-    await prisma.user.update({
+  await prisma.$transaction(async (tx) => {
+    const fresh = await tx.user.findUnique({
       where: { id: user.id },
-      data: { skills: [...user.skills, ...toAdd] },
+      select: { skills: true },
     });
-  }
+    const current = Array.isArray(fresh?.skills) ? fresh.skills : [];
+    const seen = new Set(current.map((s) => s.toLowerCase()));
+    const merged = [...current];
+    for (const skill of safeSkills) {
+      if (!skill || merged.length >= MAX_TOTAL_SKILLS) break;
+      if (!seen.has(skill.toLowerCase())) {
+        merged.push(skill);
+        seen.add(skill.toLowerCase());
+      }
+    }
+    if (merged.length > current.length) {
+      toAdd.push(...merged.slice(current.length));
+      await tx.user.update({
+        where: { id: user.id },
+        data: { skills: merged },
+      });
+    }
+  });
 
   revalidatePath("/dashboard");
   revalidatePath("/career-roadmap");
@@ -333,8 +345,7 @@ export async function deleteAccount() {
   });
   if (!user) throw new Error("User not found");
 
-  // 1. Best-effort: delete UploadThing files verified via uploaded_files ownership table.
-  //    (Never trust legacy/unverified resumeAnalysis.resumeKey values for CDN deletion.)
+  // 1. Collect & delete UploadThing files verified via uploaded_files BEFORE DB cascade wipes keys.
   try {
     const { UTApi } = await import("uploadthing/server");
     const ownedFiles = await prisma.uploadedFile.findMany({
@@ -344,30 +355,41 @@ export async function deleteAccount() {
     const keys = ownedFiles.map((f) => f.key).filter(Boolean);
     if (keys.length > 0) {
       const utapi = new UTApi();
-      await utapi.deleteFiles(keys);
+      const res = await utapi.deleteFiles(keys);
+      if (res?.success === false) {
+        console.error("[deleteAccount] UploadThing delete returned failure for key count:", keys.length);
+      }
     }
-  } catch {
-    // Non-blocking - proceed with DB deletion even if CDN cleanup fails
+  } catch (err) {
+    console.error("[deleteAccount] UploadThing cleanup failed:", err?.code ?? err?.name ?? "unknown");
   }
 
-  // 2. Clear cached per-user lists in Redis so deleted PII does not linger
+  // 2. Delete User - cascades: Resume, Interview→VoiceFeedback, Roadmap, ResumeAnalysis, UploadedFile, Assessment, CoverLetter
+  await prisma.user.delete({ where: { id: user.id } });
+
+  // 3. Clear cached per-user lists in Redis AFTER DB delete commits (prevents re-cache race)
   await invalidateCache(
     cacheKeys.assessments(user.id),
     cacheKeys.roadmaps(user.id),
     cacheKeys.analyses(user.id)
   );
 
-  // 3. Explicit cleanup (also enforced by onDelete: Cascade in prisma/schema.prisma)
-  await prisma.assessment.deleteMany({ where: { userId: user.id } });
-  await prisma.coverLetter.deleteMany({ where: { userId: user.id } });
-
-  // 4. Delete User - cascades: Resume, Interview→VoiceFeedback, Roadmap, ResumeAnalysis, UploadedFile, Assessment, CoverLetter
-  await prisma.user.delete({ where: { id: user.id } });
-
-  // 5. Delete from Clerk
+  // 4. Delete from Clerk (retry once; log high-visibility alert if Clerk fails post-DB delete)
   const { clerkClient } = await import("@clerk/nextjs/server");
   const clerk = await clerkClient();
-  await clerk.users.deleteUser(clerkUserId);
+  let clerkDeleted = false;
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      await clerk.users.deleteUser(clerkUserId);
+      clerkDeleted = true;
+      break;
+    } catch (err) {
+      console.error("[deleteAccount] Clerk delete attempt failed:", attempt + 1, err?.status ?? err?.name ?? "unknown");
+    }
+  }
+  if (!clerkDeleted) {
+    console.error("[deleteAccount] ALERT: DB deleted but Clerk account deletion failed");
+  }
 
   return { success: true };
 }
