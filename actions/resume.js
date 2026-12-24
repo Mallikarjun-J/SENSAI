@@ -6,7 +6,7 @@ import { revalidatePath } from "next/cache";
 import { GoogleGenerativeAI } from "@google/generative-ai";
 import OpenAI from "openai";
 import { requireUser } from "@/lib/require-user"; // F-007
-import { fetchTrustedPdfBuffer } from "@/lib/server/safe-fetch";
+import { assertTrustedUploadThingUrl, fetchTrustedPdfBuffer } from "@/lib/server/safe-fetch";
 import { assertId } from "@/lib/validation";
 import {
   resumeEnhanceLimiter,
@@ -333,10 +333,19 @@ export async function parseResumeFromPdf({ title, pdfUrl }) {
   const user = await getDbUser();
   if (!pdfUrl) throw new Error("No PDF URL provided");
 
+  const safeUrl = assertTrustedUploadThingUrl(pdfUrl);
+  const ownedFile = await prisma.uploadedFile.findFirst({
+    where: { userId: user.id, url: safeUrl },
+    select: { id: true },
+  });
+  if (!ownedFile) {
+    throw new Error("Uploaded file not found or not owned by your account");
+  }
+
   await checkRateLimit(resumeImportLimiter, user.id, "resume import");
 
   // Fetch PDF safely from allowlisted HTTPS UploadThing host with byte cap + magic bytes
-  const pdfBuffer = await fetchTrustedPdfBuffer(pdfUrl);
+  const pdfBuffer = await fetchTrustedPdfBuffer(safeUrl);
   const pdfBase64 = pdfBuffer.toString("base64");
 
   const extractPrompt = `Extract resume data from the provided PDF and return ONLY valid JSON matching exactly this shape (no extra fields, no markdown, no backticks, no commentary):

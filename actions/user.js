@@ -11,6 +11,7 @@ import {
   skillsNormalizeLimiter,
   checkRateLimit,
 } from "@/lib/rate-limit";
+import { invalidateCache, cacheKeys } from "@/lib/db-cache";
 
 const rawSkillTitlesSchema = z.array(z.string().trim().min(1).max(120)).max(30);
 
@@ -299,17 +300,15 @@ export async function deleteAccount() {
   });
   if (!user) throw new Error("User not found");
 
-  // 1. Best-effort: delete uploaded resume files from UploadThing CDN
+  // 1. Best-effort: delete UploadThing files verified via uploaded_files ownership table.
+  //    (Never trust legacy/unverified resumeAnalysis.resumeKey values for CDN deletion.)
   try {
     const { UTApi } = await import("uploadthing/server");
-    const analyses = await prisma.resumeAnalysis.findMany({
+    const ownedFiles = await prisma.uploadedFile.findMany({
       where: { userId: user.id },
-      select: { resumeKey: true, resumeUrl: true },
+      select: { key: true },
     });
-    // F-006: only delete actual UploadThing keys - skip builder resume IDs
-    const keys = analyses
-      .filter((a) => a.resumeUrl !== "builder" && a.resumeKey)
-      .map((a) => a.resumeKey);
+    const keys = ownedFiles.map((f) => f.key).filter(Boolean);
     if (keys.length > 0) {
       const utapi = new UTApi();
       await utapi.deleteFiles(keys);
@@ -318,14 +317,21 @@ export async function deleteAccount() {
     // Non-blocking - proceed with DB deletion even if CDN cleanup fails
   }
 
-  // 2. Delete models without cascade (Assessment, CoverLetter)
+  // 2. Clear cached per-user lists in Redis so deleted PII does not linger
+  await invalidateCache(
+    cacheKeys.assessments(user.id),
+    cacheKeys.roadmaps(user.id),
+    cacheKeys.analyses(user.id)
+  );
+
+  // 3. Explicit cleanup (also enforced by onDelete: Cascade in prisma/schema.prisma)
   await prisma.assessment.deleteMany({ where: { userId: user.id } });
   await prisma.coverLetter.deleteMany({ where: { userId: user.id } });
 
-  // 3. Delete User - cascades: Resume, Interview→VoiceFeedback, Roadmap, ResumeAnalysis
+  // 4. Delete User - cascades: Resume, Interview→VoiceFeedback, Roadmap, ResumeAnalysis, UploadedFile, Assessment, CoverLetter
   await prisma.user.delete({ where: { id: user.id } });
 
-  // 4. Delete from Clerk
+  // 5. Delete from Clerk
   const { clerkClient } = await import("@clerk/nextjs/server");
   const clerk = await clerkClient();
   await clerk.users.deleteUser(clerkUserId);

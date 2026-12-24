@@ -25,18 +25,41 @@ async function getDbUser() {
 export async function createResumeAnalysis({ companyName, jobTitle, jobDescription, resumeUrl, resumeKey }) {
   const user = await getDbUser();
 
-  if (resumeUrl && resumeUrl !== "builder") {
-    assertTrustedUploadThingUrl(resumeUrl);
+  if (!resumeUrl) {
+    throw new Error("Resume is required");
   }
 
-  // F-005: for builder analyses, verify the resume belongs to this user
-  if (resumeUrl === "builder" && resumeKey) {
+  let persistedResumeUrl = resumeUrl;
+  let persistedResumeKey = resumeKey;
+
+  if (resumeUrl !== "builder") {
+    // F-001 / F-012: enforce HTTPS UploadThing host AND verify ownership + exact URL/key match
+    const safeUrl = assertTrustedUploadThingUrl(resumeUrl);
+    const safeResumeKey = assertId(resumeKey, "resumeKey");
+
+    const ownedUpload = await prisma.uploadedFile.findFirst({
+      where: {
+        userId: user.id,
+        key: safeResumeKey,
+        url: safeUrl,
+      },
+      select: { id: true },
+    });
+    if (!ownedUpload) {
+      throw new Error("Uploaded file not found or not owned by your account");
+    }
+
+    persistedResumeUrl = safeUrl;
+    persistedResumeKey = safeResumeKey;
+  } else {
+    // F-005: for builder analyses, verify the resume belongs to this user
     const safeResumeKey = assertId(resumeKey, "resumeKey");
     const resume = await prisma.resume.findFirst({
       where: { id: safeResumeKey, userId: user.id },
       select: { id: true },
     });
     if (!resume) throw new Error("Resume not found");
+    persistedResumeKey = safeResumeKey;
   }
 
   const analysis = await prisma.resumeAnalysis.create({
@@ -45,8 +68,8 @@ export async function createResumeAnalysis({ companyName, jobTitle, jobDescripti
       companyName,
       jobTitle,
       jobDescription,
-      resumeUrl,
-      resumeKey,
+      resumeUrl: persistedResumeUrl,
+      resumeKey: persistedResumeKey,
       status: "PENDING",
     },
   });
@@ -200,13 +223,23 @@ export async function deleteResumeAnalysis(id) {
     select: { resumeKey: true, resumeUrl: true },
   });
 
-  // Delete from UploadThing CDN (best-effort - skip builder analyses)
+  // Delete from UploadThing CDN strictly when ownership is confirmed in uploaded_files.
+  // Builder analyses (Resume.id) and unverified legacy rows are never sent to UTApi.
   if (record?.resumeKey && record.resumeUrl !== "builder") {
-    try {
-      const utapi = new UTApi();
-      await utapi.deleteFiles([record.resumeKey]);
-    } catch (e) {
-      console.error("[deleteResumeAnalysis] UploadThing delete failed:", e?.code ?? e?.name ?? "unknown");
+    const ownedFile = await prisma.uploadedFile.findFirst({
+      where: { userId: user.id, key: record.resumeKey },
+      select: { id: true, key: true },
+    });
+    if (ownedFile) {
+      try {
+        const utapi = new UTApi();
+        await utapi.deleteFiles([ownedFile.key]);
+        await prisma.uploadedFile.deleteMany({
+          where: { id: ownedFile.id, userId: user.id },
+        });
+      } catch (e) {
+        console.error("[deleteResumeAnalysis] UploadThing delete failed:", e?.code ?? e?.name ?? "unknown");
+      }
     }
   }
 
