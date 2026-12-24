@@ -12,6 +12,22 @@ import {
   Circle,
   Loader2,
 } from "lucide-react";
+import { normalizeSafeHttpUrl } from "@/lib/validation";
+
+const YOUTUBE_THUMB_HOSTS = new Set(["i.ytimg.com", "img.youtube.com"]);
+
+function safeYouTubeThumb(raw) {
+  if (typeof raw !== "string") return null;
+  try {
+    const parsed = new URL(raw.trim());
+    if (parsed.protocol !== "https:" || !YOUTUBE_THUMB_HOSTS.has(parsed.hostname)) {
+      return null;
+    }
+    return parsed.toString();
+  } catch {
+    return null;
+  }
+}
 
 export default function NodeDetail({ node, allNodes = [], onClose, isCompleted = false, onToggleComplete }) {
   const [instructions, setInstructions] = useState([]);
@@ -228,10 +244,14 @@ export default function NodeDetail({ node, allNodes = [], onClose, isCompleted =
                 </p>
               </div>
               <div className="space-y-2.5">
-                {node.resources.youtubeVideos.map((vid, i) => (
+                {node.resources.youtubeVideos.map((vid, i) => {
+                  const href = normalizeSafeHttpUrl(vid?.url, { allowBareDomain: false });
+                  if (!href) return null;
+                  const thumb = safeYouTubeThumb(vid?.thumbnail);
+                  return (
                   <a
                     key={i}
-                    href={vid.url}
+                    href={href}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="flex items-center gap-3 p-2.5 rounded-xl transition-all hover:border-white/10 group"
@@ -240,12 +260,15 @@ export default function NodeDetail({ node, allNodes = [], onClose, isCompleted =
                       border: "1px solid rgba(255,255,255,0.06)",
                     }}
                   >
-                    <img
-                      src={vid.thumbnail}
-                      alt={vid.title}
-                      className="w-16 h-12 rounded-lg object-cover flex-shrink-0"
-                      style={{ background: "#1a1c20" }}
-                    />
+                    {thumb && (
+                      <img
+                        src={thumb}
+                        alt={vid.title}
+                        referrerPolicy="no-referrer"
+                        className="w-16 h-12 rounded-lg object-cover flex-shrink-0"
+                        style={{ background: "#1a1c20" }}
+                      />
+                    )}
                     <div className="flex-1 min-w-0">
                       <p className="text-xs font-medium line-clamp-2 text-white/60 group-hover:text-white/80 transition-colors">
                         {vid.title}
@@ -253,7 +276,8 @@ export default function NodeDetail({ node, allNodes = [], onClose, isCompleted =
                     </div>
                     <ExternalLink className="w-3.5 h-3.5 flex-shrink-0 text-white/20" />
                   </a>
-                ))}
+                  );
+                })}
               </div>
             </div>
           )}
@@ -268,10 +292,13 @@ export default function NodeDetail({ node, allNodes = [], onClose, isCompleted =
                 </p>
               </div>
               <div className="space-y-2">
-                {node.resources.searchResults.map((r, i) => (
+                {node.resources.searchResults.map((r, i) => {
+                  const href = normalizeSafeHttpUrl(r?.url, { allowBareDomain: false });
+                  if (!href) return null;
+                  return (
                   <a
                     key={i}
-                    href={r.url}
+                    href={href}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="flex items-center justify-between p-3 rounded-xl transition-all hover:border-white/10 group"
@@ -285,7 +312,8 @@ export default function NodeDetail({ node, allNodes = [], onClose, isCompleted =
                     </span>
                     <ExternalLink className="w-3 h-3 flex-shrink-0 ml-2 text-white/20" />
                   </a>
-                ))}
+                  );
+                })}
               </div>
             </div>
           )}
