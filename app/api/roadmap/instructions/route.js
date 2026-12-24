@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
-import { generateStepInstructions } from "@/actions/roadmap";
+import { generateStepInstructions } from "@/lib/server/roadmap-ai";
 
 export async function POST(req) {
   const { userId } = await auth();

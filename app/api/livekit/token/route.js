@@ -3,6 +3,7 @@ import {
   AccessToken,
   AgentDispatchClient,
   RoomServiceClient,
+  TwirpError,
 } from "livekit-server-sdk";
 import { auth } from "@clerk/nextjs/server";
 import prisma from "@/lib/prisma";

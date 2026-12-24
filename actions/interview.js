@@ -9,6 +9,7 @@ import { feedbackSchema } from "@/constants/interview";
 import { cachedQuery, invalidateCache, cacheKeys } from "@/lib/db-cache";
 import { formatPlainText } from "@/lib/utils";
 import { requireUser } from "@/lib/require-user"; // F-003, F-004, F-007
+import { assertId, isValidId } from "@/lib/validation";
 
 import { AI_CONFIG } from "@/lib/ai-config";
 
@@ -36,7 +37,7 @@ export async function generateQuiz({
   const { userId } = await auth();
   if (!userId) throw new Error("Unauthorized");
 
-  const user = await prisma.User.findUnique({
+  const user = await prisma.user.findUnique({
     where: { clerkUserId: userId },
   });
 
@@ -244,11 +245,12 @@ export async function getAssessmentById(assessmentId) {
 export async function deleteAssessment(assessmentId) {
   const { userId } = await auth();
   if (!userId) throw new Error("Unauthorized");
+  const safeAssessmentId = assertId(assessmentId, "assessmentId");
 
   const user = await prisma.user.findUnique({ where: { clerkUserId: userId } });
   if (!user) throw new Error("User not found");
 
-  await prisma.assessment.deleteMany({ where: { id: assessmentId, userId: user.id } });
+  await prisma.assessment.deleteMany({ where: { id: safeAssessmentId, userId: user.id } });
   await invalidateCache(cacheKeys.assessments(user.id));
   return { success: true };
 }
@@ -256,12 +258,13 @@ export async function deleteAssessment(assessmentId) {
 export async function deleteVoiceInterview(interviewId) {
   const { userId: clerkUserId } = await auth();
   if (!clerkUserId) throw new Error("Unauthorized");
+  const safeInterviewId = assertId(interviewId, "interviewId");
 
   const user = await prisma.user.findUnique({ where: { clerkUserId } });
   if (!user) throw new Error("User not found");
 
   // VoiceFeedback cascades automatically
-  await prisma.interview.deleteMany({ where: { id: interviewId, userId: user.id } });
+  await prisma.interview.deleteMany({ where: { id: safeInterviewId, userId: user.id } });
   return { success: true };
 }
 
@@ -382,13 +385,15 @@ export async function generateResumeJDInterviewQuestions({ resumeId, resumeText,
 
   let finalResumeText = resumeText?.trim() || "";
 
-  if (resumeId) {
+  if (resumeId !== undefined && resumeId !== null && resumeId !== "") {
+    const safeResumeId = assertId(resumeId, "resumeId");
     const resume = await prisma.resume.findFirst({
-      where: { id: resumeId, userId: user.id },
+      where: { id: safeResumeId, userId: user.id },
     });
-    if (resume) {
-      finalResumeText = formatResumeToText(resume);
+    if (!resume) {
+      throw new Error("Resume not found");
     }
+    finalResumeText = formatResumeToText(resume);
   }
 
   if (!finalResumeText) {
@@ -472,6 +477,7 @@ export async function createVoiceInterview({ role, level, type, techstack, quest
  * Only returns the interview if it belongs to the currently authenticated user.
  */
 export async function getVoiceInterviewById(id) {
+  if (!isValidId(id)) return null;
   try {
     const { userId: clerkUserId } = await auth();
     if (!clerkUserId) return null;
@@ -541,18 +547,23 @@ export async function createVoiceFeedback({ interviewId, transcript, feedbackId 
   const user = await requireUser();
 
   // F-003: verify the interview belongs to this user before running the AI model
-  if (typeof interviewId !== "string") throw new Error("Invalid interviewId");
+  const safeInterviewId = assertId(interviewId, "interviewId");
   const interview = await prisma.interview.findFirst({
-    where: { id: interviewId, userId: user.id },
+    where: { id: safeInterviewId, userId: user.id },
   });
   if (!interview) throw new Error("Interview not found");
 
-  // F-003: if updating an existing feedback record, verify ownership
-  if (feedbackId) {
+  // F-003: if updating an existing feedback record, verify ownership & interview binding
+  let safeFeedbackId = null;
+  if (feedbackId !== undefined && feedbackId !== null && feedbackId !== "") {
+    safeFeedbackId = assertId(feedbackId, "feedbackId");
     const existing = await prisma.voiceFeedback.findFirst({
-      where: { id: feedbackId, userId: user.id },
+      where: { id: safeFeedbackId, userId: user.id },
+      select: { id: true, interviewId: true },
     });
-    if (!existing) throw new Error("Feedback not found");
+    if (!existing || existing.interviewId !== safeInterviewId) {
+      throw new Error("Feedback not found");
+    }
   }
 
   try {
@@ -704,9 +715,13 @@ export async function createVoiceFeedback({ interviewId, transcript, feedbackId 
     };
 
     let resultId;
-    if (feedbackId) {
-      await prisma.voiceFeedback.update({ where: { id: feedbackId }, data: feedbackData });
-      resultId = feedbackId;
+    if (safeFeedbackId) {
+      const updated = await prisma.voiceFeedback.updateMany({
+        where: { id: safeFeedbackId, userId: user.id, interviewId: safeInterviewId },
+        data: feedbackData,
+      });
+      if (updated.count === 0) throw new Error("Feedback not found");
+      resultId = safeFeedbackId;
     } else {
       const inserted = await prisma.voiceFeedback.create({ data: feedbackData });
       resultId = inserted.id;

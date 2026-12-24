@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
-import { generateRoadmap, createRoadmap } from "@/actions/roadmap";
+import { generateRoadmap } from "@/lib/server/roadmap-ai";
+import { createRoadmap } from "@/actions/roadmap";
 import redis from "@/lib/redis";
 
 export async function POST(req) {

@@ -2,54 +2,8 @@
 
 import prisma from "@/lib/prisma";
 import { auth } from "@clerk/nextjs/server";
-import { GoogleGenerativeAI } from "@google/generative-ai";
-import { cachedAICall, makeCacheKey } from "@/lib/ai-cache";
-
-import { AI_CONFIG } from "@/lib/ai-config";
-
-function getDashboardModel() {
-  const { apiKey, model } = AI_CONFIG.dashboard;
-  const genAI = new GoogleGenerativeAI(apiKey);
-  return genAI.getGenerativeModel({ model });
-}
-
-export const generateAIInsights = async (industry) => {
-  const prompt = `
-          Analyze the current state of the ${industry} industry and provide insights in ONLY the following JSON format without any additional notes or explanations:
-          {
-            "salaryRanges": [
-              { "role": "string", "min": number, "max": number, "median": number, "location": "string" }
-            ],
-            "growthRate": number,
-            "demandLevel": "High" | "Medium" | "Low",
-            "topSkills": ["skill1", "skill2"],
-            "marketOutlook": "Positive" | "Neutral" | "Negative",
-            "keyTrends": ["trend1", "trend2"],
-            "recommendedSkills": ["skill1", "skill2"]
-          }
-          
-          IMPORTANT: Return ONLY the JSON. No additional text, notes, or markdown formatting.
-          Include at least 5 common roles for salary ranges.
-          Growth rate should be a percentage.
-          Include at least 5 skills and trends.
-        `;
-
-  // ── Cache: industry insights are NOT user-specific - shared across all users ──
-  // Key is just the industry name (normalised). TTL = 24 hours.
-  const cacheKey = makeCacheKey("dashboard:insights", industry.toLowerCase().trim());
-
-  return cachedAICall({
-    key: cacheKey,
-    ttl: 24 * 60 * 60, // 24 hours
-    fn: async () => {
-      const result = await getDashboardModel().generateContent(prompt);
-      const response = result.response;
-      const text = response.text();
-      const cleanedText = text.replace(/```(?:json)?\n?/g, "").trim();
-      return JSON.parse(cleanedText);
-    },
-  });
-};
+import { generateAIInsights } from "@/lib/server/dashboard-ai";
+import { insightsRefreshLimiter, checkRateLimit } from "@/lib/rate-limit";
 
 export async function getIndustryInsights() {
   const { userId } = await auth();
@@ -63,9 +17,13 @@ export async function getIndustryInsights() {
   });
 
   if (!user) throw new Error("User not found");
+  if (!user.industry) {
+    throw new Error("Please complete onboarding to select an industry");
+  }
 
   // If no insights exist, generate them
   if (!user.industryInsight) {
+    await checkRateLimit(insightsRefreshLimiter, user.id, "industry insights");
     const insights = await generateAIInsights(user.industry);
 
     // F-009: Destructure only the known schema fields - never spread the raw AI
@@ -80,8 +38,9 @@ export async function getIndustryInsights() {
       recommendedSkills,
     } = insights;
 
-    const industryInsight = await prisma.industryInsight.create({
-      data: {
+    const industryInsight = await prisma.industryInsight.upsert({
+      where: { industry: user.industry },
+      create: {
         industry: user.industry,
         salaryRanges,
         growthRate,
@@ -92,6 +51,7 @@ export async function getIndustryInsights() {
         recommendedSkills,
         nextUpdate: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
       },
+      update: {},
     });
 
     return industryInsight;

@@ -7,6 +7,8 @@ import { analyzeResumeWithGemini, analyzeResumeWithGeminiText } from "@/lib/resu
 import { UTApi } from "uploadthing/server";
 import { resumeAnalysisLimiter, checkRateLimit } from "@/lib/rate-limit";
 import { cachedQuery, invalidateCache, cacheKeys } from "@/lib/db-cache";
+import { assertTrustedUploadThingUrl } from "@/lib/server/safe-fetch";
+import { assertId, isValidId } from "@/lib/validation";
 
 // ─── Auth helper ──────────────────────────────────────────────────────────────
 
@@ -23,34 +25,15 @@ async function getDbUser() {
 export async function createResumeAnalysis({ companyName, jobTitle, jobDescription, resumeUrl, resumeKey }) {
   const user = await getDbUser();
 
-  // F-001 / F-012: validate that the resumeKey actually belongs to this user.
-  // Strategy: only accept keys that were stored via our UploadThing onUploadComplete
-  // callback (which sets userId). For builder analyses the key is a Resume.id - verify
-  // ownership directly against the Resume table.
-  //
-  // For uploaded PDFs: we cannot yet cross-reference without an Upload table (see
-  // security report F-001). As an interim measure, verify the resumeUrl is from our
-  // trusted UploadThing domain only - blocks SSRF to internal addresses (F-012).
   if (resumeUrl && resumeUrl !== "builder") {
-    let parsedUrl;
-    try {
-      parsedUrl = new URL(resumeUrl);
-    } catch {
-      throw new Error("Invalid resume URL");
-    }
-    const ALLOWED_HOSTS = ["utfs.io", "uploadthing.com", "ufs.sh"];
-    const isAllowed = ALLOWED_HOSTS.some(
-      (h) => parsedUrl.hostname === h || parsedUrl.hostname.endsWith("." + h)
-    );
-    if (!isAllowed) {
-      throw new Error("Resume URL host is not permitted");
-    }
+    assertTrustedUploadThingUrl(resumeUrl);
   }
 
   // F-005: for builder analyses, verify the resume belongs to this user
   if (resumeUrl === "builder" && resumeKey) {
+    const safeResumeKey = assertId(resumeKey, "resumeKey");
     const resume = await prisma.resume.findFirst({
-      where: { id: resumeKey, userId: user.id },
+      where: { id: safeResumeKey, userId: user.id },
       select: { id: true },
     });
     if (!resume) throw new Error("Resume not found");
@@ -75,17 +58,18 @@ export async function createResumeAnalysis({ companyName, jobTitle, jobDescripti
 
 export async function analyzeResumeAction(analysisId) {
   const user = await getDbUser();
+  const safeAnalysisId = assertId(analysisId, "analysisId");
 
   // ── Rate limit: 5 resume analyses per hour per user ──────────────────────────
-  await checkRateLimit(resumeAnalysisLimiter, user.id, "resume analysis (5/hour)");
+  await checkRateLimit(resumeAnalysisLimiter, user.id, "resume analysis");
 
   const analysis = await prisma.resumeAnalysis.findFirst({
-    where: { id: analysisId, userId: user.id },
+    where: { id: safeAnalysisId, userId: user.id },
   });
   if (!analysis) throw new Error("Analysis not found");
 
   await prisma.resumeAnalysis.update({
-    where: { id: analysisId },
+    where: { id: safeAnalysisId },
     data: { status: "PROCESSING" },
   });
 
@@ -97,7 +81,7 @@ export async function analyzeResumeAction(analysisId) {
     });
 
     await prisma.resumeAnalysis.update({
-      where: { id: analysisId },
+      where: { id: safeAnalysisId },
       data: {
         feedback,
         overallScore: feedback.overallScore,
@@ -105,13 +89,14 @@ export async function analyzeResumeAction(analysisId) {
       },
     });
 
+    await invalidateCache(cacheKeys.analyses(user.id));
     revalidatePath("/resume-analyzer");
-    revalidatePath(`/resume-analyzer/${analysisId}`);
+    revalidatePath(`/resume-analyzer/${safeAnalysisId}`);
 
-    return { success: true, analysisId };
+    return { success: true, analysisId: safeAnalysisId };
   } catch (error) {
     await prisma.resumeAnalysis.update({
-      where: { id: analysisId },
+      where: { id: safeAnalysisId },
       data: { status: "ERROR" },
     });
     throw error;
@@ -173,6 +158,7 @@ export async function getResumeAnalyses() {
 
 export async function getResumeAnalysis(id) {
   const user = await getDbUser();
+  if (!isValidId(id)) return null;
 
   const analysis = await prisma.resumeAnalysis.findFirst({
     where: { id, userId: user.id },
@@ -206,25 +192,26 @@ export async function getResumeAnalysis(id) {
 
 export async function deleteResumeAnalysis(id) {
   const user = await getDbUser();
+  const safeId = assertId(id, "analysisId");
 
-  // Fetch the resumeKey so we can delete the file from UploadThing
+  // Fetch both resumeKey and resumeUrl so builder analyses (Resume.id) are never sent to UTApi
   const record = await prisma.resumeAnalysis.findFirst({
-    where: { id, userId: user.id },
-    select: { resumeKey: true },
+    where: { id: safeId, userId: user.id },
+    select: { resumeKey: true, resumeUrl: true },
   });
 
-  // Delete from UploadThing CDN (best-effort - don't block DB delete if this fails)
-  if (record?.resumeKey) {
+  // Delete from UploadThing CDN (best-effort - skip builder analyses)
+  if (record?.resumeKey && record.resumeUrl !== "builder") {
     try {
       const utapi = new UTApi();
       await utapi.deleteFiles([record.resumeKey]);
     } catch (e) {
-      console.error("[deleteResumeAnalysis] UploadThing delete failed:", e);
+      console.error("[deleteResumeAnalysis] UploadThing delete failed:", e?.code ?? e?.name ?? "unknown");
     }
   }
 
   await prisma.resumeAnalysis.deleteMany({
-    where: { id, userId: user.id },
+    where: { id: safeId, userId: user.id },
   });
 
   await invalidateCache(cacheKeys.analyses(user.id));
@@ -299,13 +286,14 @@ function resumeJsonToText(resume) {
 
 export async function analyzeResumeFromBuilder({ resumeId, companyName, jobTitle, jobDescription }) {
   const user = await getDbUser();
+  const safeResumeId = assertId(resumeId, "resumeId");
 
   // ── Rate limit: shared 5/hour limit with PDF analysis ────────────────────────
-  await checkRateLimit(resumeAnalysisLimiter, user.id, "resume analysis (5/hour)");
+  await checkRateLimit(resumeAnalysisLimiter, user.id, "resume analysis");
 
   // Fetch the resume, verify ownership
   const resume = await prisma.resume.findFirst({
-    where: { id: resumeId, userId: user.id },
+    where: { id: safeResumeId, userId: user.id },
   });
   if (!resume) throw new Error("Resume not found");
 

@@ -6,6 +6,9 @@ import { revalidatePath } from "next/cache";
 import { GoogleGenerativeAI } from "@google/generative-ai";
 import OpenAI from "openai";
 import { requireUser } from "@/lib/require-user"; // F-007
+import { fetchTrustedPdfBuffer } from "@/lib/server/safe-fetch";
+import { assertId } from "@/lib/validation";
+import { resumeImportLimiter, checkRateLimit } from "@/lib/rate-limit";
 
 import { AI_CONFIG } from "@/lib/ai-config";
 
@@ -74,8 +77,9 @@ export async function createResume({ title }) {
 
 export async function getResumeById(resumeId) {
   const user = await getDbUser();
+  const safeResumeId = assertId(resumeId, "resumeId");
   const resume = await prisma.resume.findFirst({
-    where: { id: resumeId, userId: user.id },
+    where: { id: safeResumeId, userId: user.id },
   });
   if (!resume) throw new Error("Resume not found");
   return JSON.parse(JSON.stringify(resume));
@@ -83,13 +87,14 @@ export async function getResumeById(resumeId) {
 
 export async function updateResume({ resumeId, data }) {
   const user = await getDbUser();
+  const safeResumeId = assertId(resumeId, "resumeId");
   const owned = await prisma.resume.findFirst({
-    where: { id: resumeId, userId: user.id },
+    where: { id: safeResumeId, userId: user.id },
     select: { id: true },
   });
   if (!owned) throw new Error("Resume not found");
   await prisma.resume.update({
-    where: { id: resumeId },
+    where: { id: safeResumeId },
     data: {
       title: data.title,
       template: data.template,
@@ -114,15 +119,17 @@ export async function updateResume({ resumeId, data }) {
 
 export async function deleteResume(resumeId) {
   const user = await getDbUser();
-  await prisma.resume.deleteMany({ where: { id: resumeId, userId: user.id } });
+  const safeResumeId = assertId(resumeId, "resumeId");
+  await prisma.resume.deleteMany({ where: { id: safeResumeId, userId: user.id } });
   revalidatePath("/resume");
   return { ok: true };
 }
 
 export async function renameResume({ resumeId, title }) {
   const user = await getDbUser();
+  const safeResumeId = assertId(resumeId, "resumeId");
   await prisma.resume.updateMany({
-    where: { id: resumeId, userId: user.id },
+    where: { id: safeResumeId, userId: user.id },
     data: { title },
   });
   revalidatePath("/resume");
@@ -314,14 +321,14 @@ export async function parseResumeFromText({ title, resumeText }) {
 // ─── Import: Parse from PDF URL ───────────────────────────────────────────────
 
 export async function parseResumeFromPdf({ title, pdfUrl }) {
-  if (!pdfUrl) throw new Error("No PDF URL provided");
   const user = await getDbUser();
+  if (!pdfUrl) throw new Error("No PDF URL provided");
 
-  // Fetch the PDF and convert to base64
-  const response = await fetch(pdfUrl);
-  if (!response.ok) throw new Error("Failed to fetch PDF");
-  const pdfBuffer = await response.arrayBuffer();
-  const pdfBase64 = Buffer.from(pdfBuffer).toString("base64");
+  await checkRateLimit(resumeImportLimiter, user.id, "resume import");
+
+  // Fetch PDF safely from allowlisted HTTPS UploadThing host with byte cap + magic bytes
+  const pdfBuffer = await fetchTrustedPdfBuffer(pdfUrl);
+  const pdfBase64 = pdfBuffer.toString("base64");
 
   const extractPrompt = `Extract resume data from the provided PDF and return ONLY valid JSON matching exactly this shape (no extra fields, no markdown, no backticks, no commentary):
   {
