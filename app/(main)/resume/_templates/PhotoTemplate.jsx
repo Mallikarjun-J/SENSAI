@@ -1,10 +1,8 @@
 "use client";
 import { Fragment } from "react";
 import NextImage from "next/image";
-import { BulletLines, has, hasText, safeHref, safeMailtoHref, safeTelHref } from "../_templates/shared";
+import { BulletLines, has, hasText, isSafePhotoDataUrl, safeHref, safeMailtoHref, safeTelHref } from "../_templates/shared";
 import { DEFAULT_SECTION_ORDER } from "../_components/SectionOrderForm";
-
-const SAFE_PHOTO_DATA_URL_RE = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
 
 function getInitials(name) {
   if (!name?.trim()) return "?";
@@ -43,34 +41,38 @@ export function PhotoTemplate({ data }) {
   if (mailHref) contactItems.push({ text: pi.email.trim(), href: mailHref });
   const telHref = safeTelHref(pi.phone);
   if (telHref) contactItems.push({ text: pi.phone.trim(), href: telHref });
-  if (pi.location?.trim())
+  if (typeof pi.location === "string" && pi.location.trim()) {
+    const loc = pi.location.trim();
     contactItems.push({
-      text: pi.location.trim(),
-      href: `https://maps.google.com/?q=${encodeURIComponent(pi.location.trim())}`,
+      text: loc,
+      href: `https://maps.google.com/?q=${encodeURIComponent(loc.slice(0, 200))}`,
     });
-  (Array.isArray(pi.links) ? pi.links : []).forEach(({ label, url }) => {
-    const href = label?.trim() ? safeHref(url) : null;
+  }
+  (Array.isArray(pi.links) ? pi.links : []).forEach((link) => {
+    if (!link) return;
+    const { label, url } = link;
+    const href = typeof label === "string" && label.trim() ? safeHref(url) : null;
     if (href) {
       contactItems.push({ text: label.trim(), href });
     }
   });
 
   // ── Main area sections ────────────────────────────────────────────────────
-  const mainSections = {};
+  const mainSections = new Map();
 
   if (hasText(data.professionalSummary)) {
-    mainSections.summary = (
+    mainSections.set("summary", (
       <div className="break-inside-avoid mb-3">
         <MainLabel>Summary</MainLabel>
         <p className="text-[0.905em] text-[#444] leading-[1.45] text-justify">
           {data.professionalSummary}
         </p>
       </div>
-    );
+    ));
   }
 
   if (has(data.experience)) {
-    mainSections.experience = (
+    mainSections.set("experience", (
       <div className="mb-3">
         <MainLabel>Experience</MainLabel>
         <div className="flex flex-col gap-2.5">
@@ -97,11 +99,11 @@ export function PhotoTemplate({ data }) {
           ))}
         </div>
       </div>
-    );
+    ));
   }
 
   if (has(data.education)) {
-    mainSections.education = (
+    mainSections.set("education", (
       <div className="mb-3">
         <MainLabel>Education</MainLabel>
         <div className="flex flex-col gap-1.5">
@@ -127,11 +129,11 @@ export function PhotoTemplate({ data }) {
           ))}
         </div>
       </div>
-    );
+    ));
   }
 
   if (has(data.projects)) {
-    mainSections.projects = (
+    mainSections.set("projects", (
       <div className="mb-3">
         <MainLabel>Projects</MainLabel>
         <div className="flex flex-col gap-2">
@@ -174,13 +176,13 @@ export function PhotoTemplate({ data }) {
           })}
         </div>
       </div>
-    );
+    ));
   }
 
   // Custom sections → main area
   (data.customSections ?? []).forEach((cs) => {
-    if (!cs.name?.trim() || !cs.entries?.length) return;
-    mainSections[cs.id] = (
+    if (!cs || !cs.name?.trim() || !cs.entries?.length) return;
+    mainSections.set(cs.id, (
       <div className="mb-3">
         <MainLabel>{cs.name}</MainLabel>
         <div className="flex flex-col gap-2">
@@ -204,7 +206,7 @@ export function PhotoTemplate({ data }) {
           ))}
         </div>
       </div>
-    );
+    ));
   });
 
   // Skills are in sidebar - exclude from main render
@@ -221,7 +223,7 @@ export function PhotoTemplate({ data }) {
       >
         {/* Photo */}
         <div className="text-center mb-3.5">
-          {typeof pi.photo === "string" && SAFE_PHOTO_DATA_URL_RE.test(pi.photo) ? (
+          {isSafePhotoDataUrl(pi.photo) ? (
             <NextImage
               src={pi.photo}
               alt={pi.fullName ?? "Profile"}
@@ -301,11 +303,10 @@ export function PhotoTemplate({ data }) {
 
       {/* ══ MAIN AREA ══ */}
       <div className="flex-1 pt-7 pb-7 pr-6 pl-5 bg-white text-[#111] box-border overflow-hidden">
-        {mainOrder.map((key) =>
-          mainSections[key]
-            ? <Fragment key={key}>{mainSections[key]}</Fragment>
-            : null
-        )}
+        {mainOrder.map((key) => {
+          const el = mainSections.get(key);
+          return el ? <Fragment key={key}>{el}</Fragment> : null;
+        })}
       </div>
     </div>
   );

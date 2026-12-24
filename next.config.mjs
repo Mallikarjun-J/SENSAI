@@ -66,24 +66,59 @@ if (missing.length > 0) {
 }
 
 const isProd = process.env.NODE_ENV === "production";
+const isDeployedProd =
+  process.env.VERCEL_ENV === "production" || process.env.DEPLOY_ENV === "production";
+const clerkPublishableKey = process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY.trim();
+const clerkSecretKey = process.env.CLERK_SECRET_KEY.trim();
+const rawLiveKitUrl = process.env.NEXT_PUBLIC_LIVEKIT_URL.trim();
+
+if (isDeployedProd) {
+  if (clerkPublishableKey.startsWith("pk_test_") || clerkSecretKey.startsWith("sk_test_")) {
+    throw new Error(
+      "Production deployments must use live Clerk keys (pk_live_ / sk_live_), not test keys."
+    );
+  }
+  let parsedLiveKit;
+  try {
+    parsedLiveKit = new URL(rawLiveKitUrl);
+  } catch {
+    throw new Error("NEXT_PUBLIC_LIVEKIT_URL must be a valid wss:// or https:// URL in production.");
+  }
+  if (
+    (parsedLiveKit.protocol !== "wss:" && parsedLiveKit.protocol !== "https:") ||
+    !parsedLiveKit.origin ||
+    parsedLiveKit.origin === "null"
+  ) {
+    throw new Error("NEXT_PUBLIC_LIVEKIT_URL must use wss:// or https:// in production.");
+  }
+}
+
 const allowClerkDevOrigins =
-  !isProd || (process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY || "").trim().startsWith("pk_test_");
+  !isDeployedProd && (!isProd || clerkPublishableKey.startsWith("pk_test_"));
 
 // ─── Derive LiveKit CSP origins safely from NEXT_PUBLIC_LIVEKIT_URL ───────────
 function getLiveKitOrigins(rawUrl) {
   if (!rawUrl) return [];
   try {
     const parsed = new URL(rawUrl.trim());
-    if (isProd && (parsed.protocol === "ws:" || parsed.protocol === "http:")) {
+    if (!parsed.origin || parsed.origin === "null") return [];
+    const isLocalhost =
+      parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1";
+    const isSecure = parsed.protocol === "wss:" || parsed.protocol === "https:";
+    const isLocalDevInsecure =
+      !isProd && isLocalhost && (parsed.protocol === "ws:" || parsed.protocol === "http:");
+    if (!isSecure && !isLocalDevInsecure) {
       return [];
     }
     const origins = new Set([parsed.origin]);
     if (parsed.protocol === "wss:") {
       origins.add(`https://${parsed.host}`);
-    } else if (parsed.protocol === "ws:") {
-      origins.add(`http://${parsed.host}`);
     } else if (parsed.protocol === "https:") {
       origins.add(`wss://${parsed.host}`);
+    } else if (parsed.protocol === "ws:") {
+      origins.add(`http://${parsed.host}`);
+    } else if (parsed.protocol === "http:") {
+      origins.add(`ws://${parsed.host}`);
     }
     return [...origins];
   } catch {
@@ -91,7 +126,23 @@ function getLiveKitOrigins(rawUrl) {
   }
 }
 
-const liveKitOrigins = getLiveKitOrigins(process.env.NEXT_PUBLIC_LIVEKIT_URL);
+const liveKitOrigins = getLiveKitOrigins(rawLiveKitUrl);
+const uploadThingAppOrigin = (() => {
+  const raw = process.env.NEXT_PUBLIC_UPLOADTHING_APP_HOST?.trim();
+  if (!raw) return "";
+  try {
+    const parsed = new URL(raw.startsWith("http") ? raw : `https://${raw}`);
+    if (parsed.protocol !== "https:" || !parsed.origin || parsed.origin === "null") {
+      return "";
+    }
+    return parsed.origin;
+  } catch {
+    return "";
+  }
+})();
+const uploadThingFileOrigins = uploadThingAppOrigin
+  ? [uploadThingAppOrigin]
+  : ["https://utfs.io", "https://*.ufs.sh"];
 const customClerkOrigin = (() => {
   const raw = process.env.NEXT_PUBLIC_CLERK_CUSTOM_DOMAIN?.trim();
   if (!raw) return "";
@@ -110,8 +161,7 @@ const connectSrc = [
   ...(allowClerkDevOrigins ? ["https://*.clerk.accounts.dev"] : []),
   ...(customClerkOrigin ? [customClerkOrigin] : []),
   ...liveKitOrigins,
-  "https://utfs.io",
-  "https://*.ufs.sh",
+  ...uploadThingFileOrigins,
   "https://uploadthing.com",
   "https://api.uploadthing.com",
   "https://*.ingest.uploadthing.com",
@@ -139,8 +189,7 @@ const frameSrc = [
   ...(allowClerkDevOrigins ? ["https://*.clerk.accounts.dev"] : []),
   ...(customClerkOrigin ? [customClerkOrigin] : []),
   "https://challenges.cloudflare.com",
-  "https://utfs.io",
-  "https://*.ufs.sh",
+  ...uploadThingFileOrigins,
 ].join(" ");
 
 const imgSrc = [
@@ -148,8 +197,7 @@ const imgSrc = [
   "data:",
   "blob:",
   "https://img.clerk.com",
-  "https://utfs.io",
-  "https://*.ufs.sh",
+  ...uploadThingFileOrigins,
   "https://cdn.jsdelivr.net",
   "https://img.youtube.com",
   "https://i.ytimg.com",
@@ -170,10 +218,14 @@ const securityHeaders = [
     value: "SAMEORIGIN",
   },
   // Force HTTPS for 1 year (only meaningful in production behind TLS)
-  {
-    key: "Strict-Transport-Security",
-    value: "max-age=31536000; includeSubDomains",
-  },
+  ...(isProd
+    ? [
+        {
+          key: "Strict-Transport-Security",
+          value: "max-age=31536000; includeSubDomains",
+        },
+      ]
+    : []),
   // Don't send full URL in Referer header to third parties
   {
     key: "Referrer-Policy",
@@ -234,7 +286,7 @@ const nextConfig = {
       {
         protocol: 'https',
         hostname: 'randomuser.me',
-        pathname: '/api/**',
+        pathname: '/api/portraits/**',
       },
       {
         protocol: 'https',

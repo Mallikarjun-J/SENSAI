@@ -65,7 +65,11 @@ const DEFAULT_LEFT_PCT = 44;
 function isSafeGoogleFontsUrl(rawUrl) {
   try {
     const parsed = new URL(rawUrl);
-    return parsed.protocol === "https:" && parsed.hostname === "fonts.googleapis.com";
+    return (
+      parsed.protocol === "https:" &&
+      parsed.hostname === "fonts.googleapis.com" &&
+      parsed.port === ""
+    );
   } catch {
     return false;
   }
@@ -74,6 +78,30 @@ function isSafeGoogleFontsUrl(rawUrl) {
 function clampFontScale(value) {
   const n = Number(value);
   return Number.isFinite(n) && n > 2 ? Math.min(14, Math.max(7, n)) : 10.5;
+}
+
+function buildResumePayload(data, hiddenSectionsOverride) {
+  const hidden =
+    hiddenSectionsOverride !== undefined
+      ? hiddenSectionsOverride
+      : Array.isArray(data.hiddenSections)
+        ? data.hiddenSections
+        : [];
+  return {
+    template: data.template,
+    ascentColor: data.ascentColor,
+    font: data.font ?? "inter",
+    fontScale: clampFontScale(data.fontScale),
+    professionalSummary: data.professionalSummary,
+    skills: data.skills ?? [],
+    personalInfo: data.personalInfo ?? {},
+    experience: data.experience ?? [],
+    projects: data.projects ?? [],
+    education: data.education ?? [],
+    sectionOrder: data.sectionOrder ?? DEFAULT_SECTION_ORDER,
+    hiddenSections: hidden,
+    customSections: data.customSections ?? [],
+  };
 }
 
 function printResume(data) {
@@ -98,7 +126,7 @@ function printResume(data) {
   if (fontConfig.url && isSafeGoogleFontsUrl(fontConfig.url)) {
     const fontLink = doc.createElement("link");
     fontLink.rel = "stylesheet";
-    fontLink.href = fontConfig.url;
+    fontLink.href = new URL(fontConfig.url).toString();
     doc.head.appendChild(fontLink);
   }
 
@@ -108,12 +136,22 @@ function printResume(data) {
       const href = el.getAttribute("href") || "";
       try {
         const parsed = new URL(href, window.location.href);
-        if (parsed.origin !== window.location.origin && parsed.hostname !== "fonts.googleapis.com") {
+        const isSameOrigin = parsed.origin === window.location.origin;
+        const isGoogleFonts =
+          parsed.protocol === "https:" &&
+          parsed.hostname === "fonts.googleapis.com" &&
+          parsed.port === "";
+        if (!isSameOrigin && !isGoogleFonts) {
           return;
         }
+        const safeLink = doc.createElement("link");
+        safeLink.rel = "stylesheet";
+        safeLink.href = parsed.toString();
+        doc.head.appendChild(safeLink);
       } catch {
         return;
       }
+      return;
     }
     doc.head.appendChild(doc.importNode(el, true));
   });
@@ -177,7 +215,11 @@ export function BuilderClient({ resumeId, initial }) {
   const [data, setData] = useState({
     ...initial,
     font: initial.personalInfo?._font ?? initial.font ?? "inter",
-    hiddenSections: initial.hiddenSections ?? initial.personalInfo?._hiddenSections ?? [],
+    hiddenSections: Array.isArray(initial.hiddenSections)
+      ? initial.hiddenSections
+      : Array.isArray(initial.personalInfo?._hiddenSections)
+        ? initial.personalInfo._hiddenSections
+        : [],
   });
   const [step, setStep] = useState(0);
   const [leftPct, setLeftPct] = useState(DEFAULT_LEFT_PCT);
@@ -250,11 +292,8 @@ export function BuilderClient({ resumeId, initial }) {
     // Background auto-save so toggling persists immediately across page refresh
     updateResume({
       resumeId,
-      data: {
-        ...data,
-        hiddenSections: next,
-      },
-    }).catch((err) => console.error("Auto-save hiddenSections failed:", err));
+      data: buildResumePayload(data, next),
+    }).catch(() => toast.error("Failed to save section visibility"));
   };
 
   const onMouseDown = useCallback(() => {
@@ -306,21 +345,7 @@ export function BuilderClient({ resumeId, initial }) {
     mutationFn: () =>
       updateResume({
         resumeId,
-        data: {
-          template: data.template,
-          ascentColor: data.ascentColor,
-          font: data.font ?? "inter",
-          fontScale: clampFontScale(data.fontScale),
-          professionalSummary: data.professionalSummary,
-          skills: data.skills ?? [],
-          personalInfo: data.personalInfo ?? {},
-          experience: data.experience ?? [],
-          projects: data.projects ?? [],
-          education: data.education ?? [],
-          sectionOrder: data.sectionOrder ?? DEFAULT_SECTION_ORDER,
-          hiddenSections: data.hiddenSections ?? [],
-          customSections: data.customSections ?? [],
-        },
+        data: buildResumePayload(data),
       }),
     onSuccess: () => toast.success("Saved!"),
     onError: () => toast.error("Save failed"),
@@ -678,11 +703,8 @@ export function BuilderClient({ resumeId, initial }) {
                   update("hiddenSections", h);
                   updateResume({
                     resumeId,
-                    data: {
-                      ...data,
-                      hiddenSections: h,
-                    },
-                  }).catch((err) => console.error("Auto-save hiddenSections failed:", err));
+                    data: buildResumePayload(data, h),
+                  }).catch(() => toast.error("Failed to save section visibility"));
                 }}
               />
             )}

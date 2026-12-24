@@ -15,10 +15,20 @@ import {
   readBoundedJson,
 } from "@/lib/server/read-body";
 
+export const maxDuration = 30;
+
 const MAX_BODY_BYTES = 4 * 1024;
+const CONTROL_AND_BIDI_RE =
+  /[\x00-\x1f\x7f\u0080-\u009f\u00ad\u061c\u200b-\u200f\u2028\u2029\u202a-\u202e\u2060\u2066-\u2069\ufeff]/g;
 const instructionsSchema = z.object({
-  description: z.string().trim().min(1).max(300),
+  description: z
+    .string()
+    .trim()
+    .max(300)
+    .transform((s) => s.replace(CONTROL_AND_BIDI_RE, "").trim())
+    .refine((s) => s.length > 0, { message: "Valid description is required" }),
 });
+const instructionsOutputSchema = z.array(z.string()).max(10);
 
 export async function POST(req) {
   const { userId } = await auth();
@@ -73,7 +83,11 @@ export async function POST(req) {
 
   try {
     const instructions = await generateStepInstructions(parsed.data.description);
-    return NextResponse.json({ instructions });
+    const validatedOutput = instructionsOutputSchema.safeParse(instructions);
+    if (!validatedOutput.success) {
+      return NextResponse.json({ error: "Generation failed" }, { status: 500 });
+    }
+    return NextResponse.json({ instructions: validatedOutput.data });
   } catch (error) {
     console.error("Instructions generation error:", error?.code ?? error?.name ?? "unknown");
     return NextResponse.json({ error: "Generation failed" }, { status: 500 });

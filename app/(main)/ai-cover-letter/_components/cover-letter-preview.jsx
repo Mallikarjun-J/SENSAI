@@ -22,7 +22,7 @@ function markdownToPlainText(md) {
     // Headers
     .replace(/^#{1,6}\s+/gm, "")
     // Links [text](url) -> url if text is placeholder or identical, else text
-    .replace(/\[([^\[\]]+)\]\(([^)]+)\)/g, (match, text, url) => {
+    .replace(/\[([^\[\]]{1,500})\]\(([^)\r\n]{1,1000})\)/g, (match, text, url) => {
       return text.trim() === url.trim() ? text : `${text} (${url})`;
     })
     // Blockquotes
@@ -70,10 +70,14 @@ const CoverLetterPreview = ({ content: initialContent = "", id }) => {
       toast.success("Copied clean cover letter (no markdown syntax)!");
       setTimeout(() => setCopied(false), 2500);
     } catch {
-      await navigator.clipboard.writeText(plainText);
-      setCopied(true);
-      toast.success("Copied clean cover letter!");
-      setTimeout(() => setCopied(false), 2500);
+      try {
+        await navigator.clipboard.writeText(plainText);
+        setCopied(true);
+        toast.success("Copied clean cover letter!");
+        setTimeout(() => setCopied(false), 2500);
+      } catch {
+        toast.error("Failed to copy to clipboard");
+      }
     }
   };
 
@@ -100,40 +104,74 @@ const CoverLetterPreview = ({ content: initialContent = "", id }) => {
         return;
       }
 
-      let updated = content;
-      let filledCount = 0;
+      const replacements = new Map();
+      const registerGroup = (field, tokens, value) => {
+        for (const token of tokens) {
+          replacements.set(token, { field, value });
+        }
+      };
 
       if (info.hasRealName && info.candidateName !== "[Your Name]") {
-        if (/\[(?:Your Name|Candidate Name|Full Name|Name)\]/i.test(updated)) {
-          updated = updated.replace(/\[(?:Your Name|Candidate Name|Full Name|Name)\]/gi, () => info.candidateName);
-          filledCount++;
-        }
+        registerGroup(
+          "name",
+          ["your name", "candidate name", "full name", "name"],
+          info.candidateName
+        );
       }
       if (info.hasRealEmail && info.candidateEmail !== "[Your Email]") {
-        if (/\[(?:Your Email|Candidate Email|Email Address|Email)\]/i.test(updated)) {
-          updated = updated.replace(/\[(?:Your Email|Candidate Email|Email Address|Email)\]/gi, () => info.candidateEmail);
-          filledCount++;
-        }
+        registerGroup(
+          "email",
+          ["your email", "candidate email", "email address", "email"],
+          info.candidateEmail
+        );
       }
       if (info.hasRealPhone && info.candidatePhone !== "[Your Phone Number]") {
-        if (/\[(?:Your Phone Number|Your Phone|Candidate Phone|Phone Number|Phone)\]/i.test(updated)) {
-          updated = updated.replace(/\[(?:Your Phone Number|Your Phone|Candidate Phone|Phone Number|Phone)\]/gi, () => info.candidatePhone);
-          filledCount++;
-        }
+        registerGroup(
+          "phone",
+          [
+            "your phone number",
+            "your phone",
+            "candidate phone",
+            "phone number",
+            "phone",
+          ],
+          info.candidatePhone
+        );
       }
-      if (info.hasRealLink && info.candidateLink !== "[Your LinkedIn Profile/Portfolio URL]") {
-        if (/\[(?:Your LinkedIn Profile\/Portfolio URL|Your LinkedIn Profile|Your Portfolio URL|LinkedIn Profile|Portfolio URL|LinkedIn\/Portfolio URL|Your Portfolio\/LinkedIn URL)\]/i.test(updated)) {
-          updated = updated.replace(
-            /\[(?:Your LinkedIn Profile\/Portfolio URL|Your LinkedIn Profile|Your Portfolio URL|LinkedIn Profile|Portfolio URL|LinkedIn\/Portfolio URL|Your Portfolio\/LinkedIn URL)\]/gi,
-            () => info.candidateLink
-          );
-          filledCount++;
-        }
+      if (
+        info.hasRealLink &&
+        info.candidateLink !== "[Your LinkedIn Profile/Portfolio URL]"
+      ) {
+        registerGroup(
+          "link",
+          [
+            "your linkedin profile/portfolio url",
+            "your linkedin profile",
+            "your portfolio url",
+            "linkedin profile",
+            "portfolio url",
+            "linkedin/portfolio url",
+            "your portfolio/linkedin url",
+          ],
+          info.candidateLink
+        );
       }
-      if (/\[(?:Date|Today's Date|Current Date)\]/i.test(updated)) {
-        updated = updated.replace(/\[(?:Date|Today's Date|Current Date)\]/gi, () => info.currentDate);
-        filledCount++;
-      }
+      registerGroup(
+        "date",
+        ["date", "today's date", "current date"],
+        info.currentDate
+      );
+
+      const filledFields = new Set();
+      const placeholderRegex =
+        /\[(Your Name|Candidate Name|Full Name|Name|Your Email|Candidate Email|Email Address|Email|Your Phone Number|Your Phone|Candidate Phone|Phone Number|Phone|Your LinkedIn Profile\/Portfolio URL|Your LinkedIn Profile|Your Portfolio URL|LinkedIn Profile|Portfolio URL|LinkedIn\/Portfolio URL|Your Portfolio\/LinkedIn URL|Date|Today's Date|Current Date)\]/gi;
+      const updated = content.replace(placeholderRegex, (match, token) => {
+        const entry = replacements.get(token.toLowerCase());
+        if (!entry) return match;
+        filledFields.add(entry.field);
+        return entry.value;
+      });
+      const filledCount = filledFields.size;
 
       if (updated === content) {
         toast.info("No matching placeholders found to fill.");

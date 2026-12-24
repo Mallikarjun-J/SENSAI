@@ -20,7 +20,10 @@ export default async function VoiceInterviewPage() {
   const { userId: clerkUserId } = await auth();
   if (!clerkUserId) redirect("/sign-in");
 
-  const dbUser = await prisma.user.findUnique({ where: { clerkUserId } });
+  const dbUser = await prisma.user.findUnique({
+    where: { clerkUserId },
+    select: { id: true },
+  });
   if (!dbUser) redirect("/onboarding");
 
   const [voiceInterviews, voiceFeedbacks] = await Promise.all([

@@ -23,47 +23,16 @@ export function TechTemplate({ data }) {
   const order = data.sectionOrder?.length ? data.sectionOrder : DEFAULT_SECTION_ORDER;
   const hidden = new Set(data.hiddenSections ?? []);
 
-  const customMap = {};
-  (data.customSections ?? []).forEach((cs) => {
-    if (!cs.name?.trim() || !cs.entries?.length) return;
-    customMap[cs.id] = (
-      <TechSection label={cs.name} key={cs.id}>
-        <div className="space-y-2">
-          {cs.entries.map((entry) => (
-            <div key={entry.id} className="break-inside-avoid">
-              <div className="flex items-baseline justify-between gap-4">
-                <div className="text-[0.952em]">
-                  <span className="font-bold text-gray-950">{entry.title}</span>
-                  {entry.subtitle && (
-                    <span className="text-gray-700"> - {entry.subtitle}</span>
-                  )}
-                </div>
-                {entry.date && (
-                  <div className="text-[0.81em] text-gray-500 whitespace-nowrap shrink-0">
-                    {entry.date}
-                  </div>
-                )}
-              </div>
-              {hasText(entry.description) && (
-                <p className="text-[0.905em] text-gray-800 mt-0.5">{entry.description}</p>
-              )}
-            </div>
-          ))}
-        </div>
-      </TechSection>
-    );
-  });
-
-  const sections = {
-    summary: hasText(data.professionalSummary) ? (
+  const sections = new Map([
+    ["summary", hasText(data.professionalSummary) ? (
       <TechSection label="Summary">
         <p className="text-[0.905em] text-gray-800 leading-relaxed text-justify">
           {data.professionalSummary}
         </p>
       </TechSection>
-    ) : null,
+    ) : null],
 
-    skills: has(data.skills) ? (
+    ["skills", has(data.skills) ? (
       <TechSection label="Skills">
         <div className="space-y-1 text-[0.905em] leading-snug">
           {data.skills.map((skill, i) => {
@@ -79,9 +48,9 @@ export function TechTemplate({ data }) {
           })}
         </div>
       </TechSection>
-    ) : null,
+    ) : null],
 
-    projects: has(data.projects) ? (
+    ["projects", has(data.projects) ? (
       <TechSection label="Projects">
         <div className="space-y-2">
           {data.projects.map((p, i) => {
@@ -128,9 +97,9 @@ export function TechTemplate({ data }) {
           })}
         </div>
       </TechSection>
-    ) : null,
+    ) : null],
 
-    experience: has(data.experience) ? (
+    ["experience", has(data.experience) ? (
       <TechSection label="Professional Experience">
         <div className="space-y-2.5">
           {data.experience.map((e, i) => (
@@ -159,9 +128,9 @@ export function TechTemplate({ data }) {
           ))}
         </div>
       </TechSection>
-    ) : null,
+    ) : null],
 
-    education: has(data.education) ? (
+    ["education", has(data.education) ? (
       <TechSection label="Education">
         <div className="space-y-1.5">
           {data.education.map((e, i) => (
@@ -186,10 +155,38 @@ export function TechTemplate({ data }) {
           ))}
         </div>
       </TechSection>
-    ) : null,
+    ) : null],
+  ]);
 
-    ...customMap,
-  };
+  (data.customSections ?? []).forEach((cs) => {
+    if (!cs || !cs.name?.trim() || !cs.entries?.length) return;
+    sections.set(cs.id, (
+      <TechSection label={cs.name} key={cs.id}>
+        <div className="space-y-2">
+          {cs.entries.map((entry) => (
+            <div key={entry.id} className="break-inside-avoid">
+              <div className="flex items-baseline justify-between gap-4">
+                <div className="text-[0.952em]">
+                  <span className="font-bold text-gray-950">{entry.title}</span>
+                  {entry.subtitle && (
+                    <span className="text-gray-700"> - {entry.subtitle}</span>
+                  )}
+                </div>
+                {entry.date && (
+                  <div className="text-[0.81em] text-gray-500 whitespace-nowrap shrink-0">
+                    {entry.date}
+                  </div>
+                )}
+              </div>
+              {hasText(entry.description) && (
+                <p className="text-[0.905em] text-gray-800 mt-0.5">{entry.description}</p>
+              )}
+            </div>
+          ))}
+        </div>
+      </TechSection>
+    ));
+  });
 
   return (
     <div className="text-gray-900">
@@ -217,9 +214,10 @@ export function TechTemplate({ data }) {
       <div>
         {order
           .filter((key) => !hidden.has(key))
-          .map((key) =>
-            sections[key] ? <Fragment key={key}>{sections[key]}</Fragment> : null
-          )}
+          .map((key) => {
+            const el = sections.get(key);
+            return el ? <Fragment key={key}>{el}</Fragment> : null;
+          })}
       </div>
     </div>
   );

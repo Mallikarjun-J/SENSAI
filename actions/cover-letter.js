@@ -23,6 +23,11 @@ function getCoverLetterModel() {
   return genAI.getGenerativeModel({ model });
 }
 
+function sanitizeHeaderField(value, maxLen) {
+  if (typeof value !== "string") return "";
+  return value.replace(/[\u0000-\u001F\u007F]+/g, " ").trim().slice(0, maxLen);
+}
+
 function extractUserContactDetails(user) {
   const latestResume = user?.resumes?.[0] ?? null;
   const personalInfo =
@@ -30,29 +35,31 @@ function extractUserContactDetails(user) {
       ? latestResume.personalInfo
       : {};
 
-  const name = personalInfo.fullName?.trim() || user?.name?.trim() || "";
-  const email = personalInfo.email?.trim() || user?.email?.trim() || "";
-  const phone = personalInfo.phone?.trim() || "";
+  const name = sanitizeHeaderField(personalInfo.fullName, 120) || sanitizeHeaderField(user?.name, 120);
+  const email = sanitizeHeaderField(personalInfo.email, 254) || sanitizeHeaderField(user?.email, 254);
+  const phone = sanitizeHeaderField(personalInfo.phone, 40);
 
   let link = "";
   if (Array.isArray(personalInfo.links) && personalInfo.links.length > 0) {
-    const validLinks = personalInfo.links.filter(Boolean);
+    const validLinks = personalInfo.links.filter((l) => l && typeof l === "object");
+    const getUrl = (l) => (typeof l?.url === "string" ? l.url : "");
+    const getLabel = (l) => (typeof l?.label === "string" ? l.label : "");
     const linkedIn = validLinks.find(
       (l) =>
-        l.url?.toLowerCase().includes("linkedin") ||
-        l.label?.toLowerCase().includes("linkedin")
+        getUrl(l).toLowerCase().includes("linkedin") ||
+        getLabel(l).toLowerCase().includes("linkedin")
     );
     const portfolio = validLinks.find(
       (l) =>
-        l.url?.toLowerCase().includes("github") ||
-        l.label?.toLowerCase().includes("portfolio") ||
-        l.label?.toLowerCase().includes("website")
+        getUrl(l).toLowerCase().includes("github") ||
+        getLabel(l).toLowerCase().includes("portfolio") ||
+        getLabel(l).toLowerCase().includes("website")
     );
-    link = linkedIn?.url || portfolio?.url || validLinks[0]?.url || "";
-  } else if (personalInfo.link1Url?.trim()) {
+    link = getUrl(linkedIn) || getUrl(portfolio) || getUrl(validLinks[0]);
+  } else if (typeof personalInfo.link1Url === "string" && personalInfo.link1Url.trim()) {
     link = personalInfo.link1Url.trim();
   }
-  link = link ? normalizeSafeHttpUrl(link, { allowBareDomain: true }) : "";
+  link = link ? sanitizeHeaderField(normalizeSafeHttpUrl(link, { allowBareDomain: true }), 1000) : "";
 
   const currentDate = new Date().toLocaleDateString("en-US", {
     year: "numeric",
@@ -100,13 +107,31 @@ export async function generateCoverLetter(data) {
     throw new Error("Invalid cover letter details");
   }
   const { jobTitle, companyName, jobDescription } = parsedInput.data;
+  const safeJobTitle = sanitizeHeaderField(jobTitle, 150);
+  const safeCompanyName = sanitizeHeaderField(companyName, 150);
+  if (!safeJobTitle || !safeCompanyName) {
+    throw new Error("Invalid cover letter details");
+  }
+
+  const userRef = await prisma.user.findUnique({
+    where: { clerkUserId: userId },
+    select: { id: true },
+  });
+  if (!userRef) throw new Error("User not found");
+
+  await checkRateLimit(coverLetterLimiter, userRef.id, "cover letter generation");
 
   const user = await prisma.user.findUnique({
-    where: { clerkUserId: userId },
+    where: { id: userRef.id },
     include: {
       resumes: {
         orderBy: { updatedAt: "desc" },
         take: 1,
+        select: {
+          personalInfo: true,
+          experience: true,
+          projects: true,
+        },
       },
     },
   });
@@ -119,6 +144,10 @@ export async function generateCoverLetter(data) {
     candidatePhone,
     candidateLink,
     currentDate,
+    hasRealName,
+    hasRealEmail,
+    hasRealPhone,
+    hasRealLink,
   } = extractUserContactDetails(user);
 
   const latestResume = user.resumes?.[0] ?? null;
@@ -142,8 +171,6 @@ export async function generateCoverLetter(data) {
           .join("\n")
       : "";
 
-  await checkRateLimit(coverLetterLimiter, user.id, "cover letter generation");
-
   const safeCandidateProfile = wrapPromptData(
     [
       `Current Date: ${currentDate}`,
@@ -160,7 +187,7 @@ export async function generateCoverLetter(data) {
   );
 
   const safeJobContext = wrapPromptData(
-    `Job Title: ${jobTitle}\nCompany: ${companyName}\n\n${jobDescription}`,
+    `Job Title: ${safeJobTitle}\nCompany: ${safeCompanyName}\n\n${jobDescription}`,
     "job_description"
   );
 
@@ -211,29 +238,57 @@ export async function generateCoverLetter(data) {
   `;
 
   try {
-    const result = await getCoverLetterModel().generateContent(prompt);
+    const result = await getCoverLetterModel().generateContent(
+      {
+        contents: [{ role: "user", parts: [{ text: prompt }] }],
+        generationConfig: { maxOutputTokens: 2048 },
+      },
+      { timeout: 30_000 }
+    );
     let content = result.response.text().trim();
 
-    // Deterministic post-processing: replace placeholders with real user/job values
-    // using replacer callbacks so `$&` / `$$` in user data are never interpreted.
-    if (candidateName && candidateName !== "[Your Name]") {
-      content = content.replace(/\[(?:Your Name|Candidate Name|Full Name|Name)\]/gi, () => candidateName);
+    // Deterministic single-pass placeholder replacement using a lookup map + callback
+    // to prevent chained expansion across tokens and `$&` / `$$` interpretation.
+    const placeholderMap = new Map();
+    if (hasRealName) {
+      for (const token of ["your name", "candidate name", "full name"]) {
+        placeholderMap.set(token, candidateName);
+      }
     }
-    if (candidateEmail && candidateEmail !== "[Your Email]") {
-      content = content.replace(/\[(?:Your Email|Candidate Email|Email Address|Email)\]/gi, () => candidateEmail);
+    if (hasRealEmail) {
+      for (const token of ["your email", "candidate email", "email address"]) {
+        placeholderMap.set(token, candidateEmail);
+      }
     }
-    if (candidatePhone && candidatePhone !== "[Your Phone Number]") {
-      content = content.replace(/\[(?:Your Phone Number|Your Phone|Candidate Phone|Phone Number|Phone)\]/gi, () => candidatePhone);
+    if (hasRealPhone) {
+      for (const token of ["your phone number", "your phone", "candidate phone", "phone number"]) {
+        placeholderMap.set(token, candidatePhone);
+      }
     }
-    if (candidateLink && candidateLink !== "[Your LinkedIn Profile/Portfolio URL]") {
-      content = content.replace(
-        /\[(?:Your LinkedIn Profile\/Portfolio URL|Your LinkedIn Profile|Your Portfolio URL|LinkedIn Profile|Portfolio URL|LinkedIn\/Portfolio URL|Your Portfolio\/LinkedIn URL)\]/gi,
-        () => candidateLink
-      );
+    if (hasRealLink) {
+      for (const token of [
+        "your linkedin profile/portfolio url",
+        "your linkedin profile",
+        "your portfolio url",
+        "linkedin profile",
+        "portfolio url",
+        "linkedin/portfolio url",
+        "your portfolio/linkedin url",
+      ]) {
+        placeholderMap.set(token, candidateLink);
+      }
     }
-    content = content.replace(/\[Company Name\]/gi, () => companyName);
-    content = content.replace(/\[Job Title\]/gi, () => jobTitle);
-    content = content.replace(/\[(?:Date|Today's Date|Current Date)\]/gi, () => currentDate);
+    placeholderMap.set("company name", safeCompanyName);
+    placeholderMap.set("job title", safeJobTitle);
+    placeholderMap.set("today's date", currentDate);
+    placeholderMap.set("current date", currentDate);
+
+    const placeholderRegex =
+      /\[(Your Name|Candidate Name|Full Name|Your Email|Candidate Email|Email Address|Your Phone Number|Your Phone|Candidate Phone|Phone Number|Your LinkedIn Profile\/Portfolio URL|Your LinkedIn Profile|Your Portfolio URL|LinkedIn Profile|Portfolio URL|LinkedIn\/Portfolio URL|Your Portfolio\/LinkedIn URL|Company Name|Job Title|Today's Date|Current Date)\]/gi;
+    content = content.replace(placeholderRegex, (match, token) => {
+      const replacement = placeholderMap.get(token.toLowerCase());
+      return replacement !== undefined ? replacement : match;
+    });
 
     if (!content || content.length > 20_000) {
       throw new Error("Invalid generated cover letter length");
@@ -243,8 +298,8 @@ export async function generateCoverLetter(data) {
       data: {
         content,
         jobDescription,
-        companyName,
-        jobTitle,
+        companyName: safeCompanyName,
+        jobTitle: safeJobTitle,
         status: "completed",
         userId: user.id,
       },
@@ -261,20 +316,37 @@ export async function getCoverLetters() {
   const { userId } = await auth();
   if (!userId) throw new Error("Unauthorized");
 
-  const user = await prisma.user.findUnique({
-    where: { clerkUserId: userId },
-  });
+  try {
+    const user = await prisma.user.findUnique({
+      where: { clerkUserId: userId },
+      select: { id: true },
+    });
 
-  if (!user) throw new Error("User not found");
+    if (!user) throw new Error("User not found");
 
-  return await prisma.coverLetter.findMany({
-    where: {
-      userId: user.id,
-    },
-    orderBy: {
-      createdAt: "desc",
-    },
-  });
+    return await prisma.coverLetter.findMany({
+      where: {
+        userId: user.id,
+      },
+      orderBy: {
+        createdAt: "desc",
+      },
+      take: 50,
+      select: {
+        id: true,
+        jobTitle: true,
+        companyName: true,
+        jobDescription: true,
+        status: true,
+        createdAt: true,
+        updatedAt: true,
+      },
+    });
+  } catch (error) {
+    if (error?.message === "User not found") throw error;
+    console.error("Error fetching cover letters:", error?.code ?? error?.name ?? "unknown");
+    throw new Error("Failed to load cover letters");
+  }
 }
 
 export async function getCoverLetter(id) {
@@ -282,18 +354,25 @@ export async function getCoverLetter(id) {
   if (!userId) throw new Error("Unauthorized");
   const safeId = assertId(id, "coverLetterId");
 
-  const user = await prisma.user.findUnique({
-    where: { clerkUserId: userId },
-  });
+  try {
+    const user = await prisma.user.findUnique({
+      where: { clerkUserId: userId },
+      select: { id: true },
+    });
 
-  if (!user) throw new Error("User not found");
+    if (!user) throw new Error("User not found");
 
-  return await prisma.coverLetter.findUnique({
-    where: {
-      id: safeId,
-      userId: user.id,
-    },
-  });
+    return await prisma.coverLetter.findUnique({
+      where: {
+        id: safeId,
+        userId: user.id,
+      },
+    });
+  } catch (error) {
+    if (error?.message === "User not found") throw error;
+    console.error("Error fetching cover letter:", error?.code ?? error?.name ?? "unknown");
+    throw new Error("Failed to load cover letter");
+  }
 }
 
 export async function updateCoverLetter(id, content) {

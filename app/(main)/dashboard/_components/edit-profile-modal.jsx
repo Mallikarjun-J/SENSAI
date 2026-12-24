@@ -6,6 +6,12 @@ import { X, Loader2, Trash2, AlertTriangle } from "lucide-react";
 import { toast } from "sonner";
 import { updateUserProfile, deleteAccount } from "@/actions/user";
 
+const SAFE_PROFILE_ERRORS = new Set([
+  "Unauthorized",
+  "Invalid profile details",
+  "User not found",
+]);
+
 export function EditProfileModal({ open, onClose, initialData }) {
   const router = useRouter();
   const [saving, setSaving] = useState(false);
@@ -54,28 +60,58 @@ export function EditProfileModal({ open, onClose, initialData }) {
 
   // ── Submit ──────────────────────────────────────────────────────────────────
   const handleSave = async () => {
-    const exp = parseInt(experience, 10);
-    if (isNaN(exp) || exp < 0 || exp > 50) {
+    const trimmedExp = experience.trim();
+    if (!/^\d+$/.test(trimmedExp)) {
+      toast.error("Experience must be a whole number between 0 and 50 years");
+      return;
+    }
+    const exp = Number(trimmedExp);
+    if (exp < 0 || exp > 50) {
       toast.error("Experience must be between 0 and 50 years");
       return;
     }
-    if (!bio.trim()) {
+    const trimmedBio = bio.trim();
+    if (!trimmedBio) {
       toast.error("Bio cannot be empty");
+      return;
+    }
+    if (trimmedBio.length > 500) {
+      toast.error("Bio must be 500 characters or fewer");
       return;
     }
     if (skills.length === 0) {
       toast.error("Add at least one skill");
       return;
     }
+    if (skills.length > 50) {
+      toast.error("You can add at most 50 skills");
+      return;
+    }
+    if (
+      skills.some(
+        (skill) =>
+          typeof skill !== "string" || !skill.trim() || skill.trim().length > 60
+      )
+    ) {
+      toast.error("Each skill must be between 1 and 60 characters");
+      return;
+    }
 
     setSaving(true);
     try {
-      await updateUserProfile({ experience: exp, skills, bio: bio.trim() });
+      await updateUserProfile({
+        experience: exp,
+        skills: skills.map((skill) => skill.trim()),
+        bio: trimmedBio,
+      });
       toast.success("Profile updated!");
       onClose();
       router.refresh();
     } catch (e) {
-      toast.error(e?.message ?? "Failed to update profile");
+      const message = SAFE_PROFILE_ERRORS.has(e?.message)
+        ? e.message
+        : "Failed to update profile";
+      toast.error(message);
     } finally {
       setSaving(false);
     }
@@ -95,11 +131,25 @@ export function EditProfileModal({ open, onClose, initialData }) {
     // Step 1 → confirmed
     setDeleting(true);
     try {
-      await deleteAccount();
+      const result = await deleteAccount();
+      if (result && result.success === false) {
+        toast.error(
+          result.partial
+            ? "Account data was removed, but some external cleanup could not finish."
+            : "Failed to delete account"
+        );
+        setDeleting(false);
+        setDeleteStep(0);
+        setDeleteConfirmText("");
+        return;
+      }
       toast.success("Account deleted. Goodbye!");
       router.push("/");
     } catch (e) {
-      toast.error(e?.message ?? "Failed to delete account");
+      const message = SAFE_PROFILE_ERRORS.has(e?.message)
+        ? e.message
+        : "Failed to delete account";
+      toast.error(message);
       setDeleting(false);
       setDeleteStep(0);
       setDeleteConfirmText("");
@@ -121,8 +171,10 @@ export function EditProfileModal({ open, onClose, initialData }) {
             </p>
           </div>
           <button
+            type="button"
             onClick={onClose}
-            className="rounded-lg p-1.5 text-muted-foreground hover:text-white hover:bg-white/10 transition-all"
+            disabled={saving || deleting}
+            className="rounded-lg p-1.5 text-muted-foreground hover:text-white hover:bg-white/10 disabled:opacity-50 disabled:cursor-not-allowed transition-all"
           >
             <X className="h-5 w-5" />
           </button>

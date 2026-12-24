@@ -26,48 +26,16 @@ export function MinimalTemplate({ data }) {
   const order = data.sectionOrder?.length ? data.sectionOrder : DEFAULT_SECTION_ORDER;
   const hidden = new Set(data.hiddenSections ?? []);
 
-  const customMap = {};
-  (data.customSections ?? []).forEach((cs) => {
-    if (!cs.name?.trim() || !cs.entries?.length) return;
-    customMap[cs.id] = (
-      <MinSection label={cs.name} key={cs.id}>
-        <div className="space-y-2">
-          {cs.entries.map((entry) => (
-            <div
-              key={entry.id}
-              className="break-inside-avoid grid grid-cols-[1fr_auto] gap-4"
-            >
-              <div>
-                <div className="font-semibold text-gray-900">{entry.title}</div>
-                {entry.subtitle && (
-                  <div className="text-[0.905em] text-gray-500">{entry.subtitle}</div>
-                )}
-                {hasText(entry.description) && (
-                  <p className="text-[0.905em] text-gray-600 mt-0.5">{entry.description}</p>
-                )}
-              </div>
-              {entry.date && (
-                <div className="text-[0.81em] text-gray-400 whitespace-nowrap text-right">
-                  {entry.date}
-                </div>
-              )}
-            </div>
-          ))}
-        </div>
-      </MinSection>
-    );
-  });
-
-  const sections = {
-    summary: hasText(data.professionalSummary) ? (
+  const sections = new Map([
+    ["summary", hasText(data.professionalSummary) ? (
       <MinSection label="About">
         <p className="text-[0.952em] text-gray-600 leading-relaxed">
           {data.professionalSummary}
         </p>
       </MinSection>
-    ) : null,
+    ) : null],
 
-    experience: has(data.experience) ? (
+    ["experience", has(data.experience) ? (
       <MinSection label="Experience">
         <div className="space-y-3">
           {data.experience.map((e, i) => (
@@ -95,9 +63,9 @@ export function MinimalTemplate({ data }) {
           ))}
         </div>
       </MinSection>
-    ) : null,
+    ) : null],
 
-    education: has(data.education) ? (
+    ["education", has(data.education) ? (
       <MinSection label="Education">
         <div className="space-y-2">
           {data.education.map((e, i) => (
@@ -125,9 +93,9 @@ export function MinimalTemplate({ data }) {
           ))}
         </div>
       </MinSection>
-    ) : null,
+    ) : null],
 
-    projects: has(data.projects) ? (
+    ["projects", has(data.projects) ? (
       <MinSection label="Projects">
         <div className="space-y-2">
           {data.projects.map((p, i) => {
@@ -175,9 +143,9 @@ export function MinimalTemplate({ data }) {
           })}
         </div>
       </MinSection>
-    ) : null,
+    ) : null],
 
-    skills: has(data.skills) ? (
+    ["skills", has(data.skills) ? (
       <MinSection label="Skills">
         <div className="space-y-1 text-[0.905em]">
           {data.skills.map((skill, i) => {
@@ -196,10 +164,39 @@ export function MinimalTemplate({ data }) {
           })}
         </div>
       </MinSection>
-    ) : null,
+    ) : null],
+  ]);
 
-    ...customMap,
-  };
+  (data.customSections ?? []).forEach((cs) => {
+    if (!cs || !cs.name?.trim() || !cs.entries?.length) return;
+    sections.set(cs.id, (
+      <MinSection label={cs.name} key={cs.id}>
+        <div className="space-y-2">
+          {cs.entries.map((entry) => (
+            <div
+              key={entry.id}
+              className="break-inside-avoid grid grid-cols-[1fr_auto] gap-4"
+            >
+              <div>
+                <div className="font-semibold text-gray-900">{entry.title}</div>
+                {entry.subtitle && (
+                  <div className="text-[0.905em] text-gray-500">{entry.subtitle}</div>
+                )}
+                {hasText(entry.description) && (
+                  <p className="text-[0.905em] text-gray-600 mt-0.5">{entry.description}</p>
+                )}
+              </div>
+              {entry.date && (
+                <div className="text-[0.81em] text-gray-400 whitespace-nowrap text-right">
+                  {entry.date}
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      </MinSection>
+    ));
+  });
 
   return (
     <div className="text-gray-900">
@@ -225,9 +222,10 @@ export function MinimalTemplate({ data }) {
 
       {order
         .filter((key) => !hidden.has(key))
-        .map((key) =>
-          sections[key] ? <Fragment key={key}>{sections[key]}</Fragment> : null
-        )}
+        .map((key) => {
+          const el = sections.get(key);
+          return el ? <Fragment key={key}>{el}</Fragment> : null;
+        })}
     </div>
   );
 }

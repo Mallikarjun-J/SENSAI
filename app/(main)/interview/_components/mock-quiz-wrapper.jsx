@@ -21,6 +21,31 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Label } from "@/components/ui/label";
 import { formatPlainText } from "@/lib/utils";
 
+const SAFE_QUIZ_ERROR_MESSAGES = new Set([
+  "Invalid quiz configuration",
+  "Unauthorized",
+  "User not found",
+  "Failed to generate quiz questions",
+  "Invalid quiz result payload",
+  "Failed to verify quiz session. Please try again.",
+  "Quiz session expired or already submitted",
+  "Failed to save quiz results",
+  "Rate limit service temporarily unavailable. Please try again shortly.",
+]);
+
+function getSafeQuizErrorMessage(err, fallback) {
+  const msg = typeof err?.message === "string" ? err.message : "";
+  if (SAFE_QUIZ_ERROR_MESSAGES.has(msg)) return msg;
+  if (
+    /^You've reached the interview AI limit \(\d+ per [a-z]+\)\. Please try again in \d+ (?:second|minute)s?\.$/.test(
+      msg
+    )
+  ) {
+    return msg;
+  }
+  return fallback;
+}
+
 // States: "setup" | "generating" | "quiz" | "saving" | "result"
 
 export default function MockQuizWrapper({ defaultTopic = "", defaultTopics = [] }) {
@@ -31,7 +56,6 @@ export default function MockQuizWrapper({ defaultTopic = "", defaultTopics = [] 
   const [questions, setQuestions] = useState([]);
   const [currentQuestion, setCurrentQuestion] = useState(0);
   const [answers, setAnswers] = useState([]);
-  const [showExplanation, setShowExplanation] = useState(false);
   const [result, setResult] = useState(null);
   const [saving, setSaving] = useState(false);
 
@@ -51,10 +75,11 @@ export default function MockQuizWrapper({ defaultTopic = "", defaultTopics = [] 
       setQuestions(qs);
       setAnswers(new Array(qs.length).fill(null));
       setCurrentQuestion(0);
-      setShowExplanation(false);
       setStage("quiz");
     } catch (err) {
-      toast.error(err?.message || "Failed to generate questions. Please try again.");
+      toast.error(
+        getSafeQuizErrorMessage(err, "Failed to generate questions. Please try again.")
+      );
       setStage("setup");
     }
   };
@@ -69,7 +94,6 @@ export default function MockQuizWrapper({ defaultTopic = "", defaultTopics = [] 
   const handleNext = () => {
     if (currentQuestion < questions.length - 1) {
       setCurrentQuestion((prev) => prev + 1);
-      setShowExplanation(false);
     } else {
       finishQuiz();
     }
@@ -89,7 +113,7 @@ export default function MockQuizWrapper({ defaultTopic = "", defaultTopics = [] 
       setStage("result");
       setSaving(false);
     } catch (err) {
-      toast.error(err?.message || "Failed to save quiz results.");
+      toast.error(getSafeQuizErrorMessage(err, "Failed to save quiz results."));
       setStage("quiz"); // keep quiz visible so user doesn't lose answers
       setSaving(false);
     }
@@ -102,7 +126,6 @@ export default function MockQuizWrapper({ defaultTopic = "", defaultTopics = [] 
     setQuestions([]);
     setAnswers([]);
     setCurrentQuestion(0);
-    setShowExplanation(false);
     setStage("setup");
   };
 
@@ -254,36 +277,13 @@ export default function MockQuizWrapper({ defaultTopic = "", defaultTopics = [] 
                 );
               })}
             </RadioGroup>
-
-            {showExplanation && (
-              <div className="p-3.5 bg-white/[0.03] border border-white/10 rounded-md space-y-1">
-                <p className="font-semibold text-xs uppercase tracking-wide text-white">
-                  Explanation
-                </p>
-                <p className="text-muted-foreground text-sm leading-relaxed whitespace-pre-line">
-                  {formatPlainText(question.explanation)}
-                </p>
-              </div>
-            )}
           </CardContent>
 
-          <CardFooter className="px-5 py-3.5 [.border-t]:pt-3.5 flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-between gap-3 border-t border-white/10">
-            {!showExplanation ? (
-              <Button
-                onClick={() => setShowExplanation(true)}
-                variant="outline"
-                disabled={!answers[currentQuestion]}
-                className="w-full sm:w-auto"
-              >
-                Show Explanation
-              </Button>
-            ) : (
-              <div className="hidden sm:block" />
-            )}
+          <CardFooter className="px-5 py-3.5 [.border-t]:pt-3.5 flex items-center justify-end gap-3 border-t border-white/10">
             <Button
               onClick={handleNext}
               disabled={!answers[currentQuestion] || saving}
-              className="w-full sm:w-auto ml-auto font-semibold"
+              className="w-full sm:w-auto font-semibold"
             >
               {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
               {currentQuestion < questions.length - 1 ? "Next Question" : "Finish Quiz"}

@@ -21,20 +21,27 @@ const parseLiveKitApiHost = (rawUrl) => {
     return null;
   }
   const isProd = process.env.NODE_ENV === "production";
-  if (isProd && parsed.protocol !== "wss:" && parsed.protocol !== "https:") {
-    return null;
+  if (parsed.protocol === "wss:") {
+    return rawUrl.replace(/^wss:\/\//i, "https://");
   }
-  if (!isProd && !["wss:", "ws:", "https:", "http:"].includes(parsed.protocol)) {
-    return null;
+  if (parsed.protocol === "https:") {
+    return rawUrl;
   }
-  if (parsed.protocol === "wss:") return rawUrl.replace(/^wss:\/\//i, "https://");
-  if (parsed.protocol === "ws:") return rawUrl.replace(/^ws:\/\//i, "http://");
-  return rawUrl;
+  if (
+    !isProd &&
+    (parsed.protocol === "ws:" || parsed.protocol === "http:") &&
+    (parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1")
+  ) {
+    return parsed.protocol === "ws:"
+      ? rawUrl.replace(/^ws:\/\//i, "http://")
+      : rawUrl;
+  }
+  return null;
 };
 
 const UUID_PATTERN = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
-const INTERVIEW_ROOM_RE = new RegExp(`^interview-(${UUID_PATTERN})-${UUID_PATTERN}$`, "i");
-const GENERATE_ROOM_RE = new RegExp(`^generate-(${UUID_PATTERN})-${UUID_PATTERN}$`, "i");
+const INTERVIEW_ROOM_RE = new RegExp(`^interview-(${UUID_PATTERN})-${UUID_PATTERN}$`);
+const GENERATE_ROOM_RE = new RegExp(`^generate-(${UUID_PATTERN})-${UUID_PATTERN}$`);
 const endRoomSchema = z.object({
   roomName: z.string().trim().min(1).max(160),
 });
@@ -125,7 +132,7 @@ export async function POST(request) {
     const generateMatch  = roomName.match(GENERATE_ROOM_RE);
 
     if (interviewMatch) {
-      const interviewId = interviewMatch[1].toLowerCase();
+      const interviewId = interviewMatch[1];
       const interview = await prisma.interview.findFirst({
         where: { id: interviewId, userId: dbUser.id },
         select: { id: true },
@@ -134,8 +141,8 @@ export async function POST(request) {
         return Response.json({ success: false, error: "Forbidden" }, { status: 403 });
       }
     } else if (generateMatch) {
-      const embeddedUserId = generateMatch[1].toLowerCase();
-      if (embeddedUserId !== dbUser.id.toLowerCase()) {
+      const embeddedUserId = generateMatch[1];
+      if (embeddedUserId !== dbUser.id) {
         return Response.json({ success: false, error: "Forbidden" }, { status: 403 });
       }
     } else {

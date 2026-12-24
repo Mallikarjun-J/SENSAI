@@ -11,8 +11,20 @@ export function SectionLabel({ children, className = "" }) {
   );
 }
 
+const MAX_PHOTO_DATA_URL_LENGTH = 1_400_000;
+const SAFE_PHOTO_DATA_URL_RE =
+  /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]*={0,2}$/;
+
+export function isSafePhotoDataUrl(val) {
+  return (
+    typeof val === "string" &&
+    val.length <= MAX_PHOTO_DATA_URL_LENGTH &&
+    SAFE_PHOTO_DATA_URL_RE.test(val)
+  );
+}
+
 export function has(v) {
-  return !!v && v.length > 0;
+  return Array.isArray(v) && v.length > 0;
 }
 
 export function safeHref(raw) {
@@ -30,6 +42,7 @@ export function safeHref(raw) {
   try {
     const parsed = new URL(candidate);
     if (parsed.protocol !== "https:" && parsed.protocol !== "http:") return null;
+    if (parsed.username || parsed.password) return null;
     if (!parsed.hostname || !parsed.hostname.includes(".")) return null;
     return parsed.toString();
   } catch {
@@ -40,7 +53,18 @@ export function safeHref(raw) {
 export function safeMailtoHref(raw) {
   if (typeof raw !== "string") return null;
   const trimmed = raw.trim();
-  if (!trimmed || trimmed.length > 254 || /[\r\n\x00-\x1f\x7f]/.test(trimmed)) return null;
+  if (!trimmed || trimmed.length > 254 || /[\s\x00-\x1f\x7f]/.test(trimmed)) return null;
+  const parts = trimmed.split("@");
+  if (
+    parts.length !== 2 ||
+    !parts[0] ||
+    parts[1].length < 3 ||
+    !parts[1].includes(".") ||
+    parts[1].startsWith(".") ||
+    parts[1].endsWith(".")
+  ) {
+    return null;
+  }
   const encoded = encodeURIComponent(trimmed)
     .replace(/%40/g, "@")
     .replace(/[()]/g, (ch) => (ch === "(" ? "%28" : "%29"));
@@ -51,8 +75,8 @@ export function safeTelHref(raw) {
   if (typeof raw !== "string") return null;
   const trimmed = raw.trim();
   if (!trimmed || trimmed.length > 40) return null;
-  const cleaned = trimmed.replace(/[^\d+]/g, "");
-  return cleaned ? `tel:${cleaned}` : null;
+  const cleaned = trimmed.replace(/[\s\-().]/g, "");
+  return /^\+?\d{5,20}$/.test(cleaned) ? `tel:${cleaned}` : null;
 }
 
 export function hasText(s) {
@@ -66,25 +90,29 @@ export function ContactLine({ pi }) {
   if (mailHref) items.push({ label: pi.email.trim(), href: mailHref });
   const telHref = safeTelHref(pi.phone);
   if (telHref) items.push({ label: pi.phone.trim(), href: telHref });
-  if (pi.location?.trim())
+  if (typeof pi.location === "string" && pi.location.trim()) {
+    const loc = pi.location.trim();
     items.push({
-      label: pi.location.trim(),
-      href: `https://maps.google.com/?q=${encodeURIComponent(pi.location.trim())}`,
+      label: loc,
+      href: `https://maps.google.com/?q=${encodeURIComponent(loc.slice(0, 200))}`,
     });
+  }
 
   if (Array.isArray(pi.links) && pi.links.length > 0) {
-    pi.links.forEach(({ label, url }) => {
-      const href = label?.trim() ? safeHref(url) : null;
+    pi.links.forEach((link) => {
+      if (!link) return;
+      const { label, url } = link;
+      const href = typeof label === "string" && label.trim() ? safeHref(url) : null;
       if (href) {
         items.push({ label: label.trim(), href });
       }
     });
   } else {
-    const href1 = pi.link1Label?.trim() ? safeHref(pi.link1Url) : null;
+    const href1 = typeof pi.link1Label === "string" && pi.link1Label.trim() ? safeHref(pi.link1Url) : null;
     if (href1) {
       items.push({ label: pi.link1Label.trim(), href: href1 });
     }
-    const href2 = pi.link2Label?.trim() ? safeHref(pi.link2Url) : null;
+    const href2 = typeof pi.link2Label === "string" && pi.link2Label.trim() ? safeHref(pi.link2Url) : null;
     if (href2) {
       items.push({ label: pi.link2Label.trim(), href: href2 });
     }

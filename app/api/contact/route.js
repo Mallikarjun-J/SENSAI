@@ -17,15 +17,22 @@ import {
 } from "@/lib/server/read-body";
 
 const MAX_BODY_BYTES = 8 * 1024;
-const TRUSTED_IP_HEADER =
-  process.env.TRUSTED_IP_HEADER?.trim().toLowerCase() || "x-vercel-forwarded-for";
+const ALLOWED_TRUSTED_IP_HEADERS = new Set([
+  "x-vercel-forwarded-for",
+  "cf-connecting-ip",
+  "x-real-ip",
+]);
+const rawTrustedIpHeader = process.env.TRUSTED_IP_HEADER?.trim().toLowerCase() || "";
+const TRUSTED_IP_HEADER = ALLOWED_TRUSTED_IP_HEADERS.has(rawTrustedIpHeader)
+  ? rawTrustedIpHeader
+  : "x-vercel-forwarded-for";
 const ALLOWED_TOPICS = new Set([
   "General Inquiry",
   "Resume & ATS Tools",
   "Voice Interviews & Roadmaps",
   "Feedback & Collaboration",
 ]);
-const UNSAFE_SUBJECT_CHARS_RE = /[\r\n\t\x00-\x1f\x7f\u2028\u2029\u202A-\u202E\u2066-\u2069]/g;
+const UNSAFE_SUBJECT_CHARS_RE = /[\r\n\t\x00-\x1f\x7f\u0080-\u009f\u00ad\u061c\u200b-\u200f\u2028\u2029\u202a-\u202e\u2060\u2066-\u2069\ufeff]/g;
 
 const contactSchema = z.object({
   name: z.string().trim().min(1, "Name, email, and message are required.").max(120),
@@ -109,8 +116,8 @@ export async function POST(request) {
 
   const { name, email, message } = parsed.data;
   const topic = ALLOWED_TOPICS.has(parsed.data.topic) ? parsed.data.topic : "General Inquiry";
-  const safeSubjectName = name.replace(UNSAFE_SUBJECT_CHARS_RE, " ").trim();
-  if (!safeSubjectName) {
+  const safeName = name.replace(UNSAFE_SUBJECT_CHARS_RE, " ").trim();
+  if (!/\S/.test(safeName)) {
     return NextResponse.json(
       { error: "Name, email, and message are required." },
       { status: 400 }
@@ -146,8 +153,8 @@ export async function POST(request) {
       from: process.env.CONTACT_FROM_EMAIL || "SensAI Contact <onboarding@resend.dev>",
       to: [process.env.CONTACT_TO_EMAIL],
       replyTo: email,
-      subject: `[SensAI ${topic}] Message from ${safeSubjectName}`,
-      text: `Name: ${name}\nEmail: ${email}\nTopic: ${topic}\n\nMessage:\n${message}`,
+      subject: `[SensAI ${topic}] Message from ${safeName}`,
+      text: `Name: ${safeName}\nEmail: ${email}\nTopic: ${topic}\n\nMessage:\n${message}`,
     });
 
     if (error) {

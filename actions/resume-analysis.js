@@ -29,8 +29,10 @@ async function getDbUser() {
 
 // ─── Create analysis record (PENDING) ────────────────────────────────────────
 
-export async function createResumeAnalysis({ companyName, jobTitle, jobDescription, resumeUrl, resumeKey }) {
+export async function createResumeAnalysis(input) {
   const user = await getDbUser();
+  const { companyName, jobTitle, jobDescription, resumeUrl, resumeKey } =
+    input && typeof input === "object" ? input : {};
 
   const parsedMeta = analysisMetaSchema.safeParse({ companyName, jobTitle, jobDescription });
   if (!parsedMeta.success) {
@@ -87,6 +89,7 @@ export async function createResumeAnalysis({ companyName, jobTitle, jobDescripti
     },
   });
 
+  await invalidateCache(cacheKeys.analyses(user.id)).catch(() => {});
   return analysis;
 }
 
@@ -123,7 +126,7 @@ export async function analyzeResumeAction(analysisId) {
   if (claimed.count !== 1) {
     throw new Error("Analysis is already in progress or completed");
   }
-  await invalidateCache(cacheKeys.analyses(user.id));
+  await invalidateCache(cacheKeys.analyses(user.id)).catch(() => {});
 
   try {
     const feedback = await analyzeResumeWithGemini({
@@ -133,29 +136,38 @@ export async function analyzeResumeAction(analysisId) {
       jobDescription: analysis.jobDescription,
     });
 
-    await prisma.resumeAnalysis.updateMany({
-      where: { id: safeAnalysisId, userId: user.id },
+    const completed = await prisma.resumeAnalysis.updateMany({
+      where: { id: safeAnalysisId, userId: user.id, status: "PROCESSING" },
       data: {
         feedback,
         overallScore: feedback.overallScore,
         status: "DONE",
       },
     });
+    if (completed.count !== 1) {
+      const conflictError = new Error("Analysis was modified or deleted before completion.");
+      conflictError.isStateConflict = true;
+      throw conflictError;
+    }
 
-    await invalidateCache(cacheKeys.analyses(user.id));
+    await invalidateCache(cacheKeys.analyses(user.id)).catch(() => {});
     revalidatePath("/resume-analyzer");
     revalidatePath(`/resume-analyzer/${safeAnalysisId}`);
 
     return { success: true, analysisId: safeAnalysisId };
   } catch (error) {
+    if (error?.isStateConflict) {
+      await invalidateCache(cacheKeys.analyses(user.id)).catch(() => {});
+      throw error;
+    }
     console.error("[analyzeResumeAction] failed:", error?.code ?? error?.name ?? "unknown");
     await prisma.resumeAnalysis
       .updateMany({
-        where: { id: safeAnalysisId, userId: user.id },
+        where: { id: safeAnalysisId, userId: user.id, status: "PROCESSING" },
         data: { status: "ERROR" },
       })
       .catch(() => {});
-    await invalidateCache(cacheKeys.analyses(user.id));
+    await invalidateCache(cacheKeys.analyses(user.id)).catch(() => {});
     throw new Error("Resume analysis failed. Please try again.");
   }
 }
@@ -172,6 +184,7 @@ export async function getResumeAnalyses() {
       const analyses = await prisma.resumeAnalysis.findMany({
         where: { userId: user.id },
         orderBy: { createdAt: "desc" },
+        take: 50,
         select: {
           id: true,
           companyName: true,
@@ -201,9 +214,9 @@ export async function getResumeAnalyses() {
         resumeMap = Object.fromEntries(resumes.map((r) => [r.id, r]));
       }
 
-      return analyses.map((a) => ({
+      return analyses.map(({ feedback, ...a }) => ({
         ...a,
-        resumeTitle: resumeMap[a.resumeKey]?.title || (a.feedback?.resumeTitle ?? "SensAI Resume"),
+        resumeTitle: resumeMap[a.resumeKey]?.title || (feedback?.resumeTitle ?? "SensAI Resume"),
         resumeTemplate: resumeMap[a.resumeKey]?.template || "Standard",
         createdAt: a.createdAt.toISOString(),
       }));
@@ -254,34 +267,56 @@ export async function deleteResumeAnalysis(id) {
   // Fetch both resumeKey and resumeUrl so builder analyses (Resume.id) are never sent to UTApi
   const record = await prisma.resumeAnalysis.findFirst({
     where: { id: safeId, userId: user.id },
-    select: { resumeKey: true, resumeUrl: true },
+    select: { resumeKey: true, resumeUrl: true, status: true },
   });
+  if (!record) {
+    return { success: false, message: "Analysis not found." };
+  }
+  if (record.status === "PROCESSING") {
+    return {
+      success: false,
+      message: "Analysis is currently in progress. Please wait for it to finish before deleting.",
+    };
+  }
 
-  await prisma.resumeAnalysis.deleteMany({
-    where: { id: safeId, userId: user.id },
+  const deleted = await prisma.resumeAnalysis.deleteMany({
+    where: { id: safeId, userId: user.id, status: { not: "PROCESSING" } },
   });
+  if (deleted.count !== 1) {
+    const stillExists = await prisma.resumeAnalysis.findFirst({
+      where: { id: safeId, userId: user.id },
+      select: { status: true },
+    });
+    if (stillExists?.status === "PROCESSING") {
+      return {
+        success: false,
+        message: "Analysis is currently in progress. Please wait for it to finish before deleting.",
+      };
+    }
+    return { success: false, message: "Analysis not found." };
+  }
 
-  // Delete from UploadThing CDN strictly when ownership is confirmed in uploaded_files
-  // AND no sibling analysis still references the same key.
-  if (record?.resumeKey && record.resumeUrl !== "builder") {
+  // Delete from UploadThing CDN strictly when ownership (key + url) is confirmed in uploaded_files
+  // AND no sibling analysis anywhere still references the same key (uploaded_files.key is @unique).
+  if (record.resumeKey && record.resumeUrl !== "builder") {
     const siblingCount = await prisma.resumeAnalysis.count({
-      where: { userId: user.id, resumeKey: record.resumeKey },
+      where: { resumeKey: record.resumeKey },
     });
     if (siblingCount === 0) {
       const ownedFile = await prisma.uploadedFile.findFirst({
-        where: { userId: user.id, key: record.resumeKey },
+        where: { userId: user.id, key: record.resumeKey, url: record.resumeUrl },
         select: { id: true, key: true },
       });
       if (ownedFile) {
         try {
           const utapi = new UTApi();
           const res = await utapi.deleteFiles([ownedFile.key]);
-          if (res?.success !== false) {
+          if (res?.success === true) {
             await prisma.uploadedFile.deleteMany({
               where: { id: ownedFile.id, userId: user.id },
             });
           } else {
-            console.error("[deleteResumeAnalysis] UploadThing delete returned failure");
+            console.warn("[deleteResumeAnalysis] UploadThing delete was not confirmed; keeping uploadedFile row");
           }
         } catch (e) {
           console.error("[deleteResumeAnalysis] UploadThing delete failed:", e?.code ?? e?.name ?? "unknown");
@@ -290,7 +325,7 @@ export async function deleteResumeAnalysis(id) {
     }
   }
 
-  await invalidateCache(cacheKeys.analyses(user.id));
+  await invalidateCache(cacheKeys.analyses(user.id)).catch(() => {});
   revalidatePath("/resume-analyzer");
   return { success: true };
 }
@@ -355,13 +390,15 @@ function resumeJsonToText(resume) {
     });
   }
 
-  return lines.join("\n");
+  return lines.join("\n").slice(0, 25_000);
 }
 
 // ─── Analyze from Resume Builder (no PDF upload needed) ──────────────────────
 
-export async function analyzeResumeFromBuilder({ resumeId, companyName, jobTitle, jobDescription }) {
+export async function analyzeResumeFromBuilder(input) {
   const user = await getDbUser();
+  const { resumeId, companyName, jobTitle, jobDescription } =
+    input && typeof input === "object" ? input : {};
   const safeResumeId = assertId(resumeId, "resumeId");
 
   const parsedMeta = analysisMetaSchema.safeParse({ companyName, jobTitle, jobDescription });
@@ -406,7 +443,7 @@ export async function analyzeResumeFromBuilder({ resumeId, companyName, jobTitle
     },
   });
 
+  await invalidateCache(cacheKeys.analyses(user.id)).catch(() => {});
   revalidatePath("/resume-analyzer");
-  await invalidateCache(cacheKeys.analyses(user.id));
   return { id: analysis.id };
 }

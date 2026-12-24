@@ -25,6 +25,7 @@ const CONTACT_TOPICS = [
 
 export default function ContactSection() {
   const sectionRef = useRef(null);
+  const submittingRef = useRef(false);
   const prefersReducedMotion = useReducedMotion();
   const [form, setForm] = useState({
     name: "",
@@ -62,6 +63,7 @@ export default function ContactSection() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (submittingRef.current) return;
     if (!form.name.trim() || !form.email.trim() || !form.message.trim()) {
       setStatus({
         type: "error",
@@ -70,6 +72,7 @@ export default function ContactSection() {
       return;
     }
 
+    submittingRef.current = true;
     setStatus({ type: "submitting", text: "" });
 
     try {
@@ -83,7 +86,10 @@ export default function ContactSection() {
       if (!res.ok) {
         setStatus({
           type: "error",
-          text: data.error || "Could not send message. Please try again.",
+          text:
+            typeof data?.error === "string" && data.error
+              ? data.error
+              : "Could not send message. Please try again.",
         });
         return;
       }
@@ -104,6 +110,8 @@ export default function ContactSection() {
         type: "error",
         text: "Network error while sending your message. Please try again.",
       });
+    } finally {
+      submittingRef.current = false;
     }
   };
 

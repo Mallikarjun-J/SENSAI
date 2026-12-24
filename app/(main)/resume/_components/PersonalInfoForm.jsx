@@ -11,13 +11,13 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { personalInfoSchema, formatZodErrors } from "@/lib/resume-schema";
+import { isSafePhotoDataUrl } from "../_templates/shared";
 
 const CROP_PX = 280; // crop preview circle diameter
 const OUT_PX  = 300; // saved output size
 const MAX_IMAGE_DIM = 8000;
 const MAX_IMAGE_PIXELS = 25_000_000;
 const ALLOWED_IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
-const SAFE_PHOTO_DATA_URL_RE = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
 
 function hasValidImageHeader(mime, buffer) {
   const bytes = new Uint8Array(buffer);
@@ -403,10 +403,12 @@ export function PersonalInfoForm({ value, onChange, validateTrigger = 0 }) {
     objectUrlRef.current = url;
     const img = new Image();
     img.onerror = () => {
-      if (objectUrlRef.current === url) revokeObjectUrl();
+      if (objectUrlRef.current !== url) return;
+      revokeObjectUrl();
       toast.error("Could not decode the selected image");
     };
     img.onload = () => {
+      if (objectUrlRef.current !== url) return;
       const w = img.naturalWidth;
       const h = img.naturalHeight;
       if (
@@ -452,7 +454,7 @@ export function PersonalInfoForm({ value, onChange, validateTrigger = 0 }) {
       <div className="flex items-center gap-5 rounded-md border border-white/10 bg-white/[0.02] p-4">
         {/* Preview */}
         <div className="relative shrink-0">
-          {v.photo ? (
+          {isSafePhotoDataUrl(v.photo) ? (
             <>
               <NextImage
                 src={v.photo}
@@ -503,7 +505,7 @@ export function PersonalInfoForm({ value, onChange, validateTrigger = 0 }) {
               {v.photo ? "Change Photo" : "Upload Photo"}
             </Button>
             {/* Re-crop existing photo */}
-            {typeof v.photo === "string" && SAFE_PHOTO_DATA_URL_RE.test(v.photo) && (
+            {isSafePhotoDataUrl(v.photo) && (
               <Button
                 type="button"
                 variant="outline"
@@ -515,9 +517,12 @@ export function PersonalInfoForm({ value, onChange, validateTrigger = 0 }) {
                       img.naturalWidth > 0 &&
                       img.naturalHeight > 0 &&
                       img.naturalWidth <= MAX_IMAGE_DIM &&
-                      img.naturalHeight <= MAX_IMAGE_DIM
+                      img.naturalHeight <= MAX_IMAGE_DIM &&
+                      img.naturalWidth * img.naturalHeight <= MAX_IMAGE_PIXELS
                     ) {
                       setCropData({ src: v.photo, natW: img.naturalWidth, natH: img.naturalHeight });
+                    } else {
+                      toast.error("Image dimensions are too large or invalid");
                     }
                   };
                   img.src = v.photo;
@@ -540,6 +545,7 @@ export function PersonalInfoForm({ value, onChange, validateTrigger = 0 }) {
           <input
             value={v.fullName ?? ""}
             placeholder="Ada Lovelace"
+            maxLength={120}
             className={inputCls(!!err("fullName"))}
             onChange={(e) => set("fullName", e.target.value)}
             onBlur={() => handleBlur("fullName")}
@@ -552,9 +558,12 @@ export function PersonalInfoForm({ value, onChange, validateTrigger = 0 }) {
           <input
             value={v.profession ?? ""}
             placeholder="Software Developer"
-            className={inputCls(false)}
+            maxLength={120}
+            className={inputCls(!!err("profession"))}
             onChange={(e) => set("profession", e.target.value)}
+            onBlur={() => handleBlur("profession")}
           />
+          <FieldError msg={err("profession")} />
         </div>
 
         <div className="space-y-1.5">
@@ -563,6 +572,7 @@ export function PersonalInfoForm({ value, onChange, validateTrigger = 0 }) {
             type="email"
             value={v.email ?? ""}
             placeholder="ada@example.com"
+            maxLength={254}
             className={inputCls(!!err("email"))}
             onChange={(e) => set("email", e.target.value)}
             onBlur={() => handleBlur("email")}
@@ -575,6 +585,7 @@ export function PersonalInfoForm({ value, onChange, validateTrigger = 0 }) {
           <input
             value={v.phone ?? ""}
             placeholder="+91 98765 43210"
+            maxLength={40}
             className={inputCls(!!err("phone"))}
             onChange={(e) => set("phone", e.target.value)}
             onBlur={() => handleBlur("phone")}
@@ -587,9 +598,12 @@ export function PersonalInfoForm({ value, onChange, validateTrigger = 0 }) {
           <input
             value={v.location ?? ""}
             placeholder="Bengaluru, India"
-            className={inputCls(false)}
+            maxLength={160}
+            className={inputCls(!!err("location"))}
             onChange={(e) => set("location", e.target.value)}
+            onBlur={() => handleBlur("location")}
           />
+          <FieldError msg={err("location")} />
         </div>
       </div>
 
@@ -622,6 +636,7 @@ export function PersonalInfoForm({ value, onChange, validateTrigger = 0 }) {
               <input
                 value={link.label}
                 placeholder={idx === 0 ? "LinkedIn" : idx === 1 ? "GitHub" : "Portfolio"}
+                maxLength={80}
                 className={inputCls(!!err(`links.${idx}.label`))}
                 onChange={(e) => updateLink(idx, "label", e.target.value)}
                 onBlur={() => handleLinkBlur(idx, "label")}
@@ -639,6 +654,7 @@ export function PersonalInfoForm({ value, onChange, validateTrigger = 0 }) {
                     ? "github.com/yourname"
                     : "yourportfolio.dev"
                 }
+                maxLength={1000}
                 className={inputCls(!!err(`links.${idx}.url`))}
                 onChange={(e) => updateLink(idx, "url", e.target.value)}
                 onBlur={() => handleLinkBlur(idx, "url")}

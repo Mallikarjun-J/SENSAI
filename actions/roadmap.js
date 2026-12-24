@@ -61,6 +61,8 @@ const createRoadmapSchema = z.object({
 });
 
 const completedStepsSchema = z.array(z.string().trim().min(1).max(80)).max(100);
+// Must match MAX_ROADMAPS_PER_USER in app/api/roadmap/generate/route.js
+const MAX_ROADMAPS_PER_USER = 20;
 
 // ─── Auth Helper ──────────────────────────────────────────────────────────────
 
@@ -77,26 +79,59 @@ async function getDbUser() {
 /**
  * Save a generated roadmap to the database.
  */
-export async function createRoadmap({ title, phases, roadmapNodes }) {
+export async function createRoadmap(input) {
   const user = await getDbUser();
 
-  const parsed = createRoadmapSchema.safeParse({ title, phases, roadmapNodes });
+  const parsed = createRoadmapSchema.safeParse(input);
   if (!parsed.success) {
     return { success: false, error: "Invalid roadmap payload" };
   }
 
   try {
-    const roadmap = await prisma.roadmap.create({
-      data: {
-        userId: user.id,
-        title: parsed.data.title,
-        phases: parsed.data.phases,
-        roadmapNodes: parsed.data.roadmapNodes,
-        completedSteps: [],
-      },
+    let result = null;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        result = await prisma.$transaction(
+          async (tx) => {
+            const existingCount = await tx.roadmap.count({
+              where: { userId: user.id },
+            });
+            if (existingCount >= MAX_ROADMAPS_PER_USER) {
+              return { limitReached: true };
+            }
+            const roadmap = await tx.roadmap.create({
+              data: {
+                userId: user.id,
+                title: parsed.data.title,
+                phases: parsed.data.phases,
+                roadmapNodes: parsed.data.roadmapNodes,
+                completedSteps: [],
+              },
+              select: { id: true },
+            });
+            return { limitReached: false, roadmapId: roadmap.id };
+          },
+          { isolationLevel: "Serializable" }
+        );
+        break;
+      } catch (err) {
+        if (err?.code === "P2034" && attempt === 0) continue;
+        throw err;
+      }
+    }
+
+    if (result?.limitReached) {
+      return {
+        success: false,
+        errorCode: "ROADMAP_LIMIT_REACHED",
+        error: `Roadmap limit reached (max ${MAX_ROADMAPS_PER_USER})`,
+      };
+    }
+
+    await invalidateCache(cacheKeys.roadmaps(user.id)).catch((err) => {
+      console.warn("[roadmap] Cache invalidation failed:", err?.name ?? "unknown");
     });
-    await invalidateCache(cacheKeys.roadmaps(user.id));
-    return { success: true, roadmapId: roadmap.id };
+    return { success: true, roadmapId: result.roadmapId };
   } catch (error) {
     console.error("Error creating roadmap:", error?.code ?? error?.name ?? "unknown");
     return { success: false };
@@ -116,6 +151,7 @@ export async function getRoadmapsByUser() {
         const roadmaps = await prisma.roadmap.findMany({
           where: { userId: user.id },
           orderBy: { createdAt: "desc" },
+          take: 50,
         });
         return roadmaps.map((r) => ({
           ...r,
@@ -163,11 +199,17 @@ export async function updateCompletedSteps(id, completedSteps) {
     return { success: false };
   }
   try {
-    await prisma.roadmap.updateMany({
+    const dedupedSteps = [...new Set(parsedSteps.data)];
+    const updated = await prisma.roadmap.updateMany({
       where: { id: safeId, userId: user.id },
-      data: { completedSteps: parsedSteps.data },
+      data: { completedSteps: dedupedSteps },
     });
-    await invalidateCache(cacheKeys.roadmaps(user.id));
+    if (updated.count !== 1) {
+      return { success: false };
+    }
+    await invalidateCache(cacheKeys.roadmaps(user.id)).catch((err) => {
+      console.warn("[roadmap] Cache invalidation failed:", err?.name ?? "unknown");
+    });
     return { success: true };
   } catch (error) {
     console.error("Error updating completed steps:", error?.code ?? error?.name ?? "unknown");
@@ -182,8 +224,13 @@ export async function deleteRoadmap(id) {
   const user = await getDbUser();
   const safeId = assertId(id, "roadmapId");
   try {
-    await prisma.roadmap.deleteMany({ where: { id: safeId, userId: user.id } });
-    await invalidateCache(cacheKeys.roadmaps(user.id));
+    const deleted = await prisma.roadmap.deleteMany({ where: { id: safeId, userId: user.id } });
+    if (deleted.count !== 1) {
+      return { success: false };
+    }
+    await invalidateCache(cacheKeys.roadmaps(user.id)).catch((err) => {
+      console.warn("[roadmap] Cache invalidation failed:", err?.name ?? "unknown");
+    });
     return { success: true };
   } catch (error) {
     console.error("Error deleting roadmap:", error?.code ?? error?.name ?? "unknown");

@@ -29,15 +29,22 @@ const parseLiveKitApiHost = (rawUrl) => {
     return null;
   }
   const isProd = process.env.NODE_ENV === "production";
-  if (isProd && parsed.protocol !== "wss:" && parsed.protocol !== "https:") {
-    return null;
+  if (parsed.protocol === "wss:") {
+    return rawUrl.replace(/^wss:\/\//i, "https://");
   }
-  if (!isProd && !["wss:", "ws:", "https:", "http:"].includes(parsed.protocol)) {
-    return null;
+  if (parsed.protocol === "https:") {
+    return rawUrl;
   }
-  if (parsed.protocol === "wss:") return rawUrl.replace(/^wss:\/\//i, "https://");
-  if (parsed.protocol === "ws:") return rawUrl.replace(/^ws:\/\//i, "http://");
-  return rawUrl;
+  if (
+    !isProd &&
+    (parsed.protocol === "ws:" || parsed.protocol === "http:") &&
+    (parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1")
+  ) {
+    return parsed.protocol === "ws:"
+      ? rawUrl.replace(/^ws:\/\//i, "http://")
+      : rawUrl;
+  }
+  return null;
 };
 
 // User.id and Interview.id are both 36-char UUIDs in prisma/schema.prisma
@@ -183,19 +190,12 @@ export async function POST(request) {
       techstack:   dbInterview?.techstack ?? [],
     };
 
-    const sessionMetadata = JSON.stringify({
-      mode: reqData.type,
-      ...metadataPayload,
-    });
     const dispatchMetadata = JSON.stringify({
       type: reqData.type,
       ...metadataPayload,
     });
 
-    if (
-      Buffer.byteLength(sessionMetadata, "utf8") > MAX_METADATA_BYTES ||
-      Buffer.byteLength(dispatchMetadata, "utf8") > MAX_METADATA_BYTES
-    ) {
+    if (Buffer.byteLength(dispatchMetadata, "utf8") > MAX_METADATA_BYTES) {
       return Response.json(
         { success: false, error: "Interview metadata exceeds allowed size" },
         { status: 400 }
@@ -209,11 +209,11 @@ export async function POST(request) {
 
     const identity = `${serverUserId}-${randomUUID()}`;
 
-    // Omit metadata from the client JWT; pass only via room/dispatch metadata
+    // Omit metadata from the client JWT and room; pass only via dispatch metadata
     const token = new AccessToken(apiKey, apiSecret, {
       identity,
       name: serverUserName,
-      ttl: "30m",
+      ttl: "5m",
     });
 
     token.addGrant({
@@ -232,7 +232,6 @@ export async function POST(request) {
     try {
       await roomClient.createRoom({
         name: roomName,
-        metadata: sessionMetadata,
         emptyTimeout: 120,
         maxParticipants: 2,
       });
@@ -240,13 +239,17 @@ export async function POST(request) {
       if (!(error instanceof TwirpError) || error.code !== "already_exists") {
         throw error;
       }
-      await roomClient.updateRoomMetadata(roomName, sessionMetadata);
     }
 
     const dispatchClient = new AgentDispatchClient(liveKitApiHost, apiKey, apiSecret);
-    await dispatchClient.createDispatch(roomName, liveKitAgentName, {
-      metadata: dispatchMetadata,
-    });
+    try {
+      await dispatchClient.createDispatch(roomName, liveKitAgentName, {
+        metadata: dispatchMetadata,
+      });
+    } catch (dispatchError) {
+      await roomClient.deleteRoom(roomName).catch(() => {});
+      throw dispatchError;
+    }
 
     return Response.json(
       {
@@ -257,7 +260,7 @@ export async function POST(request) {
           roomName,
         },
       },
-      { status: 200 }
+      { status: 200, headers: { "Cache-Control": "no-store" } }
     );
   } catch (error) {
     console.error("Failed to create LiveKit token:", error?.code ?? error?.name ?? "unknown");

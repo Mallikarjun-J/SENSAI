@@ -1,2 +1,2 @@
-livekit-agents[openai,silero,noise-cancellation]>=1.2.0
+livekit-agents[openai,silero,noise-cancellation,turn-detector]>=1.2.0
 python-dotenv>=1.0.1

@@ -1,3 +1,4 @@
+import Link from "next/link";
 import LegalLayout from "@/components/landing/legal-layout";
 
 export const metadata = {
@@ -7,24 +8,25 @@ export const metadata = {
 
 const SECTIONS = [
   {
-    title: "1. Overview of Service",
+    title: "1. Overview of Service & Eligibility",
     items: [
       "SensAI provides AI-assisted career preparation tools, including Industry Insights, a multi-template Resume Builder, ATS Resume Analyzer, Cover Letter Generator, Mock Quizzes, LiveKit Voice Interviews, and Career Roadmaps.",
-      "You must maintain an authenticated account via Clerk to save workspaces, upload resumes, or run personalized AI tools.",
+      "You must be at least 13 years old (or the minimum age required in your jurisdiction) and maintain an authenticated account via Clerk to save workspaces, upload resumes, or run personalized AI tools.",
     ],
   },
   {
     title: "2. AI Outputs & Advisory Disclaimer",
     items: [
-      "ATS compatibility scores, interview evaluations, salary ranges, generated cover letters, and roadmap recommendations are informational estimates produced by AI models.",
+      "ATS compatibility scores, interview evaluations, salary ranges, generated cover letters, and roadmap recommendations are informational estimates produced by third-party AI models.",
       "SensAI does not guarantee interviews, job offers, or hiring outcomes. You are responsible for reviewing and verifying all resumes, cover letters, and details before submitting job applications.",
     ],
   },
   {
-    title: "3. Ownership of Your Content",
+    title: "3. Ownership & Intellectual Property",
     items: [
       "You retain full ownership of the personal details, resumes, PDF uploads, cover letters, and career information you enter into SensAI.",
-      "You grant SensAI permission only to store and process those inputs to render previews, run requested AI analyses, and deliver voice interview sessions.",
+      "You grant the SensAI operator permission only to store and process those inputs to render previews, run requested AI analyses, and deliver voice interview sessions.",
+      "The SensAI platform—including its software, design, resume templates, layout code, and branding—remains the intellectual property of the SensAI operator and may not be copied, redistributed, or resold without permission.",
     ],
   },
   {
@@ -45,8 +47,8 @@ const SECTIONS = [
     title: "6. Warranty, Liability & Contact",
     items: [
       "SensAI is provided on an \"as is\" and \"as available\" basis without warranties of uninterrupted availability, fitness for a particular purpose, or accuracy of AI-generated outputs.",
-      "To the extent permitted by applicable law, SensAI is not liable for indirect, incidental, or consequential damages arising from reliance on AI suggestions or temporary service outages.",
-      "These terms are governed by the laws applicable to the service operator's jurisdiction unless local consumer law requires otherwise. Questions may be sent via the Contact form on the home page.",
+      "To the maximum extent permitted by applicable law, the SensAI operator is not liable for indirect, incidental, special, or consequential damages, lost opportunities, or loss of data arising from use of the service, reliance on AI suggestions, or temporary outages.",
+      "These terms are governed by the laws applicable to the SensAI operator's jurisdiction unless local consumer law requires otherwise. Questions may be sent to the SensAI operator via the Contact form on the home page.",
     ],
   },
 ];
@@ -81,6 +83,13 @@ export default function TermsOfServicePage() {
           </ul>
         </section>
       ))}
+      <p className="px-1 text-xs leading-relaxed text-[#A1A1AA]">
+        For details on how personal information, uploads, and third-party services are handled, see our{" "}
+        <Link href="/privacy" className="text-[#FAFAFA] underline underline-offset-4 hover:text-zinc-300">
+          Privacy Policy
+        </Link>
+        .
+      </p>
     </LegalLayout>
   );
 }

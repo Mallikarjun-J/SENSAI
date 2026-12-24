@@ -114,7 +114,9 @@ function VoiceOrb({ connecting, compact = false, speaking = false }) {
 
 const MAX_PROCESSED_SEGMENTS = 500;
 const MAX_TRANSCRIPT_CHARS = 4000;
+const MAX_TRANSCRIPT_STREAM_BYTES = 16384;
 const MAX_DATA_PACKET_BYTES = 8192;
+const TRANSCRIPTION_TOPIC = "lk.transcription";
 
 const Agent = ({
   userName,
@@ -127,13 +129,17 @@ const Agent = ({
   const roomRef                 = useRef(null);
   const remoteAudioContainerRef = useRef(null);
   const processedSegmentIdsRef  = useRef(new Set());
+  const attachedTrackSidsRef    = useRef(new Set());
   const videoRef                = useRef(null);   // <video> for webcam
   const cameraStreamRef         = useRef(null);   // MediaStream for cleanup
   const roomNameRef             = useRef(null);   // Active LiveKit room name for deletion
-  const submittedRef            = useRef(false);  // Guard against double feedback submission
+  const submittedRef            = useRef(false);  // Guard against double feedback submission / redirect
   const callGenRef              = useRef(0);      // Cancels stale async call startups
   const cameraGenRef            = useRef(0);      // Cancels stale async camera requests
   const cleaningUpRef           = useRef(false);  // Prevents re-entrant room cleanup
+  const startingRef             = useRef(false);  // Synchronous guard for handleCall
+  const muteInFlightRef         = useRef(false);  // Prevents overlapping toggleMute calls
+  const cameraInFlightRef       = useRef(false);  // Prevents overlapping toggleCamera calls
 
   const [isSpeaking,         setIsSpeaking]         = useState(false);
   const [callStatus,         setCallStatus]         = useState(CallStatus.INACTIVE);
@@ -175,10 +181,18 @@ const Agent = ({
   };
 
   const toggleCamera = async () => {
-    if (cameraOn) {
-      stopCamera();
-    } else {
-      await startCamera();
+    if (cameraInFlightRef.current) return;
+    cameraInFlightRef.current = true;
+    try {
+      if (cameraOn) {
+        stopCamera();
+      } else {
+        await startCamera();
+      }
+    } catch {
+      if (!cameraStreamRef.current) setCameraOn(false);
+    } finally {
+      cameraInFlightRef.current = false;
     }
   };
 
@@ -241,6 +255,53 @@ const Agent = ({
     return null;
   };
 
+  const requestEndRoom = (name) => {
+    if (!name) return;
+    try {
+      fetch("/api/livekit/end-room", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ roomName: name }),
+        keepalive: true, // Guarantees execution even during tab close or page navigation
+      }).catch(() => {});
+    } catch {}
+  };
+
+  const teardownRoomInstance = (targetRoom) => {
+    if (!targetRoom) return;
+    try {
+      if (typeof targetRoom.unregisterTextStreamHandler === "function") {
+        try {
+          targetRoom.unregisterTextStreamHandler(TRANSCRIPTION_TOPIC);
+        } catch {}
+      }
+      targetRoom.localParticipant?.trackPublications?.forEach((pub) => {
+        try {
+          pub.track?.stop();
+        } catch {}
+      });
+      targetRoom.removeAllListeners();
+      targetRoom.disconnect();
+    } catch (err) {
+      console.error("Error disconnecting room:", err?.name ?? "unknown");
+    }
+  };
+
+  const attachRemoteAudioTrack = (track, pub) => {
+    if (!track || track.kind !== Track.Kind.Audio) return;
+    if (!remoteAudioContainerRef.current) return;
+    const sid = track.sid ?? pub?.trackSid;
+    if (sid && attachedTrackSidsRef.current.has(sid)) return;
+    if (sid) attachedTrackSidsRef.current.add(sid);
+    const el = track.attach();
+    el.setAttribute("playsinline", "true");
+    el.autoplay = true;
+    el.muted = false;
+    el.volume = 1.0;
+    remoteAudioContainerRef.current.appendChild(el);
+    el.play().catch(() => {});
+  };
+
   /* ── LiveKit room listeners ─────────────────────────────────────────── */
   const registerRoomListeners = (room) => {
     room.on(RoomEvent.Connected, () => {
@@ -267,20 +328,109 @@ const Agent = ({
     room.on(RoomEvent.TrackSubscribed, (track, pub, participant) => {
       if (track.kind !== Track.Kind.Audio) return;
       if (!isAgentParticipant(participant)) return;
-      if (!remoteAudioContainerRef.current) return;
-      const el = track.attach();
-      el.setAttribute("playsinline", "true");
-      el.autoplay = true;
-      el.muted = false;
-      el.volume = 1.0;
-      remoteAudioContainerRef.current.appendChild(el);
-      el.play().catch(() => {});
+      attachRemoteAudioTrack(track, pub);
     });
 
-    room.on(RoomEvent.TrackUnsubscribed, (track) => {
+    room.on(RoomEvent.TrackUnsubscribed, (track, pub) => {
       if (track.kind !== Track.Kind.Audio) return;
+      const sid = track.sid ?? pub?.trackSid;
+      if (sid) attachedTrackSidsRef.current.delete(sid);
       track.detach().forEach((el) => el.remove());
     });
+
+    const syncLocalMicMute = (pub, participant) => {
+      if (!participant || participant.identity !== room.localParticipant?.identity) return;
+      if (pub?.source && pub.source !== Track.Source.Microphone) return;
+      setIsMuted(!room.localParticipant.isMicrophoneEnabled);
+    };
+    room.on(RoomEvent.TrackMuted, syncLocalMicMute);
+    room.on(RoomEvent.TrackUnmuted, syncLocalMicMute);
+
+    if (typeof room.registerTextStreamHandler === "function") {
+      try {
+        room.registerTextStreamHandler(TRANSCRIPTION_TOPIC, async (reader, participantInfo) => {
+          try {
+            if (roomRef.current !== room) return;
+            const senderIdentity = participantInfo?.identity;
+            if (!senderIdentity) return;
+            const senderParticipant =
+              senderIdentity === room.localParticipant?.identity
+                ? room.localParticipant
+                : room.getParticipantByIdentity?.(senderIdentity) ??
+                  room.remoteParticipants?.get?.(senderIdentity);
+            let role = inferRoleFromParticipant(room, senderParticipant);
+            if (!role) return;
+
+            const attrs = reader?.info?.attributes ?? {};
+            const transcribedTrackId = attrs["lk.transcribed_track_id"];
+            if (
+              role === "assistant" &&
+              typeof transcribedTrackId === "string" &&
+              transcribedTrackId &&
+              room.localParticipant?.trackPublications
+            ) {
+              for (const pub of room.localParticipant.trackPublications.values()) {
+                if (pub.trackSid === transcribedTrackId) {
+                  role = "user";
+                  break;
+                }
+              }
+            }
+
+            if (
+              typeof reader?.info?.size === "number" &&
+              reader.info.size > MAX_TRANSCRIPT_STREAM_BYTES
+            ) {
+              return;
+            }
+
+            const encoder = new TextEncoder();
+            let totalBytes = 0;
+            let text = "";
+            for await (const chunk of reader) {
+              if (roomRef.current !== room) return;
+              if (typeof chunk !== "string") continue;
+              totalBytes += encoder.encode(chunk).byteLength;
+              if (totalBytes > MAX_TRANSCRIPT_STREAM_BYTES) {
+                break;
+              }
+              if (text.length < MAX_TRANSCRIPT_CHARS) {
+                text = (text + chunk).slice(0, MAX_TRANSCRIPT_CHARS);
+                if (role === "assistant") setLiveText(text);
+              }
+            }
+
+            if (roomRef.current !== room) return;
+            const finalAttr = attrs["lk.transcription_final"];
+            const isFinal = finalAttr === "true" || finalAttr === undefined;
+            const segId =
+              typeof attrs["lk.segment_id"] === "string"
+                ? attrs["lk.segment_id"]
+                : typeof reader?.info?.id === "string"
+                  ? reader.info.id
+                  : null;
+
+            if (role === "assistant") {
+              if (!isFinal) {
+                setLiveText(text);
+              } else {
+                if (segId && !trackSegmentId(segId)) return;
+                setLiveText("");
+                appendTranscriptMessage(role, text);
+              }
+            } else {
+              if (!isFinal) return;
+              if (segId && !trackSegmentId(segId)) return;
+              appendTranscriptMessage(role, text);
+            }
+          } catch {
+            // ignore aborted or malformed transcription stream
+          }
+        });
+      } catch {
+        // ignore if handler already registered
+      }
+    }
 
     room.on(RoomEvent.TrackPublished, (_pub, _participant) => {
     });
@@ -356,14 +506,7 @@ const Agent = ({
       const roomToClose = roomNameRef.current;
       if (roomToClose) {
         roomNameRef.current = null;
-        try {
-          fetch("/api/livekit/end-room", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ roomName: roomToClose }),
-            keepalive: true, // Guarantees execution even during tab close or page navigation
-          }).catch(() => {});
-        } catch {}
+        requestEndRoom(roomToClose);
       }
 
       // 2. Cancel any pending camera start and release hardware camera
@@ -374,24 +517,14 @@ const Agent = ({
         } catch {}
         cameraStreamRef.current = null;
       }
+      if (videoRef.current) videoRef.current.srcObject = null;
 
       // 3. Stop local audio tracks and disconnect LiveKit session (null ref first to avoid re-entry)
       const activeRoom = roomRef.current;
       roomRef.current = null;
-      if (activeRoom) {
-        try {
-          activeRoom.localParticipant?.trackPublications?.forEach((pub) => {
-            try {
-              pub.track?.stop();
-            } catch {}
-          });
-          activeRoom.removeAllListeners();
-          activeRoom.disconnect();
-        } catch (err) {
-          console.error("Error disconnecting room:", err);
-        }
-      }
+      teardownRoomInstance(activeRoom);
 
+      attachedTrackSidsRef.current.clear();
       setIsSpeaking(false);
       setCameraOn(false);
       if (remoteAudioContainerRef.current) remoteAudioContainerRef.current.innerHTML = "";
@@ -436,11 +569,11 @@ const Agent = ({
   };
 
   useEffect(() => {
-    if (callStatus === CallStatus.FINISHED) {
+    if (callStatus === CallStatus.FINISHED && !submittedRef.current) {
+      submittedRef.current = true;
       if (type === "generate") {
         router.push("/interview/voice");
-      } else if (!submittedRef.current) {
-        submittedRef.current = true;
+      } else {
         setReportError("");
         setIsGeneratingReport(true);
         handleGenerateFeedback(messages);
@@ -450,11 +583,18 @@ const Agent = ({
 
   /* ── Call handlers ──────────────────────────────────────────────────── */
   const handleCall = async () => {
+    if (startingRef.current || roomRef.current) return;
+    startingRef.current = true;
     const callGen = ++callGenRef.current;
+    let localRoom = null;
+    let createdRoomName = null;
     try {
       setCallStatus(CallStatus.CONNECTING);
       setReportError("");
+      setIsMuted(false);
+      setLiveText("");
       processedSegmentIdsRef.current.clear();
+      attachedTrackSidsRef.current.clear();
       submittedRef.current = false;
       setMessages([]);
 
@@ -468,57 +608,75 @@ const Agent = ({
         headers: { "Content-Type": "application/json" },
         body:    JSON.stringify(tokenRequestBody),
       });
-      if (callGenRef.current !== callGen) return;
 
       const payload = await response.json();
-      if (callGenRef.current !== callGen) return;
-      if (!response.ok || !payload.success || !payload.data) {
-        throw new Error(payload.error ?? "Failed to initialize LiveKit session");
+      if (!response.ok || !payload?.success || !payload?.data) {
+        if (callGenRef.current !== callGen) return;
+        throw new Error(payload?.error ?? "Failed to initialize LiveKit session");
       }
 
-      roomNameRef.current = payload.data.roomName;
+      createdRoomName = payload.data.roomName;
+      if (callGenRef.current !== callGen) {
+        requestEndRoom(createdRoomName);
+        return;
+      }
+
+      roomNameRef.current = createdRoomName;
 
       const room = new Room({ adaptiveStream: false, dynacast: false });
+      localRoom = room;
       registerRoomListeners(room);
       roomRef.current = room;
 
       await room.connect(payload.data.url, payload.data.token);
       if (callGenRef.current !== callGen) {
-        cleanupRoom();
+        if (roomRef.current === room) roomRef.current = null;
+        if (roomNameRef.current === createdRoomName) {
+          roomNameRef.current = null;
+          requestEndRoom(createdRoomName);
+        }
+        teardownRoomInstance(room);
         return;
       }
 
       await room.localParticipant.setMicrophoneEnabled(true);
       if (callGenRef.current !== callGen) {
-        cleanupRoom();
+        if (roomRef.current === room) roomRef.current = null;
+        if (roomNameRef.current === createdRoomName) {
+          roomNameRef.current = null;
+          requestEndRoom(createdRoomName);
+        }
+        teardownRoomInstance(room);
         return;
       }
+      setIsMuted(!room.localParticipant.isMicrophoneEnabled);
 
       // Attach any audio tracks already in the room (agent may have joined before us)
-      const attachAudio = (track) => {
-        if (!remoteAudioContainerRef.current) return;
-        const el = track.attach();
-        el.setAttribute("playsinline", "true");
-        el.autoplay = true;
-        el.muted = false;
-        el.volume = 1.0;
-        remoteAudioContainerRef.current.appendChild(el);
-        el.play().catch(() => {});
-      };
-
       for (const participant of room.remoteParticipants.values()) {
         if (!isAgentParticipant(participant)) continue;
         for (const pub of participant.trackPublications.values()) {
           if (pub.track && pub.track.kind === Track.Kind.Audio) {
-            attachAudio(pub.track);
+            attachRemoteAudioTrack(pub.track, pub);
           }
         }
       }
     } catch (error) {
-      if (callGenRef.current !== callGen) return;
+      if (callGenRef.current !== callGen) {
+        if (localRoom) {
+          if (roomRef.current === localRoom) roomRef.current = null;
+          teardownRoomInstance(localRoom);
+        }
+        if (createdRoomName && roomNameRef.current === createdRoomName) {
+          roomNameRef.current = null;
+          requestEndRoom(createdRoomName);
+        }
+        return;
+      }
       console.error("Error starting LiveKit call", error?.name ?? "unknown");
       cleanupRoom();
       setCallStatus(CallStatus.INACTIVE);
+    } finally {
+      startingRef.current = false;
     }
   };
 
@@ -530,10 +688,22 @@ const Agent = ({
   };
 
   const toggleMute = async () => {
-    if (!roomRef.current) return;
-    const enabled = !isMuted;
-    await roomRef.current.localParticipant.setMicrophoneEnabled(!enabled);
-    setIsMuted(enabled);
+    const room = roomRef.current;
+    if (!room || muteInFlightRef.current) return;
+    muteInFlightRef.current = true;
+    try {
+      const nextEnabled = !room.localParticipant.isMicrophoneEnabled;
+      await room.localParticipant.setMicrophoneEnabled(nextEnabled);
+      if (roomRef.current === room) {
+        setIsMuted(!room.localParticipant.isMicrophoneEnabled);
+      }
+    } catch {
+      if (roomRef.current === room) {
+        setIsMuted(!room.localParticipant.isMicrophoneEnabled);
+      }
+    } finally {
+      muteInFlightRef.current = false;
+    }
   };
 
   /* ── Derived state ──────────────────────────────────────────────────── */

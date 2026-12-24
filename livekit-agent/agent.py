@@ -7,7 +7,8 @@ from pathlib import Path
 import re
 import secrets
 import time
-from typing import Any
+from typing import Any, Callable
+import unicodedata
 
 from dotenv import load_dotenv
 
@@ -36,8 +37,20 @@ MAX_QUESTIONS = 20
 MAX_QUESTION_LEN = 2000
 MAX_TECHSTACK = 20
 MAX_TECH_LEN = 60
+MAX_USER_TURNS_INTERVIEW = 20
+MAX_USER_TURNS_GENERATE = 16
+MAX_USER_TURNS_CAP = 30
+PARTICIPANT_WAIT_TIMEOUT_SECONDS = 45
 ALLOWED_MODES = {"interview", "generate"}
-_CTRL_RE = re.compile(r"[\x00-\x1f\x7f]+")
+_CLOSING_RE = re.compile(
+    r"\b(?:"
+    r"this concludes (?:our|the) interview"
+    r"|that concludes (?:our|the) interview"
+    r"|(?:our|the) interview (?:is|has been|is now) (?:concluded|complete|over)"
+    r"|(?:concludes|conclude) (?:our|the|this) (?:interview|session)"
+    r")[.!?]?\s*$",
+    re.IGNORECASE,
+)
 
 
 def _safe_json_loads(raw: str | None) -> dict[str, Any]:
@@ -53,10 +66,14 @@ def _safe_json_loads(raw: str | None) -> dict[str, Any]:
 
 
 def _sanitize_text(value: Any, max_len: int, default: str = "") -> str:
-    """Reject non-strings, strip control chars, normalize whitespace, and cap length."""
+    """Reject non-strings, strip Unicode Cc/Cf chars, normalize whitespace, and cap length."""
     if not isinstance(value, str):
         return default
-    cleaned = _CTRL_RE.sub(" ", value)
+    cleaned = "".join(
+        " " if unicodedata.category(ch) == "Cc" else ch
+        for ch in value
+        if unicodedata.category(ch) != "Cf"
+    )
     cleaned = re.sub(r"\s+", " ", cleaned).strip()
     return cleaned[:max_len] if cleaned else default
 
@@ -133,9 +150,12 @@ class InterviewPrepAgent(Agent):
         level: str,
         techstack: list[str],
         room: rtc.Room,
+        on_shutdown: Callable[[str], None] | None = None,
     ) -> None:
         self._room = room
+        self._on_shutdown = on_shutdown
         self._ended = False
+        self._session_closed = False
         self._bg_tasks: set[asyncio.Task[Any]] = set()
         self._last_activity = time.monotonic()
 
@@ -219,17 +239,46 @@ class InterviewPrepAgent(Agent):
     def touch_activity(self) -> None:
         self._last_activity = time.monotonic()
 
+    def _on_task_done(self, task: asyncio.Task[Any]) -> None:
+        self._bg_tasks.discard(task)
+        if task.cancelled():
+            return
+        exc = task.exception()
+        if exc is not None:
+            logger.error("Background task failed: %s", type(exc).__name__)
+
     def track_task(self, coro: Any) -> asyncio.Task[Any]:
         task = asyncio.get_running_loop().create_task(coro)
         self._bg_tasks.add(task)
-        task.add_done_callback(self._bg_tasks.discard)
+        task.add_done_callback(self._on_task_done)
         return task
 
-    def _cancel_watchdogs(self) -> None:
+    def cancel_watchdogs(self) -> None:
         current = asyncio.current_task()
         for task in list(self._bg_tasks):
             if task is not current and not task.done():
                 task.cancel()
+
+    async def cleanup_tasks(self) -> None:
+        current = asyncio.current_task()
+        pending = [t for t in list(self._bg_tasks) if t is not current and not t.done()]
+        for task in pending:
+            task.cancel()
+        if pending:
+            await asyncio.gather(*pending, return_exceptions=True)
+
+    async def close_session(self) -> None:
+        if self._session_closed:
+            return
+        self._session_closed = True
+        try:
+            active_session = self.session
+        except RuntimeError:
+            return
+        try:
+            await active_session.aclose()
+        except Exception as error:
+            logger.warning("Error closing session: %s", type(error).__name__)
 
     async def on_enter(self) -> None:
         """Start the interview without waiting for the candidate to speak."""
@@ -244,33 +293,43 @@ class InterviewPrepAgent(Agent):
         )
 
     async def end_session(self, reason: str = "completed") -> None:
-        """Notify the frontend, then disconnect the room."""
+        """Notify the frontend, close the session, disconnect, and shut down."""
         if self._ended:
             return
 
         self._ended = True
-        self._cancel_watchdogs()
+        self.cancel_watchdogs()
 
-        try:
-            payload = json.dumps({"event": "session-ended"}).encode("utf-8")
-            await self._room.local_participant.publish_data(
-                payload,
-                reliable=True,
-            )
-            logger.info("Sent session-ended signal (reason=%s).", reason)
+        if reason != "room_disconnected":
+            try:
+                payload = json.dumps({"event": "session-ended"}).encode("utf-8")
+                await self._room.local_participant.publish_data(
+                    payload,
+                    reliable=True,
+                )
+                logger.info("Sent session-ended signal (reason=%s).", reason)
 
-            # Gives the frontend time to receive the event before disconnecting.
-            await asyncio.sleep(1)
+                # Gives the frontend time to receive the event before disconnecting.
+                await asyncio.sleep(1)
 
-        except Exception as error:
-            logger.warning("Could not send session-ended signal: %s", type(error).__name__)
+            except Exception as error:
+                logger.warning("Could not send session-ended signal: %s", type(error).__name__)
 
-        try:
-            await self._room.disconnect()
-            logger.info("Room disconnected (reason=%s).", reason)
+        await self.close_session()
 
-        except Exception as error:
-            logger.warning("Error disconnecting room: %s", type(error).__name__)
+        if reason != "room_disconnected":
+            try:
+                await self._room.disconnect()
+                logger.info("Room disconnected (reason=%s).", reason)
+
+            except Exception as error:
+                logger.warning("Error disconnecting room: %s", type(error).__name__)
+
+        if self._on_shutdown is not None:
+            try:
+                self._on_shutdown(reason)
+            except Exception as error:
+                logger.warning("Error invoking shutdown: %s", type(error).__name__)
 
 
 server = AgentServer()
@@ -283,15 +342,17 @@ def prewarm(proc: JobProcess) -> None:
 server.setup_fnc = prewarm
 
 
-@server.rtc_session(
-    agent_name=os.getenv("LIVEKIT_AGENT_NAME", "sensai-interview-agent")
-)
+_AGENT_NAME = (os.getenv("LIVEKIT_AGENT_NAME") or "").strip()
+if not _AGENT_NAME:
+    logger.critical("LIVEKIT_AGENT_NAME is required and must be non-empty.")
+    raise SystemExit(1)
+
+
+@server.rtc_session(agent_name=_AGENT_NAME)
 async def entrypoint(ctx: JobContext) -> None:
     job_meta = _safe_json_loads(getattr(ctx.job, "metadata", None))
-    room_meta = _safe_json_loads(ctx.room.metadata)
-    merged = {**room_meta, **job_meta}
 
-    raw_mode = merged.get("mode") if "mode" in merged else merged.get("type")
+    raw_mode = job_meta.get("type") if "type" in job_meta else job_meta.get("mode")
     mode = _sanitize_text(raw_mode, 32).lower()
     if mode not in ALLOWED_MODES:
         logger.warning("Rejected session with invalid mode (room=%s).", _opaque_id(ctx.room.name))
@@ -301,18 +362,27 @@ async def entrypoint(ctx: JobContext) -> None:
             pass
         return
 
-    questions = _extract_questions(merged)
-    user_name = _sanitize_text(merged.get("userName"), 80, "Candidate")
-    role = _sanitize_text(merged.get("role"), 120, "Software Engineer")
-    level = _sanitize_text(merged.get("level"), 40, "")
-    techstack = _extract_string_list(merged, "techstack", MAX_TECHSTACK, MAX_TECH_LEN)
+    questions = _extract_questions(job_meta)
+    user_name = _sanitize_text(job_meta.get("userName"), 80, "Candidate")
+    role = _sanitize_text(job_meta.get("role"), 120, "Software Engineer")
+    level = _sanitize_text(job_meta.get("level"), 40, "")
+    techstack = _extract_string_list(job_meta, "techstack", MAX_TECHSTACK, MAX_TECH_LEN)
+    max_user_turns = (
+        MAX_USER_TURNS_GENERATE
+        if mode == "generate"
+        else min(MAX_USER_TURNS_CAP, max(12, len(questions) * 3))
+        if questions
+        else MAX_USER_TURNS_INTERVIEW
+    )
+    user_turns = 0
 
     logger.info(
-        "Session started - room=%s, mode=%s, questions=%d, techstack=%d",
+        "Session started - room=%s, mode=%s, questions=%d, techstack=%d, max_turns=%d",
         _opaque_id(ctx.room.name),
         mode,
         len(questions),
         len(techstack),
+        max_user_turns,
     )
 
     agent = InterviewPrepAgent(
@@ -322,6 +392,7 @@ async def entrypoint(ctx: JobContext) -> None:
         level=level,
         techstack=techstack,
         room=ctx.room,
+        on_shutdown=lambda reason: ctx.shutdown(reason=reason),
     )
 
     session = AgentSession(
@@ -342,27 +413,38 @@ async def entrypoint(ctx: JobContext) -> None:
         preemptive_generation=False,
     )
 
-    @session.on("user_speech_committed")
-    def on_user_speech_committed(_message: Any) -> None:
+    @session.on("conversation_item_added")
+    def on_conversation_item_added(event: Any) -> None:
+        nonlocal user_turns
+        item = getattr(event, "item", None)
+        if item is None:
+            return
+
+        item_role = getattr(item, "role", None)
+        if item_role not in ("user", "assistant"):
+            return
+
+        text = getattr(item, "text_content", None)
+        if not isinstance(text, str):
+            text = _speech_text(item)
+        text = text.strip()
+        if not text:
+            return
+
         agent.touch_activity()
 
-    @session.on("agent_speech_committed")
-    def on_agent_speech_committed(message: Any) -> None:
-        agent.touch_activity()
-        text = _speech_text(message)
+        if item_role == "user":
+            user_turns += 1
+            if user_turns >= max_user_turns and not agent._ended:
+                logger.info(
+                    "Max user turns reached (room=%s, turns=%d) - ending session.",
+                    _opaque_id(ctx.room.name),
+                    user_turns,
+                )
+                agent.track_task(agent.end_session("max_turns"))
+            return
 
-        closing_detected = re.search(
-            r"\b("
-            r"this concludes (?:our|the) interview"
-            r"|that concludes (?:our|the) interview"
-            r"|(?:our|the) interview (?:is|has been|is now) (?:concluded|complete|over)"
-            r"|(?:concludes|conclude) (?:our|the|this) (?:interview|session)"
-            r")\b",
-            text,
-            re.IGNORECASE,
-        )
-
-        if closing_detected and not agent._ended:
+        if user_turns >= 1 and _CLOSING_RE.search(text) and not agent._ended:
             logger.info("Closing phrase detected (room=%s) - ending session.", _opaque_id(ctx.room.name))
             agent.track_task(agent.end_session("closing_phrase"))
 
@@ -371,6 +453,21 @@ async def entrypoint(ctx: JobContext) -> None:
         if not agent._ended and len(ctx.room.remote_participants) == 0:
             logger.info("Candidate disconnected (room=%s) - ending session.", _opaque_id(ctx.room.name))
             agent.track_task(agent.end_session("participant_disconnected"))
+
+    @ctx.room.on("disconnected")
+    def on_room_disconnected(*_args: Any) -> None:
+        logger.info("Room disconnected (room=%s).", _opaque_id(ctx.room.name))
+        agent.cancel_watchdogs()
+        if not agent._ended:
+            agent.track_task(agent.end_session("room_disconnected"))
+
+    async def _on_shutdown(*_args: Any) -> None:
+        agent._ended = True
+        agent.cancel_watchdogs()
+        await agent.close_session()
+        await agent.cleanup_tasks()
+
+    ctx.add_shutdown_callback(_on_shutdown)
 
     async def _watchdog() -> None:
         started_at = time.monotonic()
@@ -389,22 +486,45 @@ async def entrypoint(ctx: JobContext) -> None:
         except asyncio.CancelledError:
             return
 
-    agent.track_task(_watchdog())
+    await ctx.connect()
+    try:
+        await asyncio.wait_for(
+            ctx.wait_for_participant(),
+            timeout=PARTICIPANT_WAIT_TIMEOUT_SECONDS,
+        )
+    except asyncio.TimeoutError:
+        logger.warning(
+            "Timed out waiting for participant (room=%s) - closing session.",
+            _opaque_id(ctx.room.name),
+        )
+        try:
+            await ctx.room.disconnect()
+        except Exception:
+            pass
+        try:
+            ctx.shutdown(reason="participant_timeout")
+        except Exception:
+            pass
+        return
 
-    await session.start(
-        agent=agent,
-        room=ctx.room,
-        room_options=room_io.RoomOptions(
-            audio_input=room_io.AudioInputOptions(
-                noise_cancellation=lambda params: (
-                    noise_cancellation.BVCTelephony()
-                    if params.participant.kind
-                    == rtc.ParticipantKind.PARTICIPANT_KIND_SIP
-                    else noise_cancellation.BVC()
+    try:
+        agent.track_task(_watchdog())
+        await session.start(
+            agent=agent,
+            room=ctx.room,
+            room_options=room_io.RoomOptions(
+                audio_input=room_io.AudioInputOptions(
+                    noise_cancellation=lambda params: (
+                        noise_cancellation.BVCTelephony()
+                        if params.participant.kind
+                        == rtc.ParticipantKind.PARTICIPANT_KIND_SIP
+                        else noise_cancellation.BVC()
+                    ),
                 ),
             ),
-        ),
-    )
+        )
+    finally:
+        await agent.cleanup_tasks()
 
 
 if __name__ == "__main__":

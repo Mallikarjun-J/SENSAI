@@ -163,6 +163,7 @@ export async function getWorkspaceOverview() {
   const [
     resumes,
     analyses,
+    latestDoneAnalysis,
     interviews,
     voiceFeedback,
     assessments,
@@ -186,10 +187,14 @@ export async function getWorkspaceOverview() {
         jobTitle: true,
         status: true,
         overallScore: true,
-        feedback: true,
         createdAt: true,
         updatedAt: true,
       },
+    }),
+    prisma.resumeAnalysis.findFirst({
+      where: { userId: user.id, status: "DONE" },
+      orderBy: { updatedAt: "desc" },
+      select: { id: true, companyName: true, feedback: true },
     }),
     prisma.interview.findMany({
       where: { userId: user.id },
@@ -447,7 +452,6 @@ export async function getWorkspaceOverview() {
   // ── Derived "This Week's Plan" (read-only smart next steps) ────────────────
   const plan = [];
 
-  const latestDoneAnalysis = analyses.find((a) => a.status === "DONE");
   if (latestDoneAnalysis) {
     const lowestCat = findLowestAnalysisCategory(latestDoneAnalysis.feedback);
     plan.push({

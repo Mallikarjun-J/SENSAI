@@ -18,7 +18,14 @@ import {
 } from "@/lib/server/read-body";
 import redis from "@/lib/redis";
 
+// Vercel Pro / Node runtime timeout covering Gemini + bounded YouTube fetches
+export const maxDuration = 120;
+
 const MAX_BODY_BYTES = 16 * 1024;
+// Must match MAX_ROADMAPS_PER_USER in actions/roadmap.js
+const MAX_ROADMAPS_PER_USER = 20;
+const CONTROL_AND_BIDI_RE =
+  /[\x00-\x1f\x7f\u0080-\u009f\u00ad\u061c\u200b-\u200f\u2028\u2029\u202a-\u202e\u2060\u2066-\u2069\ufeff]/g;
 const RELEASE_LOCK_LUA =
   "if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('del', KEYS[1]) else return 0 end";
 
@@ -27,12 +34,18 @@ const generateRoadmapSchema = z.object({
     .string()
     .trim()
     .max(120)
-    .transform((s) => s.replace(/[\x00-\x1f\x7f]/g, "").trim())
+    .transform((s) => s.replace(CONTROL_AND_BIDI_RE, "").trim())
     .refine((s) => s.replace(/['"]/g, "").trim().length > 0, {
       message: "Valid career name is required",
     }),
   skills: z
-    .array(z.string().trim().max(60))
+    .array(
+      z
+        .string()
+        .trim()
+        .max(60)
+        .transform((s) => s.replace(CONTROL_AND_BIDI_RE, "").trim())
+    )
     .max(30)
     .optional()
     .default([])
@@ -100,6 +113,20 @@ export async function POST(req) {
     return NextResponse.json({ error: "Service unavailable" }, { status: 503 });
   }
 
+  // ── Pre-check roadmap limit before lock + expensive Gemini/YouTube calls ───
+  try {
+    const roadmapCount = await prisma.roadmap.count({ where: { userId: dbUser.id } });
+    if (roadmapCount >= MAX_ROADMAPS_PER_USER) {
+      return NextResponse.json(
+        { error: `Roadmap limit reached (max ${MAX_ROADMAPS_PER_USER})` },
+        { status: 403 }
+      );
+    }
+  } catch (error) {
+    console.error("[roadmap/generate] Roadmap count failed:", error?.code ?? error?.name ?? "unknown");
+    return NextResponse.json({ error: "Service unavailable" }, { status: 503 });
+  }
+
   // ── Distributed lock with owner token: prevent duplicate concurrent runs ────
   const lockKey = `lock:roadmap-gen:${dbUser.id}`;
   const lockToken = randomUUID();
@@ -124,17 +151,20 @@ export async function POST(req) {
       { skills, experience }
     );
 
-    const { success, roadmapId, error: saveError } = await createRoadmap({
+    const { success, roadmapId, errorCode } = await createRoadmap({
       title: projectName,
       phases,
       roadmapNodes,
     });
 
     if (!success) {
-      return NextResponse.json(
-        { error: saveError ?? "Failed to save roadmap" },
-        { status: saveError?.includes("limit") ? 403 : 500 }
-      );
+      if (errorCode === "ROADMAP_LIMIT_REACHED") {
+        return NextResponse.json(
+          { error: `Roadmap limit reached (max ${MAX_ROADMAPS_PER_USER})` },
+          { status: 403 }
+        );
+      }
+      return NextResponse.json({ error: "Failed to save roadmap" }, { status: 500 });
     }
 
     return NextResponse.json({ success: true, roadmapId, title: projectName });

@@ -13,6 +13,7 @@ import { ScoreBadge } from "../_components/score-badge";
 import { BuilderResumePreview } from "../_components/builder-resume-preview";
 import PdfThumbnail from "@/components/pdf-thumbnail";
 import BackButton from "@/components/back-button";
+import { getSafePdfUrl } from "@/lib/pdf-url";
 
 export async function generateMetadata({ params }) {
   const { userId } = await auth();
@@ -24,19 +25,6 @@ export async function generateMetadata({ params }) {
       ? `${analysis.jobTitle} at ${analysis.companyName} - SensAI`
       : "Resume Analysis - SensAI",
   };
-}
-
-const ALLOWED_PDF_HOSTS = ["utfs.io", "uploadthing.com", "ufs.sh"];
-function isSafeResumeUrl(rawUrl) {
-  if (typeof rawUrl !== "string" || !rawUrl.trim()) return false;
-  try {
-    const parsed = new URL(rawUrl.trim());
-    if (parsed.protocol !== "https:") return false;
-    const host = parsed.hostname.toLowerCase();
-    return ALLOWED_PDF_HOSTS.some((d) => host === d || host.endsWith(`.${d}`));
-  } catch {
-    return false;
-  }
 }
 
 /* ─── Score bar (sidebar) ────────────────────────────────────────────────── */
@@ -144,6 +132,7 @@ export default async function AnalysisPage({ params }) {
   if (!analysis) notFound();
 
   const feedback = analysis.feedback;
+  const safeResumeUrl = getSafePdfUrl(analysis.resumeUrl);
 
   // Build category list for Tabs breakdown
   const breakdownCategories = feedback
@@ -212,17 +201,17 @@ export default async function AnalysisPage({ params }) {
           {/* ── LEFT SIDEBAR ─────────────────────────────────────────────── */}
           <aside className="lg:w-[290px] xl:w-[320px] flex-shrink-0 space-y-4 order-last lg:order-first">
             {/* PDF preview or Builder resume card */}
-            {isSafeResumeUrl(analysis.resumeUrl) ? (
+            {safeResumeUrl ? (
               <>
                 {/* PDF Canvas preview */}
                 <div className="rounded-xl overflow-hidden border border-white/10 bg-white/[0.02] aspect-[3/4] relative">
                   <PdfThumbnail
-                    url={analysis.resumeUrl}
+                    url={safeResumeUrl}
                     className="w-full h-full"
                   />
                 </div>
 
-                <a href={analysis.resumeUrl} target="_blank" rel="noopener noreferrer" className="block">
+                <a href={safeResumeUrl} target="_blank" rel="noopener noreferrer" className="block">
                   <Button variant="outline" className="w-full rounded-lg border-white/10 gap-2">
                     <ExternalLink className="h-4 w-4" /> Open Full PDF
                   </Button>
@@ -237,7 +226,7 @@ export default async function AnalysisPage({ params }) {
                 />
 
                 {analysis.resumeKey && (
-                  <Link href={`/resume/builder/${analysis.resumeKey}`} className="block">
+                  <Link href={`/resume/builder/${encodeURIComponent(analysis.resumeKey)}`} className="block">
                     <Button variant="outline" className="w-full rounded-lg border-white/10 gap-2">
                       <ExternalLink className="h-4 w-4" /> Edit in Resume Builder
                     </Button>

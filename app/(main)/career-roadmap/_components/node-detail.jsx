@@ -41,15 +41,23 @@ export default function NodeDetail({ node, allNodes = [], onClose, isCompleted =
 
   const loadInstructions = async () => {
     if (instructions.length || loadingAI) return;
+    const description = String(node.description ?? "")
+      .replace(/[\x00-\x1f\x7f\u0080-\u009f\u00ad\u061c\u200b-\u200f\u2028\u2029\u202a-\u202e\u2060\u2066-\u2069\ufeff]/g, "")
+      .trim()
+      .slice(0, 300);
+    if (!description) return;
     setLoadingAI(true);
     try {
       const res = await fetch("/api/roadmap/instructions", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ description: node.description }),
+        body: JSON.stringify({ description }),
       });
+      if (!res.ok) return;
       const data = await res.json();
-      if (data.instructions) setInstructions(data.instructions);
+      if (Array.isArray(data?.instructions)) {
+        setInstructions(data.instructions.filter((item) => typeof item === "string"));
+      }
     } catch {
       /* silent */
     } finally {

@@ -13,6 +13,10 @@ import {
 } from "@/actions/resume";
 import { ConfirmDeleteDialog } from "@/components/confirm-delete-dialog";
 
+function isValidResumeId(id) {
+  return typeof id === "string" && id.trim().length > 0 && id !== "." && id !== "..";
+}
+
 function EmptyState({ onCreate }) {
   return (
     <div className="flex min-h-[400px] flex-col items-center justify-center rounded-md border border-dashed border-white/15 bg-white/[0.02] text-center">
@@ -50,8 +54,11 @@ function ResumeCard({ resume, onDelete, onRename }) {
   };
 
   const handleRename = async () => {
-    if (title.trim() && title !== resume.title) {
-      await onRename({ resumeId: resume.id, title: title.trim() });
+    const trimmed = title.trim();
+    if (trimmed && trimmed !== resume.title) {
+      await onRename({ resumeId: resume.id, title: trimmed });
+    } else if (!trimmed) {
+      setTitle(resume.title);
     }
     setEditing(false);
   };
@@ -74,6 +81,7 @@ function ResumeCard({ resume, onDelete, onRename }) {
           <input
             autoFocus
             value={title}
+            maxLength={120}
             onChange={(e) => setTitle(e.target.value)}
             onBlur={handleRename}
             onKeyDown={(e) => { if (e.key === "Enter") handleRename(); if (e.key === "Escape") { setTitle(resume.title); setEditing(false); } }}
@@ -107,7 +115,11 @@ function ResumeCard({ resume, onDelete, onRename }) {
 
       <div className="flex items-center gap-2 border-t border-white/10 bg-white/[0.02] px-4 py-3">
         <button
-          onClick={() => router.push(`/resume/builder/${encodeURIComponent(resume.id)}`)}
+          onClick={() => {
+            if (isValidResumeId(resume.id)) {
+              router.push(`/resume/builder/${encodeURIComponent(resume.id)}`);
+            }
+          }}
           className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-md bg-primary/10 border border-primary/25 px-3 py-2 text-sm font-medium text-primary hover:bg-primary/20 transition-all"
         >
           <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -163,15 +175,17 @@ export default function ResumePage() {
   });
 
   const createMut = useMutation({
-    mutationFn: () => createResume({ title: newTitle }),
+    mutationFn: () => createResume({ title: newTitle.trim() }),
     onSuccess: (data) => {
       toast.success("Resume created!");
       setCreateOpen(false);
       setNewTitle("");
       qc.invalidateQueries({ queryKey: ["resumes"] });
-      router.push(`/resume/builder/${encodeURIComponent(data.id)}`);
+      if (isValidResumeId(data?.id)) {
+        router.push(`/resume/builder/${encodeURIComponent(data.id)}`);
+      }
     },
-    onError: (e) => toast.error(e.message),
+    onError: () => toast.error("Failed to create resume"),
   });
 
   const deleteMut = useMutation({
@@ -186,30 +200,32 @@ export default function ResumePage() {
   const renameMut = useMutation({
     mutationFn: ({ resumeId, title }) => renameResume({ resumeId, title }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["resumes"] }),
+    onError: () => toast.error("Failed to rename resume"),
   });
 
   const importTextMut = useMutation({
-    mutationFn: () => parseResumeFromText({ title: importTitle, resumeText }),
+    mutationFn: () => parseResumeFromText({ title: importTitle.trim(), resumeText }),
     onSuccess: (data) => {
       toast.success("Resume imported!");
       setImportOpen(false);
       setImportTitle("");
       setResumeText("");
       qc.invalidateQueries({ queryKey: ["resumes"] });
-      router.push(`/resume/builder/${encodeURIComponent(data.resumeId)}`);
+      if (isValidResumeId(data?.resumeId)) {
+        router.push(`/resume/builder/${encodeURIComponent(data.resumeId)}`);
+      }
     },
-    onError: (e) => toast.error(e.message),
+    onError: () => toast.error("Failed to import resume"),
   });
 
   const importPdfMut = useMutation({
     mutationFn: async () => {
       const fd = new FormData();
       fd.append("file", pdfFile);
-      fd.append("title", importTitle);
+      fd.append("title", importTitle.trim());
       const res = await fetch("/api/parse-resume-pdf", { method: "POST", body: fd });
       if (!res.ok) {
-        const errBody = await res.json().catch(() => ({}));
-        throw new Error(errBody.error || "Failed to parse PDF");
+        throw new Error("Failed to parse PDF");
       }
       return res.json();
     },
@@ -220,9 +236,11 @@ export default function ResumePage() {
       setPdfFile(null);
       setPdfName("");
       qc.invalidateQueries({ queryKey: ["resumes"] });
-      router.push(`/resume/builder/${encodeURIComponent(data.resumeId)}`);
+      if (isValidResumeId(data?.resumeId)) {
+        router.push(`/resume/builder/${encodeURIComponent(data.resumeId)}`);
+      }
     },
-    onError: (e) => toast.error(e.message),
+    onError: () => toast.error("Failed to import PDF"),
   });
 
   return (
@@ -302,6 +320,7 @@ export default function ResumePage() {
                   required
                   autoFocus
                   value={newTitle}
+                  maxLength={120}
                   onChange={(e) => setNewTitle(e.target.value)}
                   placeholder="e.g. Frontend Developer - Google"
                   className="w-full rounded-md border border-white/10 bg-white/5 px-3 py-2.5 text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all"
@@ -356,6 +375,7 @@ export default function ResumePage() {
                 <label className="text-sm font-medium">Resume Title (optional)</label>
                 <input
                   value={importTitle}
+                  maxLength={120}
                   onChange={(e) => setImportTitle(e.target.value)}
                   placeholder="e.g. Software Engineer 2025"
                   className="w-full rounded-md border border-white/10 bg-white/5 px-3 py-2.5 text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all"
@@ -398,12 +418,40 @@ export default function ResumePage() {
                             type="file"
                             accept=".pdf,application/pdf"
                             className="hidden"
-                            onChange={(e) => {
+                            onChange={async (e) => {
                               const f = e.target.files?.[0];
+                              e.target.value = "";
                               if (!f) return;
+                              if (f.size === 0) {
+                                toast.error("Selected file is empty");
+                                return;
+                              }
                               if (f.size > 4 * 1024 * 1024) {
                                 toast.error("File too large - max 4 MB");
-                                e.target.value = "";
+                                return;
+                              }
+                              if (
+                                f.type !== "application/pdf" ||
+                                !f.name.toLowerCase().endsWith(".pdf")
+                              ) {
+                                toast.error("Please select a valid PDF file");
+                                return;
+                              }
+                              try {
+                                const header = new Uint8Array(await f.slice(0, 5).arrayBuffer());
+                                const isPdf =
+                                  header.length === 5 &&
+                                  header[0] === 0x25 &&
+                                  header[1] === 0x50 &&
+                                  header[2] === 0x44 &&
+                                  header[3] === 0x46 &&
+                                  header[4] === 0x2d;
+                                if (!isPdf) {
+                                  toast.error("File contents do not match a valid PDF");
+                                  return;
+                                }
+                              } catch {
+                                toast.error("Failed to read selected file");
                                 return;
                               }
                               setPdfFile(f);
