@@ -173,11 +173,13 @@ export async function getWorkspaceOverview() {
     prisma.resume.findMany({
       where: { userId: user.id },
       orderBy: { updatedAt: "desc" },
+      take: 100,
       select: { id: true, title: true, updatedAt: true, createdAt: true },
     }),
     prisma.resumeAnalysis.findMany({
       where: { userId: user.id },
       orderBy: { updatedAt: "desc" },
+      take: 100,
       select: {
         id: true,
         companyName: true,
@@ -192,6 +194,7 @@ export async function getWorkspaceOverview() {
     prisma.interview.findMany({
       where: { userId: user.id },
       orderBy: { createdAt: "desc" },
+      take: 100,
       select: {
         id: true,
         role: true,
@@ -200,6 +203,7 @@ export async function getWorkspaceOverview() {
         finalized: true,
         createdAt: true,
         feedback: {
+          where: { userId: user.id },
           orderBy: { createdAt: "desc" },
           take: 1,
           select: { id: true, totalScore: true, createdAt: true },
@@ -209,11 +213,13 @@ export async function getWorkspaceOverview() {
     prisma.voiceFeedback.findMany({
       where: { userId: user.id },
       orderBy: { createdAt: "desc" },
+      take: 100,
       select: { totalScore: true, createdAt: true },
     }),
     prisma.assessment.findMany({
       where: { userId: user.id },
       orderBy: { createdAt: "desc" },
+      take: 100,
       select: {
         id: true,
         category: true,
@@ -225,6 +231,7 @@ export async function getWorkspaceOverview() {
     prisma.roadmap.findMany({
       where: { userId: user.id },
       orderBy: { updatedAt: "desc" },
+      take: 100,
       select: {
         id: true,
         title: true,
@@ -238,6 +245,7 @@ export async function getWorkspaceOverview() {
     prisma.coverLetter.findMany({
       where: { userId: user.id },
       orderBy: { updatedAt: "desc" },
+      take: 100,
       select: {
         id: true,
         companyName: true,

@@ -14,6 +14,24 @@ import {
 import { invalidateCache, cacheKeys } from "@/lib/db-cache";
 
 const rawSkillTitlesSchema = z.array(z.string().trim().min(1).max(120)).max(30);
+const saveSkillsSchema = z.array(z.string().trim().min(1).max(80)).max(50);
+
+const userProfileFieldsSchema = z.object({
+  experience: z.preprocess(
+    (v) => (v === null || v === undefined || v === "" ? 0 : v),
+    z.coerce.number().finite().int().min(0).max(60)
+  ),
+  bio: z
+    .string()
+    .max(1000)
+    .nullish()
+    .transform((v) => v ?? ""),
+  skills: z
+    .array(z.string().trim().min(1).max(80))
+    .max(50)
+    .nullish()
+    .transform((v) => v ?? []),
+});
 
 export async function updateUser(data) {
   const { userId } = await auth();
@@ -29,6 +47,16 @@ export async function updateUser(data) {
   if (!isValidIndustrySlug(industry)) {
     throw new Error("Invalid industry selection");
   }
+
+  const parsedFields = userProfileFieldsSchema.safeParse({
+    experience: data?.experience,
+    bio: data?.bio,
+    skills: data?.skills,
+  });
+  if (!parsedFields.success) {
+    throw new Error("Invalid profile details");
+  }
+  const { experience, bio, skills } = parsedFields.data;
 
   try {
     // Check/generate industry insights OUTSIDE the DB transaction so slow Gemini calls
@@ -81,9 +109,9 @@ export async function updateUser(data) {
           where: { id: user.id },
           data: {
             industry,
-            experience: data.experience,
-            bio: data.bio,
-            skills: data.skills,
+            experience,
+            bio,
+            skills,
           },
         });
 
@@ -104,12 +132,6 @@ export async function getUserOnboardingStatus() {
   const { userId } = await auth();
   if (!userId) throw new Error("Unauthorized");
 
-  const user = await prisma.user.findUnique({
-    where: { clerkUserId: userId },
-  });
-
-  // if (!user) throw new Error("User not found");
-
   try {
     const user = await prisma.user.findUnique({
       where: {
@@ -124,7 +146,7 @@ export async function getUserOnboardingStatus() {
       isOnboarded: !!user?.industry,
     };
   } catch (error) {
-    console.error("Error checking onboarding status:", error);
+    console.error("Error checking onboarding status:", error?.code ?? error?.name ?? "unknown");
     throw new Error("Failed to check onboarding status");
   }
 }
@@ -155,6 +177,11 @@ export async function updateUserProfile({ experience, skills, bio }) {
   const { userId } = await auth();
   if (!userId) throw new Error("Unauthorized");
 
+  const parsedFields = userProfileFieldsSchema.safeParse({ experience, skills, bio });
+  if (!parsedFields.success) {
+    throw new Error("Invalid profile details");
+  }
+
   const user = await prisma.user.findUnique({
     where: { clerkUserId: userId },
   });
@@ -163,9 +190,9 @@ export async function updateUserProfile({ experience, skills, bio }) {
   await prisma.user.update({
     where: { id: user.id },
     data: {
-      experience: Number(experience),
-      skills,
-      bio,
+      experience: parsedFields.data.experience,
+      skills: parsedFields.data.skills,
+      bio: parsedFields.data.bio,
     },
   });
 
@@ -248,20 +275,26 @@ export async function saveSkillsToProfile(skillNames = []) {
   const { userId } = await auth();
   if (!userId) throw new Error("Unauthorized");
 
+  const parsedSkills = saveSkillsSchema.safeParse(skillNames);
+  if (!parsedSkills.success) {
+    throw new Error("Invalid skills list");
+  }
+  const safeSkills = parsedSkills.data;
+
   const user = await prisma.user.findUnique({
     where: { clerkUserId: userId },
     select: { id: true, skills: true },
   });
   if (!user) throw new Error("User not found");
-  if (!skillNames.length) return { success: true, added: [] };
+  if (!safeSkills.length) return { success: true, added: [] };
 
   // Deduplicate case-insensitively (against existing + within batch)
   const existingLower = new Set(user.skills.map((s) => s.toLowerCase()));
   const toAdd = [];
-  for (const skill of skillNames) {
-    if (!skill?.trim()) continue;
+  for (const skill of safeSkills) {
+    if (!skill) continue;
     if (!existingLower.has(skill.toLowerCase())) {
-      toAdd.push(skill.trim());
+      toAdd.push(skill);
       existingLower.add(skill.toLowerCase());
     }
   }

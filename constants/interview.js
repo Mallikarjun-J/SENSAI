@@ -193,30 +193,37 @@ const questionReview = z.object({
   improvement:       z.string(),                                    // concise 1-2 sentence fix (no fluff)
 });
 
-export const feedbackSchema = z.object({
-  totalScore: z.number(),
+const score0to100 = z
+  .number()
+  .finite()
+  .min(0)
+  .max(100)
+  .transform((n) => Math.round(n));
 
-  communicationScore:        z.number(),
+export const feedbackSchema = z.object({
+  totalScore: score0to100,
+
+  communicationScore:        score0to100,
   communicationComment:      z.string(),
   communicationImprovements: z.array(bulletPoint).default([]),
   communicationStrengths:    z.array(bulletPoint).default([]),
 
-  technicalScore:            z.number(),
+  technicalScore:            score0to100,
   technicalComment:          z.string(),
   technicalImprovements:     z.array(bulletPoint).default([]),
   technicalStrengths:        z.array(bulletPoint).default([]),
 
-  problemSolvingScore:        z.number(),
+  problemSolvingScore:        score0to100,
   problemSolvingComment:      z.string(),
   problemSolvingImprovements: z.array(bulletPoint).default([]),
   problemSolvingStrengths:    z.array(bulletPoint).default([]),
 
-  culturalFitScore:           z.number(),
+  culturalFitScore:           score0to100,
   culturalFitComment:         z.string(),
   culturalFitImprovements:    z.array(bulletPoint).default([]),
   culturalFitStrengths:       z.array(bulletPoint).default([]),
 
-  confidenceScore:            z.number(),
+  confidenceScore:            score0to100,
   confidenceComment:          z.string(),
   confidenceImprovements:     z.array(bulletPoint).default([]),
   confidenceStrengths:        z.array(bulletPoint).default([]),

@@ -43,6 +43,10 @@ const REQUIRED_ENV_VARS = [
   "LIVEKIT_API_KEY",
   "LIVEKIT_API_SECRET",
   "NEXT_PUBLIC_LIVEKIT_URL",
+  "LIVEKIT_AGENT_NAME",
+  // Redis / Upstash rate limiting & caching
+  "UPSTASH_REDIS_REST_URL",
+  "UPSTASH_REDIS_REST_TOKEN",
   // File uploads
   "UPLOADTHING_TOKEN",
   // Inngest background jobs

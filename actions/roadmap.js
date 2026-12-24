@@ -2,8 +2,44 @@
 
 import { auth } from "@clerk/nextjs/server";
 import prisma from "@/lib/prisma";
+import { z } from "zod";
 import { cachedQuery, invalidateCache, cacheKeys } from "@/lib/db-cache";
-import { assertId, isValidId } from "@/lib/validation";
+import { assertId, isValidId, isSafeHttpUrl } from "@/lib/validation";
+
+const roadmapResourceLinkSchema = z.object({
+  title: z.string().max(200),
+  url: z.string().max(1000).refine((v) => !v || isSafeHttpUrl(v), { message: "Invalid resource URL" }),
+  description: z.string().max(500).optional(),
+  thumbnail: z
+    .string()
+    .max(1000)
+    .refine((v) => !v || isSafeHttpUrl(v), { message: "Invalid thumbnail URL" })
+    .optional(),
+});
+
+const roadmapNodeSchema = z
+  .object({
+    id: z.string().min(1).max(80),
+    title: z.string().max(200),
+    description: z.string().max(1000).optional(),
+    resources: z
+      .object({
+        aiSummary: z.string().max(1000).optional(),
+        youtubeVideos: z.array(roadmapResourceLinkSchema).max(10).optional(),
+        searchResults: z.array(roadmapResourceLinkSchema).max(10).optional(),
+      })
+      .passthrough()
+      .optional(),
+  })
+  .passthrough();
+
+const createRoadmapSchema = z.object({
+  title: z.string().trim().min(1).max(120),
+  phases: z.array(z.any()).min(1).max(10),
+  roadmapNodes: z.array(roadmapNodeSchema).min(1).max(60),
+});
+
+const completedStepsSchema = z.array(z.string().trim().min(1).max(80)).max(100);
 
 // ─── Auth Helper ──────────────────────────────────────────────────────────────
 
@@ -23,21 +59,25 @@ async function getDbUser() {
 export async function createRoadmap({ title, phases, roadmapNodes }) {
   const user = await getDbUser();
 
+  const parsed = createRoadmapSchema.safeParse({ title, phases, roadmapNodes });
+  if (!parsed.success) {
+    return { success: false, error: "Invalid roadmap payload" };
+  }
+
   try {
     const roadmap = await prisma.roadmap.create({
       data: {
         userId: user.id,
-        title,
-        phases,
-        roadmapNodes,
+        title: parsed.data.title,
+        phases: parsed.data.phases,
+        roadmapNodes: parsed.data.roadmapNodes,
         completedSteps: [],
       },
     });
-    // ── Invalidate roadmap list cache so next page load shows new roadmap ────────
     await invalidateCache(cacheKeys.roadmaps(user.id));
     return { success: true, roadmapId: roadmap.id };
   } catch (error) {
-    console.error("Error creating roadmap:", error);
+    console.error("Error creating roadmap:", error?.code ?? error?.name ?? "unknown");
     return { success: false };
   }
 }
@@ -62,7 +102,7 @@ export async function getRoadmapsByUser() {
           updatedAt: r.updatedAt.toISOString(),
         }));
       } catch (error) {
-        console.error("Error fetching roadmaps:", error);
+        console.error("Error fetching roadmaps:", error?.code ?? error?.name ?? "unknown");
         return [];
       }
     },
@@ -86,7 +126,7 @@ export async function getRoadmapById(id) {
       updatedAt: roadmap.updatedAt.toISOString(),
     };
   } catch (error) {
-    console.error("Error fetching roadmap:", error);
+    console.error("Error fetching roadmap:", error?.code ?? error?.name ?? "unknown");
     return null;
   }
 }
@@ -97,10 +137,14 @@ export async function getRoadmapById(id) {
 export async function updateCompletedSteps(id, completedSteps) {
   const user = await getDbUser();
   const safeId = assertId(id, "roadmapId");
+  const parsedSteps = completedStepsSchema.safeParse(completedSteps);
+  if (!parsedSteps.success) {
+    return { success: false };
+  }
   try {
     await prisma.roadmap.updateMany({
       where: { id: safeId, userId: user.id },
-      data: { completedSteps },
+      data: { completedSteps: parsedSteps.data },
     });
     await invalidateCache(cacheKeys.roadmaps(user.id));
     return { success: true };

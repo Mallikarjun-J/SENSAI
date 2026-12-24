@@ -7,8 +7,15 @@ import { analyzeResumeWithGemini, analyzeResumeWithGeminiText } from "@/lib/resu
 import { UTApi } from "uploadthing/server";
 import { resumeAnalysisLimiter, checkRateLimit } from "@/lib/rate-limit";
 import { cachedQuery, invalidateCache, cacheKeys } from "@/lib/db-cache";
+import { z } from "zod";
 import { assertTrustedUploadThingUrl } from "@/lib/server/safe-fetch";
 import { assertId, isValidId } from "@/lib/validation";
+
+const analysisMetaSchema = z.object({
+  companyName: z.string().trim().min(1).max(150),
+  jobTitle: z.string().trim().min(1).max(150),
+  jobDescription: z.string().trim().max(10_000).optional().default(""),
+});
 
 // ─── Auth helper ──────────────────────────────────────────────────────────────
 
@@ -24,6 +31,12 @@ async function getDbUser() {
 
 export async function createResumeAnalysis({ companyName, jobTitle, jobDescription, resumeUrl, resumeKey }) {
   const user = await getDbUser();
+
+  const parsedMeta = analysisMetaSchema.safeParse({ companyName, jobTitle, jobDescription });
+  if (!parsedMeta.success) {
+    throw new Error("Invalid job details for analysis");
+  }
+  const safeMeta = parsedMeta.data;
 
   if (!resumeUrl) {
     throw new Error("Resume is required");
@@ -65,9 +78,9 @@ export async function createResumeAnalysis({ companyName, jobTitle, jobDescripti
   const analysis = await prisma.resumeAnalysis.create({
     data: {
       userId: user.id,
-      companyName,
-      jobTitle,
-      jobDescription,
+      companyName: safeMeta.companyName,
+      jobTitle: safeMeta.jobTitle,
+      jobDescription: safeMeta.jobDescription,
       resumeUrl: persistedResumeUrl,
       resumeKey: persistedResumeKey,
       status: "PENDING",
@@ -118,11 +131,12 @@ export async function analyzeResumeAction(analysisId) {
 
     return { success: true, analysisId: safeAnalysisId };
   } catch (error) {
+    console.error("[analyzeResumeAction] failed:", error?.code ?? error?.name ?? "unknown");
     await prisma.resumeAnalysis.update({
       where: { id: safeAnalysisId },
       data: { status: "ERROR" },
     });
-    throw error;
+    throw new Error("Resume analysis failed. Please try again.");
   }
 }
 
@@ -321,6 +335,12 @@ export async function analyzeResumeFromBuilder({ resumeId, companyName, jobTitle
   const user = await getDbUser();
   const safeResumeId = assertId(resumeId, "resumeId");
 
+  const parsedMeta = analysisMetaSchema.safeParse({ companyName, jobTitle, jobDescription });
+  if (!parsedMeta.success) {
+    throw new Error("Invalid job details for analysis");
+  }
+  const safeMeta = parsedMeta.data;
+
   // ── Rate limit: shared 5/hour limit with PDF analysis ────────────────────────
   await checkRateLimit(resumeAnalysisLimiter, user.id, "resume analysis");
 
@@ -337,19 +357,19 @@ export async function analyzeResumeFromBuilder({ resumeId, companyName, jobTitle
   // Run Gemini text analysis
   const feedback = await analyzeResumeWithGeminiText({
     resumeText,
-    jobTitle,
-    jobDescription,
+    jobTitle: safeMeta.jobTitle,
+    jobDescription: safeMeta.jobDescription,
   });
 
   // Create + immediately complete the analysis record
   const analysis = await prisma.resumeAnalysis.create({
     data: {
       userId: user.id,
-      companyName,
-      jobTitle,
-      jobDescription,
+      companyName: safeMeta.companyName,
+      jobTitle: safeMeta.jobTitle,
+      jobDescription: safeMeta.jobDescription,
       resumeUrl: "builder",       // placeholder - no PDF
-      resumeKey: resumeId,        // store builder resumeId here
+      resumeKey: safeResumeId,    // store builder resumeId here
       feedback,
       overallScore: feedback.overallScore,
       status: "DONE",
