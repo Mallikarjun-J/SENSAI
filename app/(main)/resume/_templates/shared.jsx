@@ -15,6 +15,28 @@ export function has(v) {
   return !!v && v.length > 0;
 }
 
+export function safeHref(raw) {
+  if (typeof raw !== "string") return null;
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.length > 1000) return null;
+  const hasScheme = /^[a-zA-Z][a-zA-Z\d+\-.]*:/.test(trimmed);
+  let candidate = trimmed;
+  if (!hasScheme) {
+    if (/\s/.test(trimmed) || !/^[\w-]+(\.[\w-]+)+([/?#].*)?$/.test(trimmed)) {
+      return null;
+    }
+    candidate = `https://${trimmed}`;
+  }
+  try {
+    const parsed = new URL(candidate);
+    if (parsed.protocol !== "https:" && parsed.protocol !== "http:") return null;
+    if (!parsed.hostname || !parsed.hostname.includes(".")) return null;
+    return parsed.toString();
+  } catch {
+    return null;
+  }
+}
+
 export function hasText(s) {
   return !!s && s.trim().length > 0;
 }
@@ -34,28 +56,20 @@ export function ContactLine({ pi }) {
 
   if (Array.isArray(pi.links) && pi.links.length > 0) {
     pi.links.forEach(({ label, url }) => {
-      if (label?.trim() && url?.trim()) {
-        items.push({
-          label: label.trim(),
-          href: /^https?:\/\//i.test(url.trim()) ? url.trim() : `https://${url.trim()}`,
-        });
+      const href = label?.trim() ? safeHref(url) : null;
+      if (href) {
+        items.push({ label: label.trim(), href });
       }
     });
   } else {
-    if (pi.link1Label?.trim() && pi.link1Url?.trim())
-      items.push({
-        label: pi.link1Label.trim(),
-        href: /^https?:\/\//i.test(pi.link1Url.trim())
-          ? pi.link1Url.trim()
-          : `https://${pi.link1Url.trim()}`,
-      });
-    if (pi.link2Label?.trim() && pi.link2Url?.trim())
-      items.push({
-        label: pi.link2Label.trim(),
-        href: /^https?:\/\//i.test(pi.link2Url.trim())
-          ? pi.link2Url.trim()
-          : `https://${pi.link2Url.trim()}`,
-      });
+    const href1 = pi.link1Label?.trim() ? safeHref(pi.link1Url) : null;
+    if (href1) {
+      items.push({ label: pi.link1Label.trim(), href: href1 });
+    }
+    const href2 = pi.link2Label?.trim() ? safeHref(pi.link2Url) : null;
+    if (href2) {
+      items.push({ label: pi.link2Label.trim(), href: href2 });
+    }
   }
 
   if (items.length === 0) return null;

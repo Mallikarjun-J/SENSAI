@@ -15,6 +15,8 @@ import PdfThumbnail from "@/components/pdf-thumbnail";
 import BackButton from "@/components/back-button";
 
 export async function generateMetadata({ params }) {
+  const { userId } = await auth();
+  if (!userId) return { title: "Resume Analysis - SensAI" };
   const { id } = await params;
   const analysis = await getResumeAnalysis(id);
   return {

@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { Room, RoomEvent, Track } from "livekit-client";
 import { motion } from "framer-motion";
 import { createVoiceFeedback } from "@/actions/interview";
-import { Mic, MicOff, PhoneOff, Phone, Loader2, VideoOff } from "lucide-react";
+import { Mic, MicOff, PhoneOff, Phone, Loader2, Video, VideoOff } from "lucide-react";
 
 const CallStatus = {
   INACTIVE:   "INACTIVE",
@@ -142,23 +142,41 @@ const Agent = ({
   const [isGeneratingReport, setIsGeneratingReport] = useState(false);
   const [reportStep,         setReportStep]         = useState(0);
 
-  /* ── Camera: start immediately on mount ─────────────────────────────── */
+  /* ── Camera helpers: opt-in on Start Call / toggle (never on page mount) ── */
+  const stopCamera = () => {
+    cameraStreamRef.current?.getTracks().forEach((t) => t.stop());
+    cameraStreamRef.current = null;
+    if (videoRef.current) videoRef.current.srcObject = null;
+    setCameraOn(false);
+  };
+
+  const startCamera = async () => {
+    if (cameraStreamRef.current) {
+      setCameraOn(true);
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+      cameraStreamRef.current = stream;
+      if (videoRef.current) videoRef.current.srcObject = stream;
+      setCameraOn(true);
+    } catch {
+      setCameraOn(false);
+    }
+  };
+
+  const toggleCamera = async () => {
+    if (cameraOn) {
+      stopCamera();
+    } else {
+      await startCamera();
+    }
+  };
+
   useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      try {
-        const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
-        if (cancelled) { stream.getTracks().forEach((t) => t.stop()); return; }
-        cameraStreamRef.current = stream;
-        if (videoRef.current) videoRef.current.srcObject = stream;
-        setCameraOn(true);
-      } catch {
-        setCameraOn(false);
-      }
-    })();
     return () => {
-      cancelled = true;
       cameraStreamRef.current?.getTracks().forEach((t) => t.stop());
+      cameraStreamRef.current = null;
     };
   }, []);
 
@@ -418,6 +436,7 @@ const Agent = ({
 
       await room.connect(payload.data.url, payload.data.token);
       await room.localParticipant.setMicrophoneEnabled(true);
+      startCamera();
 
       // Attach any audio tracks already in the room (agent may have joined before us)
       const attachAudio = (track) => {
@@ -447,6 +466,7 @@ const Agent = ({
 
   const handleDisconnect = async () => {
     setCallStatus(CallStatus.FINISHED);
+    stopCamera();
     cleanupRoom();
   };
 
@@ -684,7 +704,7 @@ const Agent = ({
                 </div>
                 <div className="flex items-center justify-center gap-1 mt-1.5">
                   <VideoOff className="h-3 w-3 text-muted-foreground" />
-                  <span className="text-xs text-muted-foreground">Camera unavailable</span>
+                  <span className="text-xs text-muted-foreground">Camera off</span>
                 </div>
               </div>
             </>
@@ -709,6 +729,21 @@ const Agent = ({
             {isMuted ? <MicOff className="h-5 w-5" /> : <Mic className="h-5 w-5" />}
           </button>
         )}
+
+        {/* Camera toggle */}
+        <button
+          type="button"
+          onClick={toggleCamera}
+          className={cn(
+            "h-12 w-12 rounded-md border flex items-center justify-center transition-all duration-200 cursor-pointer",
+            cameraOn
+              ? "bg-white/5 border-white/15 text-white hover:bg-white/10"
+              : "bg-white/[0.03] border-white/10 text-muted-foreground hover:text-white hover:bg-white/10"
+          )}
+          title={cameraOn ? "Turn camera off" : "Turn camera on"}
+        >
+          {cameraOn ? <Video className="h-5 w-5" /> : <VideoOff className="h-5 w-5" />}
+        </button>
 
         {/* Start / End call */}
         {callStatus !== CallStatus.ACTIVE ? (

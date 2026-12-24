@@ -60,7 +60,15 @@ function ResumeCard({ resume, onDelete, onRename }) {
   return (
     <div className="group flex flex-col overflow-hidden rounded-md border border-white/10 bg-white/[0.03] hover:border-primary/40 hover:bg-white/[0.05] transition-all duration-200">
       {/* Color bar */}
-      <div className="h-1.5 w-full" style={{ background: resume.ascentColor ?? "#a78bfa" }} />
+      <div
+        className="h-1.5 w-full"
+        style={{
+          background:
+            typeof resume.ascentColor === "string" && /^#[0-9a-fA-F]{6}$/.test(resume.ascentColor)
+              ? resume.ascentColor
+              : "#a78bfa",
+        }}
+      />
 
       <div className="flex-1 p-5">
         {editing ? (
@@ -94,7 +102,7 @@ function ResumeCard({ resume, onDelete, onRename }) {
 
       <div className="flex items-center gap-2 border-t border-white/10 bg-white/[0.02] px-4 py-3">
         <button
-          onClick={() => router.push(`resume/builder/${resume.id}`)}
+          onClick={() => router.push(`/resume/builder/${resume.id}`)}
           className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-md bg-primary/10 border border-primary/25 px-3 py-2 text-sm font-medium text-primary hover:bg-primary/20 transition-all"
         >
           <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">

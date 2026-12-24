@@ -95,12 +95,17 @@ function printResume(data) {
   clone.style.height         = "297mm";
 
   // Copy the EXACT inline pt font-size set by ResumePreview - no auto-shrink
+  const safeAccent =
+    typeof data?.ascentColor === "string" && /^#[0-9a-fA-F]{6}$/.test(data.ascentColor)
+      ? data.ascentColor
+      : "#a78bfa";
   const cloneContent = clone.querySelector("[data-content]");
   if (cloneContent) {
     cloneContent.style.fontSize   = contentEl.style.fontSize; // e.g. "10.5pt"
     cloneContent.style.fontFamily = fontConfig.family;
     cloneContent.style.width      = "100%";
     cloneContent.style.boxSizing  = "border-box";
+    cloneContent.style.setProperty("--accent", safeAccent);
   }
 
   win.document.write(`

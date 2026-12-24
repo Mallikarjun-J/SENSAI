@@ -7,7 +7,13 @@ import {
   RateLimitError,
 } from "@/lib/rate-limit";
 
-const ALLOWED_TOPICS = new Set(["General", "Support", "Feedback", "Partnership"]);
+const MAX_BODY_BYTES = 8 * 1024;
+const ALLOWED_TOPICS = new Set([
+  "General Inquiry",
+  "Resume & ATS Tools",
+  "Voice Interviews & Roadmaps",
+  "Feedback & Collaboration",
+]);
 
 function getTrustedClientIp(request) {
   const vercelIp = request.headers.get("x-vercel-forwarded-for")?.split(",")[0]?.trim();
@@ -45,9 +51,32 @@ export async function POST(request) {
     );
   }
 
+  const contentType = request.headers.get("content-type") || "";
+  if (!contentType.toLowerCase().includes("application/json")) {
+    return NextResponse.json(
+      { error: "Content-Type must be application/json." },
+      { status: 415 }
+    );
+  }
+
+  const contentLength = Number(request.headers.get("content-length") || "0");
+  if (Number.isFinite(contentLength) && contentLength > MAX_BODY_BYTES) {
+    return NextResponse.json(
+      { error: "Request payload too large." },
+      { status: 413 }
+    );
+  }
+
   let body;
   try {
-    body = await request.json();
+    const raw = await request.text();
+    if (Buffer.byteLength(raw, "utf8") > MAX_BODY_BYTES) {
+      return NextResponse.json(
+        { error: "Request payload too large." },
+        { status: 413 }
+      );
+    }
+    body = JSON.parse(raw);
   } catch {
     return NextResponse.json(
       { error: "Invalid request payload." },
@@ -55,11 +84,16 @@ export async function POST(request) {
     );
   }
 
+  // Silent honeypot drop for automated bots
+  if (typeof body?.website === "string" && body.website.trim().length > 0) {
+    return NextResponse.json({ ok: true }, { status: 200 });
+  }
+
   try {
     const name = typeof body?.name === "string" ? body.name.trim() : "";
     const email = typeof body?.email === "string" ? body.email.trim() : "";
-    const rawTopic = typeof body?.topic === "string" ? body.topic.trim() : "General";
-    const topic = ALLOWED_TOPICS.has(rawTopic) ? rawTopic : "General";
+    const rawTopic = typeof body?.topic === "string" ? body.topic.trim() : "General Inquiry";
+    const topic = ALLOWED_TOPICS.has(rawTopic) ? rawTopic : "General Inquiry";
     const message = typeof body?.message === "string" ? body.message.trim() : "";
 
     if (!name || !email || !message) {

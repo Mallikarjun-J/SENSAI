@@ -5,8 +5,7 @@ import { ClerkProvider } from "@clerk/nextjs";
 import { dark } from "@clerk/themes";
 import { Toaster } from "sonner";
 import ReactQueryProvider from "@/components/ReactQueryProvider";
-import { Analytics } from "@vercel/analytics/next"
-import { Agentation } from "agentation";
+import { Analytics } from "@vercel/analytics/next";
 
 const inter = Inter({ subsets: ["latin"] });
 
@@ -38,11 +37,7 @@ export default function RootLayout({ children }) {
               <Toaster richColors />
             </ReactQueryProvider>
           </ThemeProvider>
-              <Analytics/>
-              <>
-
-      {<Agentation />}
-    </>
+          {process.env.NODE_ENV === "production" && <Analytics />}
         </body>
       </html>
     </ClerkProvider>

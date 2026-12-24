@@ -31,6 +31,7 @@ export default function ContactSection() {
     email: "",
     topic: "General Inquiry",
     message: "",
+    website: "",
   });
   const [status, setStatus] = useState({ type: "idle", text: "" });
 
@@ -87,7 +88,13 @@ export default function ContactSection() {
         return;
       }
 
-      setForm({ name: "", email: "", topic: "General Inquiry", message: "" });
+      setForm({
+        name: "",
+        email: "",
+        topic: "General Inquiry",
+        message: "",
+        website: "",
+      });
       setStatus({
         type: "success",
         text: "Message sent. Thanks for reaching out to SensAI.",
@@ -167,6 +174,20 @@ export default function ContactSection() {
             className="relative min-w-0 overflow-hidden rounded-2xl border border-neutral-200 bg-white p-5 text-neutral-900 shadow-[0_24px_60px_rgba(0,0,0,0.45)] sm:p-7 lg:col-span-7 lg:p-8"
           >
             <form onSubmit={handleSubmit} className="space-y-4 sm:space-y-5">
+              {/* Honeypot field for automated bots */}
+              <div className="hidden" aria-hidden="true">
+                <label htmlFor="contact-website">Website</label>
+                <input
+                  id="contact-website"
+                  name="website"
+                  type="text"
+                  tabIndex={-1}
+                  autoComplete="off"
+                  value={form.website}
+                  onChange={handleChange}
+                />
+              </div>
+
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5">
                 <div className="min-w-0">
                   <label
@@ -180,6 +201,7 @@ export default function ContactSection() {
                     name="name"
                     type="text"
                     required
+                    maxLength={120}
                     value={form.name}
                     onChange={handleChange}
                     placeholder="Your name"
@@ -199,6 +221,7 @@ export default function ContactSection() {
                     name="email"
                     type="email"
                     required
+                    maxLength={254}
                     value={form.email}
                     onChange={handleChange}
                     placeholder="you@example.com"
@@ -256,6 +279,7 @@ export default function ContactSection() {
                   name="message"
                   rows={4}
                   required
+                  maxLength={1000}
                   value={form.message}
                   onChange={handleChange}
                   placeholder="How can we help?"

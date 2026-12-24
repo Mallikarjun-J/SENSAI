@@ -60,6 +60,11 @@ export function ResumePreview({ data }) {
     return () => ro.disconnect();
   }, []);
 
+  const safeAccent =
+    typeof data.ascentColor === "string" && /^#[0-9a-fA-F]{6}$/.test(data.ascentColor)
+      ? data.ascentColor
+      : "#a78bfa";
+
   return (
     <div ref={wrapperRef} className="w-full" style={{ height: A4_H * panelScale }}>
       <div
@@ -86,7 +91,7 @@ export function ResumePreview({ data }) {
             lineHeight: 1.35,
             boxSizing: "border-box",
             textAlign: "justify",
-            "--accent": data.ascentColor ?? "#a78bfa",
+            "--accent": safeAccent,
           }}
         >
           <Template data={data} />

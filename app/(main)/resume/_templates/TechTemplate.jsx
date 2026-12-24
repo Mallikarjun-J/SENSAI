@@ -1,6 +1,6 @@
 "use client";
 import { Fragment } from "react";
-import { BulletLines, ContactLine, has, hasText } from "../_templates/shared";
+import { BulletLines, ContactLine, has, hasText, safeHref } from "../_templates/shared";
 import { DEFAULT_SECTION_ORDER } from "../_components/SectionOrderForm";
 
 /** Tech section header - clean uppercase label colored with accent, tight margins */
@@ -84,13 +84,15 @@ export function TechTemplate({ data }) {
     projects: has(data.projects) ? (
       <TechSection label="Projects">
         <div className="space-y-2">
-          {data.projects.map((p, i) => (
+          {data.projects.map((p, i) => {
+            const href = safeHref(p.link);
+            return (
             <div key={i} className="break-inside-avoid">
               <div className="text-[0.952em]">
                 <span className="font-bold text-gray-950">
-                  {p.link ? (
+                  {href ? (
                     <a
-                      href={p.link.startsWith("http") ? p.link : `https://${p.link}`}
+                      href={href}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="hover:underline"
@@ -101,9 +103,9 @@ export function TechTemplate({ data }) {
                     p.name
                   )}
                 </span>
-                {p.link && (
+                {href && (
                   <a
-                    href={p.link.startsWith("http") ? p.link : `https://${p.link}`}
+                    href={href}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-0.5 ml-1.5 text-[0.85em] font-normal text-blue-600 hover:underline"
@@ -122,7 +124,8 @@ export function TechTemplate({ data }) {
                 />
               )}
             </div>
-          ))}
+            );
+          })}
         </div>
       </TechSection>
     ) : null,

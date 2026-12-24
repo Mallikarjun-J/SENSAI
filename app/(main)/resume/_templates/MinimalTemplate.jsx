@@ -1,6 +1,6 @@
 "use client";
 import { Fragment } from "react";
-import { BulletLines, ContactLine, has, hasText } from "../_templates/shared";
+import { BulletLines, ContactLine, has, hasText, safeHref } from "../_templates/shared";
 import { DEFAULT_SECTION_ORDER } from "../_components/SectionOrderForm";
 
 /** Minimal section header - thin left accent bar + small muted caps label */
@@ -130,12 +130,14 @@ export function MinimalTemplate({ data }) {
     projects: has(data.projects) ? (
       <MinSection label="Projects">
         <div className="space-y-2">
-          {data.projects.map((p, i) => (
+          {data.projects.map((p, i) => {
+            const href = safeHref(p.link);
+            return (
             <div key={i} className="break-inside-avoid">
               <div className="font-semibold text-gray-900">
-                {p.link ? (
+                {href ? (
                   <a
-                    href={p.link.startsWith("http") ? p.link : `https://${p.link}`}
+                    href={href}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="hover:underline text-gray-900 transition-colors"
@@ -145,9 +147,9 @@ export function MinimalTemplate({ data }) {
                 ) : (
                   p.name
                 )}
-                {p.link && (
+                {href && (
                   <a
-                    href={p.link.startsWith("http") ? p.link : `https://${p.link}`}
+                    href={href}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="text-[0.85em] font-normal text-blue-600 hover:underline inline-flex items-center gap-0.5 ml-1.5"
@@ -169,7 +171,8 @@ export function MinimalTemplate({ data }) {
                 />
               )}
             </div>
-          ))}
+            );
+          })}
         </div>
       </MinSection>
     ) : null,

@@ -1,5 +1,5 @@
 "use client";
-import { SectionLabel, SkillLines, BulletLines, ContactLine, has, hasText } from "../_templates/shared";
+import { SectionLabel, SkillLines, BulletLines, ContactLine, has, hasText, safeHref } from "../_templates/shared";
 import { DEFAULT_SECTION_ORDER } from "../_components/SectionOrderForm";
 
 function GpaLabel({ gpa }) {
@@ -69,12 +69,14 @@ export function ModernTemplate({ data }) {
       <section key="projects">
         <SectionLabel>Projects</SectionLabel>
         <div className="mt-1 space-y-1.5">
-          {data.projects.map((p, i) => (
+          {data.projects.map((p, i) => {
+            const href = safeHref(p.link);
+            return (
             <div key={i} className="break-inside-avoid">
               <div className="font-semibold text-left">
-                {p.link ? (
+                {href ? (
                   <a
-                    href={p.link.startsWith("http") ? p.link : `https://${p.link}`}
+                    href={href}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="hover:underline"
@@ -84,9 +86,9 @@ export function ModernTemplate({ data }) {
                 ) : (
                   p.name
                 )}
-                {p.link && (
+                {href && (
                   <a
-                    href={p.link.startsWith("http") ? p.link : `https://${p.link}`}
+                    href={href}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-0.5 ml-1.5 text-[0.85em] font-normal text-blue-600 hover:underline font-mono"
@@ -98,7 +100,8 @@ export function ModernTemplate({ data }) {
               </div>
               {hasText(p.description) && <BulletLines text={p.description} />}
             </div>
-          ))}a
+            );
+          })}
         </div>
       </section>
     ) : null,

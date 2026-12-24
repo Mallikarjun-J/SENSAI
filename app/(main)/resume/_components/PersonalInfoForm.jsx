@@ -410,7 +410,7 @@ export function PersonalInfoForm({ value, onChange, validateTrigger = 0 }) {
           <input
             ref={photoInputRef}
             type="file"
-            accept="image/*"
+            accept="image/png,image/jpeg,image/webp"
             className="hidden"
             onChange={handlePhotoChange}
           />

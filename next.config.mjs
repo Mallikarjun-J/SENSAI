@@ -63,6 +63,78 @@ if (missing.length > 0) {
   );
 }
 
+// ─── Derive LiveKit CSP origins safely from NEXT_PUBLIC_LIVEKIT_URL ───────────
+function getLiveKitOrigins(rawUrl) {
+  if (!rawUrl) return [];
+  try {
+    const parsed = new URL(rawUrl);
+    const origins = new Set([parsed.origin]);
+    if (parsed.protocol === "wss:") {
+      origins.add(`https://${parsed.host}`);
+    } else if (parsed.protocol === "ws:") {
+      origins.add(`http://${parsed.host}`);
+    } else if (parsed.protocol === "https:") {
+      origins.add(`wss://${parsed.host}`);
+    }
+    return [...origins];
+  } catch {
+    return [];
+  }
+}
+
+const liveKitOrigins = getLiveKitOrigins(process.env.NEXT_PUBLIC_LIVEKIT_URL);
+const customClerkOrigin = (() => {
+  const raw = process.env.NEXT_PUBLIC_CLERK_CUSTOM_DOMAIN?.trim();
+  if (!raw) return "";
+  try {
+    const parsed = new URL(raw.startsWith("http") ? raw : `https://${raw}`);
+    return parsed.protocol === "https:" ? parsed.origin : "";
+  } catch {
+    return "";
+  }
+})();
+
+const connectSrc = [
+  "'self'",
+  "https://clerk.com",
+  "https://*.clerk.com",
+  "https://*.clerk.accounts.dev",
+  ...(customClerkOrigin ? [customClerkOrigin] : []),
+  ...liveKitOrigins,
+  "https://utfs.io",
+  "https://*.ufs.sh",
+  "https://uploadthing.com",
+  "https://api.uploadthing.com",
+  "https://*.ingest.uploadthing.com",
+  "https://vitals.vercel-insights.com",
+  "https://va.vercel-scripts.com",
+  "https://fonts.googleapis.com",
+  "https://fonts.gstatic.com",
+].join(" ");
+
+const scriptSrc = [
+  "'self'",
+  "'unsafe-inline'",
+  "'unsafe-eval'",
+  "https://clerk.com",
+  "https://*.clerk.com",
+  "https://*.clerk.accounts.dev",
+  ...(customClerkOrigin ? [customClerkOrigin] : []),
+  "https://challenges.cloudflare.com",
+  "https://va.vercel-scripts.com",
+].join(" ");
+
+const frameSrc = [
+  "https://clerk.com",
+  "https://*.clerk.com",
+  "https://*.clerk.accounts.dev",
+  ...(customClerkOrigin ? [customClerkOrigin] : []),
+  "https://challenges.cloudflare.com",
+  "https://utfs.io",
+  "https://*.ufs.sh",
+  "https://docs.google.com",
+].join(" ");
+
 // ─── Security headers ─────────────────────────────────────────────────────────
 const securityHeaders = [
   // Prevent MIME-type sniffing
@@ -95,22 +167,22 @@ const securityHeaders = [
   // Content Security Policy
   // Rationale for each directive:
   //   script-src  'unsafe-inline' + 'unsafe-eval' → required by Next.js App Router hydration
-  //   connect-src https: wss:                     → LiveKit WebSocket + all API/CDN calls
-  //   frame-src   clerk domains                   → Clerk's hosted auth UI renders in iframes
-  //   img-src     https: data: blob:              → Clerk avatar, randomuser.me, UploadThing CDN
+  //   connect-src explicit origins                → Clerk, LiveKit, UploadThing, Vercel Analytics
+  //   frame-src   clerk + uploadthing domains     → Clerk auth UI & PDF previews
+  //   worker-src  'self' blob:                    → self-hosted pdf.worker.min.mjs
   //   media-src   blob:                           → webcam MediaStream for voice interview
   {
     key: "Content-Security-Policy",
     value: [
       "default-src 'self'",
-      "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://clerk.com https://*.clerk.accounts.dev https://challenges.cloudflare.com https://unpkg.com",
+      `script-src ${scriptSrc}`,
       "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
       "font-src 'self' https://fonts.gstatic.com data:",
       "img-src 'self' data: blob: https:",
       "media-src 'self' blob:",
-      "connect-src 'self' https: wss:",
-      "frame-src https://clerk.com https://*.clerk.accounts.dev https://challenges.cloudflare.com https://utfs.io https://*.ufs.sh https://docs.google.com",
-      "worker-src 'self' blob: https://unpkg.com",
+      `connect-src ${connectSrc}`,
+      `frame-src ${frameSrc}`,
+      "worker-src 'self' blob:",
       "form-action 'self'",
       "base-uri 'self'",
     ].join("; "),

@@ -62,8 +62,7 @@ export default async function VoiceInterviewSetupPage() {
       </div>
 
       <VoiceInterviewForm
-        userId={clerkUser.id}
-        userName={`${clerkUser.firstName ?? ""} ${clerkUser.lastName ?? ""}`.trim() || clerkUser.emailAddresses[0]?.emailAddress}
+        userName={`${clerkUser.firstName ?? ""} ${clerkUser.lastName ?? ""}`.trim() || "Candidate"}
         defaultLevel={defaultLevel}
         resumes={resumes.map((r) => ({ id: r.id, title: r.title, updatedAt: r.updatedAt.toISOString() }))}
       />

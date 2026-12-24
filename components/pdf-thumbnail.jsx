@@ -23,9 +23,9 @@ export default function PdfThumbnail({ url, className = "", pageNumber = 1 }) {
 
   useEffect(() => {
     setMounted(true);
-    // Configure worker
+    // Configure self-hosted PDF.js worker (no third-party CDN script execution)
     import("react-pdf").then(({ pdfjs }) => {
-      pdfjs.GlobalWorkerOptions.workerSrc = `https://unpkg.com/pdfjs-dist@${pdfjs.version}/build/pdf.worker.min.mjs`;
+      pdfjs.GlobalWorkerOptions.workerSrc = "/pdf.worker.min.mjs";
     });
 
     // Measure container width
@@ -63,7 +63,7 @@ export default function PdfThumbnail({ url, className = "", pageNumber = 1 }) {
       <Document
         file={url}
         onLoadError={(err) => {
-          console.warn("[PdfThumbnail] Canvas preview fallback:", err?.message || err);
+          console.warn("[PdfThumbnail] Canvas preview fallback:", err?.name ?? "unknown");
           setHasError(true);
         }}
         loading={

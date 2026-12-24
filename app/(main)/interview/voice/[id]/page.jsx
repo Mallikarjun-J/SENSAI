@@ -8,6 +8,8 @@ import { getVoiceInterviewById, getVoiceFeedbackByInterviewId } from "@/actions/
 import prisma from "@/lib/prisma";
 
 export async function generateMetadata({ params }) {
+  const { userId } = await auth();
+  if (!userId) return { title: "Voice Interview - SensAI" };
   const { id } = await params;
   const interview = await getVoiceInterviewById(id);
   return {
@@ -30,14 +32,13 @@ export default async function VoiceInterviewSessionPage({ params }) {
 
   const feedback = await getVoiceFeedbackByInterviewId({
     interviewId: id,
-    userId: dbUser.id,
   });
 
   const userName =
     dbUser.name ||
     clerkUser.fullName ||
     `${clerkUser.firstName ?? clerkUser.first_name ?? ""} ${clerkUser.lastName ?? clerkUser.last_name ?? ""}`.trim() ||
-    clerkUser.emailAddresses[0]?.emailAddress;
+    "Candidate";
 
   return (
     <div className="space-y-8">

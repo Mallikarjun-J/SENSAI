@@ -30,6 +30,7 @@ const SECTIONS = [
       "UploadThing stores uploaded PDF resumes used for ATS resume analysis.",
       "PostgreSQL and Upstash Redis store structured workspace records, temporary AI response caches, and rate-limit counters.",
       "AI & Voice providers (Google Gemini, OpenAI, LiveKit, Deepgram, and Cartesia) process prompts, uploaded PDFs, and real-time audio streams solely to deliver requested features.",
+      "Vercel Analytics collects privacy-friendly, aggregated page-view and performance metrics in production.",
     ],
   },
   {

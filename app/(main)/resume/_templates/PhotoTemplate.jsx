@@ -1,7 +1,7 @@
 "use client";
 import { Fragment } from "react";
 import NextImage from "next/image";
-import { BulletLines, has, hasText } from "../_templates/shared";
+import { BulletLines, has, hasText, safeHref } from "../_templates/shared";
 import { DEFAULT_SECTION_ORDER } from "../_components/SectionOrderForm";
 
 function getInitials(name) {
@@ -47,11 +47,10 @@ export function PhotoTemplate({ data }) {
       href: `https://maps.google.com/?q=${encodeURIComponent(pi.location.trim())}`,
     });
   (Array.isArray(pi.links) ? pi.links : []).forEach(({ label, url }) => {
-    if (label?.trim() && url?.trim())
-      contactItems.push({
-        text: label.trim(),
-        href: /^https?:\/\//i.test(url.trim()) ? url.trim() : `https://${url.trim()}`,
-      });
+    const href = label?.trim() ? safeHref(url) : null;
+    if (href) {
+      contactItems.push({ text: label.trim(), href });
+    }
   });
 
   // ── Main area sections ────────────────────────────────────────────────────
@@ -134,12 +133,14 @@ export function PhotoTemplate({ data }) {
       <div className="mb-3">
         <MainLabel>Projects</MainLabel>
         <div className="flex flex-col gap-2">
-          {data.projects.map((p, i) => (
+          {data.projects.map((p, i) => {
+            const href = safeHref(p.link);
+            return (
             <div key={i} className="break-inside-avoid">
               <div>
-                {p.link ? (
+                {href ? (
                   <a
-                    href={p.link.startsWith("http") ? p.link : `https://${p.link}`}
+                    href={href}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="font-semibold text-[#111] hover:underline"
@@ -149,9 +150,9 @@ export function PhotoTemplate({ data }) {
                 ) : (
                   <span className="font-semibold text-[#111]">{p.name}</span>
                 )}
-                {p.link && (
+                {href && (
                   <a
-                    href={p.link.startsWith("http") ? p.link : `https://${p.link}`}
+                    href={href}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-0.5 ml-1.5 text-[0.85em] font-normal text-blue-600 hover:underline"
@@ -167,7 +168,8 @@ export function PhotoTemplate({ data }) {
                 <BulletLines text={p.description} className="mt-0.5 text-[#444]" />
               )}
             </div>
-          ))}
+            );
+          })}
         </div>
       </div>
     );
