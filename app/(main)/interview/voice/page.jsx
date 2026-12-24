@@ -95,7 +95,6 @@ export default async function VoiceInterviewPage() {
                   <VoiceInterviewCard
                     key={interview.id}
                     interviewId={interview.id}
-                    userId={dbUser.id}
                     role={interview.role}
                     type={interview.type}
                     techstack={interview.techstack}

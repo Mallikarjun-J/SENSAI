@@ -9,16 +9,14 @@ import DeleteInterviewButton from "./delete-interview-button";
 
 const VoiceInterviewCard = async ({
   interviewId,
-  userId,
   role,
   type,
   techstack,
   createdAt,
 }) => {
-  const feedback =
-    userId && interviewId
-      ? await getVoiceFeedbackByInterviewId({ interviewId, userId })
-      : null;
+  const feedback = interviewId
+    ? await getVoiceFeedbackByInterviewId({ interviewId })
+    : null;
 
   const normalizedType = /mix/gi.test(type) ? "Mixed" : type;
 

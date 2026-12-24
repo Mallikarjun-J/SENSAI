@@ -4,7 +4,7 @@ import Image from "next/image";
 import { cn } from "@/lib/utils";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { Room, RoomEvent, Track } from "livekit-client";
+import { Room, RoomEvent, Track, ParticipantKind } from "livekit-client";
 import { motion } from "framer-motion";
 import { createVoiceFeedback } from "@/actions/interview";
 import { Mic, MicOff, PhoneOff, Phone, Loader2, Video, VideoOff } from "lucide-react";
@@ -112,17 +112,16 @@ function VoiceOrb({ connecting, compact = false, speaking = false }) {
   );
 }
 
+const MAX_PROCESSED_SEGMENTS = 500;
+const MAX_TRANSCRIPT_CHARS = 4000;
+const MAX_DATA_PACKET_BYTES = 8192;
+
 const Agent = ({
   userName,
   userImageUrl,
-  userId,
   interviewId,
   feedbackId,
   type,
-  questions,
-  role,
-  level,
-  techstack,
 }) => {
   const router = useRouter();
   const roomRef                 = useRef(null);
@@ -132,6 +131,9 @@ const Agent = ({
   const cameraStreamRef         = useRef(null);   // MediaStream for cleanup
   const roomNameRef             = useRef(null);   // Active LiveKit room name for deletion
   const submittedRef            = useRef(false);  // Guard against double feedback submission
+  const callGenRef              = useRef(0);      // Cancels stale async call startups
+  const cameraGenRef            = useRef(0);      // Cancels stale async camera requests
+  const cleaningUpRef           = useRef(false);  // Prevents re-entrant room cleanup
 
   const [isSpeaking,         setIsSpeaking]         = useState(false);
   const [callStatus,         setCallStatus]         = useState(CallStatus.INACTIVE);
@@ -141,9 +143,11 @@ const Agent = ({
   const [liveText,           setLiveText]           = useState("");
   const [isGeneratingReport, setIsGeneratingReport] = useState(false);
   const [reportStep,         setReportStep]         = useState(0);
+  const [reportError,        setReportError]        = useState("");
 
-  /* ── Camera helpers: opt-in on Start Call / toggle (never on page mount) ── */
+  /* ── Camera helpers: strictly opt-in via camera toggle ────────────────── */
   const stopCamera = () => {
+    cameraGenRef.current += 1;
     cameraStreamRef.current?.getTracks().forEach((t) => t.stop());
     cameraStreamRef.current = null;
     if (videoRef.current) videoRef.current.srcObject = null;
@@ -155,13 +159,18 @@ const Agent = ({
       setCameraOn(true);
       return;
     }
+    const gen = ++cameraGenRef.current;
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+      if (cameraGenRef.current !== gen) {
+        stream.getTracks().forEach((t) => t.stop());
+        return;
+      }
       cameraStreamRef.current = stream;
       if (videoRef.current) videoRef.current.srcObject = stream;
       setCameraOn(true);
     } catch {
-      setCameraOn(false);
+      if (cameraGenRef.current === gen) setCameraOn(false);
     }
   };
 
@@ -175,6 +184,8 @@ const Agent = ({
 
   useEffect(() => {
     return () => {
+      callGenRef.current += 1;
+      cameraGenRef.current += 1;
       cameraStreamRef.current?.getTracks().forEach((t) => t.stop());
       cameraStreamRef.current = null;
     };
@@ -198,20 +209,36 @@ const Agent = ({
   }, [cameraOn]);
 
   /* ── Transcript helpers ─────────────────────────────────────────────── */
+  const trackSegmentId = (id) => {
+    const seen = processedSegmentIdsRef.current;
+    if (seen.has(id)) return false;
+    if (seen.size >= MAX_PROCESSED_SEGMENTS) {
+      const oldest = seen.values().next().value;
+      if (oldest !== undefined) seen.delete(oldest);
+    }
+    seen.add(id);
+    return true;
+  };
+
   const appendTranscriptMessage = (role, content) => {
-    const cleaned = content.trim().slice(0, 4000);
+    const cleaned = String(content ?? "").trim().slice(0, MAX_TRANSCRIPT_CHARS);
     if (!cleaned) return;
     setMessages((prev) => {
       if (prev.length >= 200) return prev;
-      const last = prev[prev.length - 1];
-      if (last && last.role === role && last.content === cleaned) return prev;
+      const recent = prev.slice(-3);
+      if (recent.some((item) => item.role === role && item.content === cleaned)) return prev;
       return [...prev, { role, content: cleaned }];
     });
   };
 
+  const isAgentParticipant = (participant) =>
+    Boolean(participant && participant.kind === ParticipantKind.AGENT);
+
   const inferRoleFromParticipant = (room, participant) => {
-    if (!participant) return "assistant";
-    return participant.identity === room.localParticipant.identity ? "user" : "assistant";
+    if (!participant) return null;
+    if (participant.identity === room.localParticipant.identity) return "user";
+    if (isAgentParticipant(participant)) return "assistant";
+    return null;
   };
 
   /* ── LiveKit room listeners ─────────────────────────────────────────── */
@@ -221,6 +248,9 @@ const Agent = ({
     });
 
     room.on(RoomEvent.Disconnected, () => {
+      callGenRef.current += 1;
+      stopCamera();
+      cleanupRoom();
       setCallStatus((current) =>
         current === CallStatus.FINISHED ? current : CallStatus.FINISHED
       );
@@ -236,6 +266,7 @@ const Agent = ({
 
     room.on(RoomEvent.TrackSubscribed, (track, pub, participant) => {
       if (track.kind !== Track.Kind.Audio) return;
+      if (!isAgentParticipant(participant)) return;
       if (!remoteAudioContainerRef.current) return;
       const el = track.attach();
       el.setAttribute("playsinline", "true");
@@ -256,38 +287,35 @@ const Agent = ({
 
     room.on(RoomEvent.TranscriptionReceived, (segments, participant) => {
       const role = inferRoleFromParticipant(room, participant);
+      if (!role) return;
       for (const segment of segments) {
+        const text = String(segment?.text ?? "").slice(0, MAX_TRANSCRIPT_CHARS);
         if (role === "assistant") {
           if (!segment.final) {
-            setLiveText(segment.text);
+            setLiveText(text);
           } else {
-            if (processedSegmentIdsRef.current.has(segment.id)) continue;
-            processedSegmentIdsRef.current.add(segment.id);
+            if (typeof segment.id === "string" && !trackSegmentId(segment.id)) continue;
             setLiveText("");
-            appendTranscriptMessage(role, segment.text);
+            appendTranscriptMessage(role, text);
           }
         } else {
           if (!segment.final) continue;
-          if (processedSegmentIdsRef.current.has(segment.id)) continue;
-          processedSegmentIdsRef.current.add(segment.id);
-          appendTranscriptMessage(role, segment.text);
+          if (typeof segment.id === "string" && !trackSegmentId(segment.id)) continue;
+          appendTranscriptMessage(role, text);
         }
       }
     });
 
     room.on(RoomEvent.ActiveSpeakersChanged, (speakers) => {
-      const localIdentity = room.localParticipant.identity;
-      setIsSpeaking(speakers.some((s) => s.identity !== localIdentity));
+      setIsSpeaking(speakers.some((s) => isAgentParticipant(s)));
     });
 
     room.on(RoomEvent.DataReceived, (payload, participant) => {
-      // Ignore packets without a remote sender (blocks local/spoofed data injections)
-      if (!participant || participant.identity === room.localParticipant.identity) {
-        return;
-      }
+      // Only trust packets emitted by the LiveKit agent participant
+      if (!isAgentParticipant(participant)) return;
+      if (!payload || payload.byteLength > MAX_DATA_PACKET_BYTES) return;
       try {
         const text = new TextDecoder().decode(payload);
-        if (text.length > 8192) return;
         const parsed = JSON.parse(text);
         if (
           parsed?.type === "transcript" &&
@@ -295,11 +323,15 @@ const Agent = ({
           typeof parsed.content === "string" &&
           (parsed.role === "assistant" || parsed.role === "user")
         ) {
+          const segId = parsed.id ?? parsed.segmentId;
+          if (typeof segId === "string" && !trackSegmentId(`data:${segId}`)) return;
           appendTranscriptMessage(parsed.role, parsed.content);
         }
         if (parsed?.event === "session-ended") {
+          callGenRef.current += 1;
           setCallStatus(CallStatus.FINISHED);
-          room.disconnect();
+          stopCamera();
+          cleanupRoom();
         }
       } catch {
         // ignore non-JSON
@@ -317,47 +349,55 @@ const Agent = ({
 
   /* ── Room cleanup ───────────────────────────────────────────────────── */
   const cleanupRoom = () => {
-    // 1. Tell server to immediately destroy the LiveKit room so the AI agent stops instantly
-    const roomToClose = roomNameRef.current;
-    if (roomToClose) {
-      roomNameRef.current = null;
-      try {
-        fetch("/api/livekit/end-room", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ roomName: roomToClose }),
-          keepalive: true, // Guarantees execution even during tab close or page navigation
-        }).catch(() => {});
-      } catch {}
-    }
-
-    // 2. Stop local webcam stream and release hardware camera
-    if (cameraStreamRef.current) {
-      try {
-        cameraStreamRef.current.getTracks().forEach((t) => t.stop());
-      } catch {}
-      cameraStreamRef.current = null;
-    }
-
-    // 3. Stop local audio tracks and disconnect LiveKit session
-    if (roomRef.current) {
-      try {
-        roomRef.current.localParticipant?.trackPublications?.forEach((pub) => {
-          try {
-            pub.track?.stop();
-          } catch {}
-        });
-        roomRef.current.disconnect();
-        roomRef.current.removeAllListeners();
-      } catch (err) {
-        console.error("Error disconnecting room:", err);
+    if (cleaningUpRef.current) return;
+    cleaningUpRef.current = true;
+    try {
+      // 1. Tell server to immediately destroy the LiveKit room so the AI agent stops instantly
+      const roomToClose = roomNameRef.current;
+      if (roomToClose) {
+        roomNameRef.current = null;
+        try {
+          fetch("/api/livekit/end-room", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ roomName: roomToClose }),
+            keepalive: true, // Guarantees execution even during tab close or page navigation
+          }).catch(() => {});
+        } catch {}
       }
-      roomRef.current = null;
-    }
 
-    setIsSpeaking(false);
-    setCameraOn(false);
-    if (remoteAudioContainerRef.current) remoteAudioContainerRef.current.innerHTML = "";
+      // 2. Cancel any pending camera start and release hardware camera
+      cameraGenRef.current += 1;
+      if (cameraStreamRef.current) {
+        try {
+          cameraStreamRef.current.getTracks().forEach((t) => t.stop());
+        } catch {}
+        cameraStreamRef.current = null;
+      }
+
+      // 3. Stop local audio tracks and disconnect LiveKit session (null ref first to avoid re-entry)
+      const activeRoom = roomRef.current;
+      roomRef.current = null;
+      if (activeRoom) {
+        try {
+          activeRoom.localParticipant?.trackPublications?.forEach((pub) => {
+            try {
+              pub.track?.stop();
+            } catch {}
+          });
+          activeRoom.removeAllListeners();
+          activeRoom.disconnect();
+        } catch (err) {
+          console.error("Error disconnecting room:", err);
+        }
+      }
+
+      setIsSpeaking(false);
+      setCameraOn(false);
+      if (remoteAudioContainerRef.current) remoteAudioContainerRef.current.innerHTML = "";
+    } finally {
+      cleaningUpRef.current = false;
+    }
   };
 
   useEffect(() => {
@@ -379,16 +419,19 @@ const Agent = ({
 
   /* ── Feedback + navigation ──────────────────────────────────────────── */
   const handleGenerateFeedback = async (msgs) => {
-    const { success, feedbackId: id } = await createVoiceFeedback({
-      interviewId,
-      userId,
-      transcript: msgs,
-      feedbackId,
-    });
-    if (success && id) {
-      router.push(`/interview/voice/${interviewId}/feedback`);
-    } else {
-      router.push("/interview/voice");
+    try {
+      const result = await createVoiceFeedback({
+        interviewId,
+        transcript: msgs,
+        feedbackId,
+      });
+      if (result?.success && result?.feedbackId) {
+        router.push(`/interview/voice/${interviewId}/feedback`);
+      } else {
+        setReportError(result?.error || "We could not generate your feedback report.");
+      }
+    } catch {
+      setReportError("We could not generate your feedback report. Please try again.");
     }
   };
 
@@ -398,16 +441,19 @@ const Agent = ({
         router.push("/interview/voice");
       } else if (!submittedRef.current) {
         submittedRef.current = true;
+        setReportError("");
         setIsGeneratingReport(true);
         handleGenerateFeedback(messages);
       }
     }
-  }, [messages, callStatus, feedbackId, interviewId, router, type, userId]);
+  }, [messages, callStatus, feedbackId, interviewId, router, type]);
 
   /* ── Call handlers ──────────────────────────────────────────────────── */
   const handleCall = async () => {
+    const callGen = ++callGenRef.current;
     try {
       setCallStatus(CallStatus.CONNECTING);
+      setReportError("");
       processedSegmentIdsRef.current.clear();
       submittedRef.current = false;
       setMessages([]);
@@ -422,8 +468,10 @@ const Agent = ({
         headers: { "Content-Type": "application/json" },
         body:    JSON.stringify(tokenRequestBody),
       });
+      if (callGenRef.current !== callGen) return;
 
       const payload = await response.json();
+      if (callGenRef.current !== callGen) return;
       if (!response.ok || !payload.success || !payload.data) {
         throw new Error(payload.error ?? "Failed to initialize LiveKit session");
       }
@@ -435,8 +483,16 @@ const Agent = ({
       roomRef.current = room;
 
       await room.connect(payload.data.url, payload.data.token);
+      if (callGenRef.current !== callGen) {
+        cleanupRoom();
+        return;
+      }
+
       await room.localParticipant.setMicrophoneEnabled(true);
-      startCamera();
+      if (callGenRef.current !== callGen) {
+        cleanupRoom();
+        return;
+      }
 
       // Attach any audio tracks already in the room (agent may have joined before us)
       const attachAudio = (track) => {
@@ -451,6 +507,7 @@ const Agent = ({
       };
 
       for (const participant of room.remoteParticipants.values()) {
+        if (!isAgentParticipant(participant)) continue;
         for (const pub of participant.trackPublications.values()) {
           if (pub.track && pub.track.kind === Track.Kind.Audio) {
             attachAudio(pub.track);
@@ -458,13 +515,15 @@ const Agent = ({
         }
       }
     } catch (error) {
-      console.error("Error starting LiveKit call", error);
+      if (callGenRef.current !== callGen) return;
+      console.error("Error starting LiveKit call", error?.name ?? "unknown");
       cleanupRoom();
       setCallStatus(CallStatus.INACTIVE);
     }
   };
 
   const handleDisconnect = async () => {
+    callGenRef.current += 1;
     setCallStatus(CallStatus.FINISHED);
     stopCamera();
     cleanupRoom();
@@ -492,8 +551,26 @@ const Agent = ({
 
   /* ── Render ─────────────────────────────────────────────────────────────── */
 
-  /* ── Report generation loading screen ──────────────────────────────────── */
+  /* ── Report generation loading / error screen ──────────────────────────── */
   if (isGeneratingReport) {
+    if (reportError) {
+      return (
+        <div className="flex items-center justify-center min-h-[420px] w-full px-4">
+          <div className="w-full max-w-md rounded-xl border border-white/15 bg-white/[0.03] p-8 sm:p-10 text-center space-y-5 shadow-2xl">
+            <h2 className="text-xl font-bold text-white">Report generation failed</h2>
+            <p className="text-sm text-muted-foreground">{reportError}</p>
+            <button
+              type="button"
+              onClick={() => router.push("/interview/voice")}
+              className="inline-flex items-center justify-center px-6 py-2.5 text-sm font-medium text-black bg-white hover:bg-white/90 rounded-md transition-colors cursor-pointer"
+            >
+              Back to Voice Interviews
+            </button>
+          </div>
+        </div>
+      );
+    }
+
     const steps = [
       "Transcribing your interview",
       "Evaluating your responses",

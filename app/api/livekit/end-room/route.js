@@ -1,19 +1,39 @@
-import { RoomServiceClient } from "livekit-server-sdk";
+import { RoomServiceClient, TwirpError } from "livekit-server-sdk";
 import { auth } from "@clerk/nextjs/server";
 import { z } from "zod";
 import prisma from "@/lib/prisma";
 import { livekitEndRoomLimiter, checkRateLimit, RateLimitError } from "@/lib/rate-limit";
+import {
+  getMediaType,
+  InvalidContentLengthError,
+  PayloadTooLargeError,
+  readBoundedJson,
+} from "@/lib/server/read-body";
 
+const MAX_BODY_BYTES = 2 * 1024;
 const getEnv = (name) => process.env[name]?.trim();
 
-const toApiHost = (url) => {
-  if (url.startsWith("wss://")) return url.replace("wss://", "https://");
-  if (url.startsWith("ws://"))  return url.replace("ws://", "http://");
-  return url;
+const parseLiveKitApiHost = (rawUrl) => {
+  let parsed;
+  try {
+    parsed = new URL(rawUrl);
+  } catch {
+    return null;
+  }
+  const isProd = process.env.NODE_ENV === "production";
+  if (isProd && parsed.protocol !== "wss:" && parsed.protocol !== "https:") {
+    return null;
+  }
+  if (!isProd && !["wss:", "ws:", "https:", "http:"].includes(parsed.protocol)) {
+    return null;
+  }
+  if (parsed.protocol === "wss:") return rawUrl.replace(/^wss:\/\//i, "https://");
+  if (parsed.protocol === "ws:") return rawUrl.replace(/^ws:\/\//i, "http://");
+  return rawUrl;
 };
 
 const UUID_PATTERN = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
-const INTERVIEW_ROOM_RE = new RegExp(`^interview-(${UUID_PATTERN})-\\d+$`, "i");
+const INTERVIEW_ROOM_RE = new RegExp(`^interview-(${UUID_PATTERN})-${UUID_PATTERN}$`, "i");
 const GENERATE_ROOM_RE = new RegExp(`^generate-(${UUID_PATTERN})-${UUID_PATTERN}$`, "i");
 const endRoomSchema = z.object({
   roomName: z.string().trim().min(1).max(160),
@@ -26,10 +46,16 @@ export async function POST(request) {
   }
 
   // Resolve the DB user so we have an internal userId for ownership checks
-  const dbUser = await prisma.user.findUnique({
-    where: { clerkUserId },
-    select: { id: true },
-  });
+  let dbUser;
+  try {
+    dbUser = await prisma.user.findUnique({
+      where: { clerkUserId },
+      select: { id: true },
+    });
+  } catch (err) {
+    console.error("[livekit/end-room] User lookup failed:", err?.code ?? err?.name ?? "unknown");
+    return Response.json({ success: false, error: "Service unavailable" }, { status: 503 });
+  }
   if (!dbUser) {
     return Response.json({ success: false, error: "User not found" }, { status: 401 });
   }
@@ -38,7 +64,10 @@ export async function POST(request) {
     await checkRateLimit(livekitEndRoomLimiter, dbUser.id, "room close", "minute");
   } catch (err) {
     if (err instanceof RateLimitError) {
-      return Response.json({ success: false, error: err.message }, { status: 429 });
+      return Response.json(
+        { success: false, error: err.message },
+        { status: 429, headers: { "Retry-After": String(err.retryAfterSeconds ?? 60) } }
+      );
     }
     console.error("[livekit/end-room] Rate limit check failed:", err?.name ?? "unknown");
     return Response.json({ success: false, error: "Service unavailable" }, { status: 503 });
@@ -47,7 +76,7 @@ export async function POST(request) {
   const apiKey     = getEnv("LIVEKIT_API_KEY");
   const apiSecret  = getEnv("LIVEKIT_API_SECRET");
   const liveKitUrl = getEnv("NEXT_PUBLIC_LIVEKIT_URL") || getEnv("LIVEKIT_URL");
-  const liveKitApiHost = liveKitUrl ? toApiHost(liveKitUrl) : undefined;
+  const liveKitApiHost = liveKitUrl ? parseLiveKitApiHost(liveKitUrl) : null;
 
   if (!apiKey || !apiSecret || !liveKitApiHost) {
     return Response.json(
@@ -56,10 +85,23 @@ export async function POST(request) {
     );
   }
 
+  if (getMediaType(request) !== "application/json") {
+    return Response.json(
+      { success: false, error: "Content-Type must be application/json" },
+      { status: 415 }
+    );
+  }
+
   let body;
   try {
-    body = await request.json();
-  } catch {
+    body = await readBoundedJson(request, MAX_BODY_BYTES);
+  } catch (err) {
+    if (err instanceof PayloadTooLargeError) {
+      return Response.json({ success: false, error: "Request payload too large" }, { status: 413 });
+    }
+    if (err instanceof InvalidContentLengthError) {
+      return Response.json({ success: false, error: "Invalid request payload" }, { status: 400 });
+    }
     return Response.json(
       { success: false, error: "Invalid JSON payload" },
       { status: 400 }
@@ -83,7 +125,7 @@ export async function POST(request) {
     const generateMatch  = roomName.match(GENERATE_ROOM_RE);
 
     if (interviewMatch) {
-      const interviewId = interviewMatch[1];
+      const interviewId = interviewMatch[1].toLowerCase();
       const interview = await prisma.interview.findFirst({
         where: { id: interviewId, userId: dbUser.id },
         select: { id: true },
@@ -106,12 +148,7 @@ export async function POST(request) {
 
     return Response.json({ success: true, message: "Room closed successfully" });
   } catch (err) {
-    const isNotFound =
-      err?.code === "not_found" ||
-      err?.status === 404 ||
-      /not found|does not exist/i.test(String(err?.message ?? ""));
-
-    if (isNotFound) {
+    if (err instanceof TwirpError && err.code === "not_found") {
       return Response.json({ success: true, message: "Room already closed or deleted" });
     }
 

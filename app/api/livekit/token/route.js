@@ -3,19 +3,41 @@ import {
   AccessToken,
   AgentDispatchClient,
   RoomServiceClient,
+  TrackSource,
   TwirpError,
 } from "livekit-server-sdk";
 import { auth } from "@clerk/nextjs/server";
 import { z } from "zod";
 import prisma from "@/lib/prisma";
 import { livekitTokenLimiter, checkRateLimit, RateLimitError } from "@/lib/rate-limit";
+import {
+  getMediaType,
+  InvalidContentLengthError,
+  PayloadTooLargeError,
+  readBoundedJson,
+} from "@/lib/server/read-body";
 
+const MAX_BODY_BYTES = 4 * 1024;
+const MAX_METADATA_BYTES = 16 * 1024;
 const getEnv = (name) => process.env[name]?.trim();
 
-const toApiHost = (url) => {
-  if (url.startsWith("wss://")) return url.replace("wss://", "https://");
-  if (url.startsWith("ws://"))  return url.replace("ws://", "http://");
-  return url;
+const parseLiveKitApiHost = (rawUrl) => {
+  let parsed;
+  try {
+    parsed = new URL(rawUrl);
+  } catch {
+    return null;
+  }
+  const isProd = process.env.NODE_ENV === "production";
+  if (isProd && parsed.protocol !== "wss:" && parsed.protocol !== "https:") {
+    return null;
+  }
+  if (!isProd && !["wss:", "ws:", "https:", "http:"].includes(parsed.protocol)) {
+    return null;
+  }
+  if (parsed.protocol === "wss:") return rawUrl.replace(/^wss:\/\//i, "https://");
+  if (parsed.protocol === "ws:") return rawUrl.replace(/^ws:\/\//i, "http://");
+  return rawUrl;
 };
 
 // User.id and Interview.id are both 36-char UUIDs in prisma/schema.prisma
@@ -41,10 +63,19 @@ export async function POST(request) {
     );
   }
 
-  const dbUser = await prisma.user.findUnique({
-    where: { clerkUserId },
-    select: { id: true, name: true },
-  });
+  let dbUser;
+  try {
+    dbUser = await prisma.user.findUnique({
+      where: { clerkUserId },
+      select: { id: true, name: true },
+    });
+  } catch (err) {
+    console.error("[livekit/token] User lookup failed:", err?.code ?? err?.name ?? "unknown");
+    return Response.json(
+      { success: false, error: "Service unavailable" },
+      { status: 503 }
+    );
+  }
   if (!dbUser) {
     return Response.json(
       { success: false, error: "User not found" },
@@ -54,6 +85,52 @@ export async function POST(request) {
 
   const serverUserId = dbUser.id;
   const serverUserName = dbUser.name ?? "Candidate";
+
+  // ── LiveKit env (fail closed if agent name or TLS host is missing) ─────────
+  const apiKey           = getEnv("LIVEKIT_API_KEY");
+  const apiSecret        = getEnv("LIVEKIT_API_SECRET");
+  const liveKitUrl       = getEnv("NEXT_PUBLIC_LIVEKIT_URL") || getEnv("LIVEKIT_URL");
+  const liveKitAgentName = getEnv("LIVEKIT_AGENT_NAME");
+  const liveKitApiHost   = liveKitUrl ? parseLiveKitApiHost(liveKitUrl) : null;
+
+  if (!apiKey || !apiSecret || !liveKitUrl || !liveKitAgentName || !liveKitApiHost) {
+    console.error("[livekit/token] Missing or insecure LiveKit environment configuration");
+    return Response.json(
+      { success: false, error: "Voice interview service is not configured" },
+      { status: 500 }
+    );
+  }
+
+  if (getMediaType(request) !== "application/json") {
+    return Response.json(
+      { success: false, error: "Content-Type must be application/json" },
+      { status: 415 }
+    );
+  }
+
+  let body;
+  try {
+    body = await readBoundedJson(request, MAX_BODY_BYTES);
+  } catch (err) {
+    if (err instanceof PayloadTooLargeError) {
+      return Response.json({ success: false, error: "Request payload too large" }, { status: 413 });
+    }
+    if (err instanceof InvalidContentLengthError) {
+      return Response.json({ success: false, error: "Invalid request payload" }, { status: 400 });
+    }
+    return Response.json(
+      { success: false, error: "Invalid JSON payload" },
+      { status: 400 }
+    );
+  }
+
+  const parsed = tokenRequestSchema.safeParse(body);
+  if (!parsed.success) {
+    return Response.json(
+      { success: false, error: "Invalid interview session request" },
+      { status: 400 }
+    );
+  }
 
   // ── Rate limit: 10 LiveKit sessions per hour per user ──────────────────────
   try {
@@ -69,39 +146,6 @@ export async function POST(request) {
     return Response.json(
       { success: false, error: "Service unavailable" },
       { status: 503 }
-    );
-  }
-
-  // ── LiveKit env ────────────────────────────────────────────────────────────
-  const apiKey           = getEnv("LIVEKIT_API_KEY");
-  const apiSecret        = getEnv("LIVEKIT_API_SECRET");
-  const liveKitUrl       = getEnv("NEXT_PUBLIC_LIVEKIT_URL") || getEnv("LIVEKIT_URL");
-  const liveKitAgentName = getEnv("LIVEKIT_AGENT_NAME");
-  const liveKitApiHost   = liveKitUrl ? toApiHost(liveKitUrl) : undefined;
-
-  if (!apiKey || !apiSecret || !liveKitUrl) {
-    console.error("[livekit/token] Missing required LiveKit environment configuration");
-    return Response.json(
-      { success: false, error: "Voice interview service is not configured" },
-      { status: 500 }
-    );
-  }
-
-  let body;
-  try {
-    body = await request.json();
-  } catch {
-    return Response.json(
-      { success: false, error: "Invalid JSON payload" },
-      { status: 400 }
-    );
-  }
-
-  const parsed = tokenRequestSchema.safeParse(body);
-  if (!parsed.success) {
-    return Response.json(
-      { success: false, error: "Invalid interview session request" },
-      { status: 400 }
     );
   }
 
@@ -143,61 +187,72 @@ export async function POST(request) {
       mode: reqData.type,
       ...metadataPayload,
     });
+    const dispatchMetadata = JSON.stringify({
+      type: reqData.type,
+      ...metadataPayload,
+    });
+
+    if (
+      Buffer.byteLength(sessionMetadata, "utf8") > MAX_METADATA_BYTES ||
+      Buffer.byteLength(dispatchMetadata, "utf8") > MAX_METADATA_BYTES
+    ) {
+      return Response.json(
+        { success: false, error: "Interview metadata exceeds allowed size" },
+        { status: 400 }
+      );
+    }
 
     const roomName =
       reqData.type === "interview" && dbInterview
-        ? `interview-${dbInterview.id}-${Date.now()}`
+        ? `interview-${dbInterview.id}-${randomUUID()}`
         : `generate-${serverUserId}-${randomUUID()}`;
 
-    const identity = `${serverUserId}-${Date.now()}`;
+    const identity = `${serverUserId}-${randomUUID()}`;
 
+    // Omit metadata from the client JWT; pass only via room/dispatch metadata
     const token = new AccessToken(apiKey, apiSecret, {
       identity,
       name: serverUserName,
-      metadata: sessionMetadata,
       ttl: "30m",
     });
 
     token.addGrant({
-      roomJoin:       true,
-      room:           roomName,
-      canPublish:     true,
-      canSubscribe:   true,
-      canPublishData: true,
+      roomJoin:          true,
+      room:              roomName,
+      canPublish:        true,
+      canPublishSources: [TrackSource.MICROPHONE],
+      canSubscribe:      true,
+      canPublishData:    false,
     });
 
-    if (liveKitAgentName && liveKitApiHost) {
-      const roomClient = new RoomServiceClient(liveKitApiHost, apiKey, apiSecret);
+    // Sign JWT before creating room/dispatch so signing failure leaves no orphan room
+    const jwt = await token.toJwt();
 
-      try {
-        await roomClient.createRoom({
-          name: roomName,
-          metadata: sessionMetadata,
-          emptyTimeout: 120,
-          maxParticipants: 2,
-        });
-      } catch (error) {
-        if (!(error instanceof TwirpError) || error.code !== "already_exists") {
-          throw error;
-        }
-        await roomClient.updateRoomMetadata(roomName, sessionMetadata);
-      }
-
-      const dispatchClient = new AgentDispatchClient(liveKitApiHost, apiKey, apiSecret);
-
-      await dispatchClient.createDispatch(roomName, liveKitAgentName, {
-        metadata: JSON.stringify({
-          type: reqData.type,
-          ...metadataPayload,
-        }),
+    const roomClient = new RoomServiceClient(liveKitApiHost, apiKey, apiSecret);
+    try {
+      await roomClient.createRoom({
+        name: roomName,
+        metadata: sessionMetadata,
+        emptyTimeout: 120,
+        maxParticipants: 2,
       });
+    } catch (error) {
+      if (!(error instanceof TwirpError) || error.code !== "already_exists") {
+        throw error;
+      }
+      await roomClient.updateRoomMetadata(roomName, sessionMetadata);
     }
+
+    const dispatchClient = new AgentDispatchClient(liveKitApiHost, apiKey, apiSecret);
+    await dispatchClient.createDispatch(roomName, liveKitAgentName, {
+      metadata: dispatchMetadata,
+    });
 
     return Response.json(
       {
         success: true,
         data: {
-          token: await token.toJwt(),
+          token: jwt,
           url:   liveKitUrl,
           roomName,
         },

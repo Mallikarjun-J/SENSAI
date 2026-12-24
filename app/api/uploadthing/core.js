@@ -8,25 +8,40 @@ const f = createUploadthing();
 
 export const ourFileRouter = {
   resumeUploader: f({
-    pdf: { maxFileSize: "4MB", maxFileCount: 1 },
+    pdf: { maxFileSize: "4MB", maxFileCount: 1, contentDisposition: "attachment" },
   })
     .middleware(async () => {
       const { userId } = await auth();
-      if (!userId) throw new UploadThingError("Unauthorized");
+      if (!userId) {
+        throw new UploadThingError({ code: "FORBIDDEN", message: "Unauthorized" });
+      }
 
-      const dbUser = await prisma.user.findUnique({
-        where: { clerkUserId: userId },
-        select: { id: true },
-      });
-      if (!dbUser) throw new UploadThingError("User not found");
+      let dbUser;
+      try {
+        dbUser = await prisma.user.findUnique({
+          where: { clerkUserId: userId },
+          select: { id: true },
+        });
+      } catch {
+        throw new UploadThingError({
+          code: "INTERNAL_SERVER_ERROR",
+          message: "Upload service temporarily unavailable",
+        });
+      }
+      if (!dbUser) {
+        throw new UploadThingError({ code: "FORBIDDEN", message: "User not found" });
+      }
 
       try {
         await checkRateLimit(uploadResumeLimiter, dbUser.id, "resume upload");
       } catch (err) {
         if (err instanceof RateLimitError) {
-          throw new UploadThingError(err.message);
+          throw new UploadThingError({ code: "BAD_REQUEST", message: err.message });
         }
-        throw new UploadThingError("Upload service temporarily unavailable");
+        throw new UploadThingError({
+          code: "INTERNAL_SERVER_ERROR",
+          message: "Upload service temporarily unavailable",
+        });
       }
 
       return { userId, dbUserId: dbUser.id };
@@ -34,8 +49,16 @@ export const ourFileRouter = {
     .onUploadComplete(async ({ metadata, file }) => {
       const fileUrl = file?.ufsUrl ?? file?.url;
       if (!metadata?.dbUserId || !file?.key || !fileUrl) {
-        throw new UploadThingError("Invalid upload metadata");
+        throw new UploadThingError({
+          code: "BAD_REQUEST",
+          message: "Invalid upload metadata",
+        });
       }
+
+      const sizeBytes =
+        typeof file.size === "number" && Number.isFinite(file.size) && file.size >= 0
+          ? Math.floor(file.size)
+          : null;
 
       // Bind UploadThing file key/URL to the uploading DB user (closes F-001).
       // `update: {}` ensures retries are idempotent without ever overwriting ownership.
@@ -45,14 +68,17 @@ export const ourFileRouter = {
           userId: metadata.dbUserId,
           key: file.key,
           url: fileUrl,
-          sizeBytes: typeof file.size === "number" ? Math.floor(file.size) : null,
+          sizeBytes,
         },
         update: {},
         select: { userId: true },
       });
 
       if (saved.userId !== metadata.dbUserId) {
-        throw new UploadThingError("Upload ownership conflict");
+        throw new UploadThingError({
+          code: "FORBIDDEN",
+          message: "Upload ownership conflict",
+        });
       }
 
       return { url: fileUrl, key: file.key };

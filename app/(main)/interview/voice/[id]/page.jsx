@@ -68,14 +68,9 @@ export default async function VoiceInterviewSessionPage({ params }) {
       <Agent
         userName={userName}
         userImageUrl={clerkUser.imageUrl}
-        userId={dbUser.id}
         interviewId={id}
         type="interview"
-        questions={interview.questions}
         feedbackId={feedback?.id}
-        role={interview.role}
-        level={interview.level}
-        techstack={interview.techstack}
       />
     </div>
   );

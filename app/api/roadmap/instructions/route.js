@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
+import { z } from "zod";
 import prisma from "@/lib/prisma";
 import { generateStepInstructions } from "@/lib/server/roadmap-ai";
 import {
@@ -7,16 +8,55 @@ import {
   checkRateLimit,
   RateLimitError,
 } from "@/lib/rate-limit";
+import {
+  getMediaType,
+  InvalidContentLengthError,
+  PayloadTooLargeError,
+  readBoundedJson,
+} from "@/lib/server/read-body";
+
+const MAX_BODY_BYTES = 4 * 1024;
+const instructionsSchema = z.object({
+  description: z.string().trim().min(1).max(300),
+});
 
 export async function POST(req) {
   const { userId } = await auth();
   if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  const dbUser = await prisma.user.findUnique({
-    where: { clerkUserId: userId },
-    select: { id: true },
-  });
+  let dbUser;
+  try {
+    dbUser = await prisma.user.findUnique({
+      where: { clerkUserId: userId },
+      select: { id: true },
+    });
+  } catch (error) {
+    console.error("[roadmap/instructions] User lookup failed:", error?.code ?? error?.name ?? "unknown");
+    return NextResponse.json({ error: "Service unavailable" }, { status: 503 });
+  }
   if (!dbUser) return NextResponse.json({ error: "User not found" }, { status: 401 });
+
+  if (getMediaType(req) !== "application/json") {
+    return NextResponse.json({ error: "Content-Type must be application/json" }, { status: 415 });
+  }
+
+  let body;
+  try {
+    body = await readBoundedJson(req, MAX_BODY_BYTES);
+  } catch (error) {
+    if (error instanceof PayloadTooLargeError) {
+      return NextResponse.json({ error: "Request payload too large" }, { status: 413 });
+    }
+    if (error instanceof InvalidContentLengthError) {
+      return NextResponse.json({ error: "Invalid request payload" }, { status: 400 });
+    }
+    return NextResponse.json({ error: "Invalid JSON payload" }, { status: 400 });
+  }
+
+  const parsed = instructionsSchema.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json({ error: "Valid description is required" }, { status: 400 });
+  }
 
   try {
     await checkRateLimit(roadmapInstructionsLimiter, dbUser.id, "step instructions");
@@ -31,20 +71,8 @@ export async function POST(req) {
     return NextResponse.json({ error: "Service unavailable" }, { status: 503 });
   }
 
-  let body;
   try {
-    body = await req.json();
-  } catch {
-    return NextResponse.json({ error: "Invalid JSON payload" }, { status: 400 });
-  }
-
-  try {
-    const description = typeof body?.description === "string" ? body.description.trim() : "";
-    if (!description || description.length > 300) {
-      return NextResponse.json({ error: "Valid description is required" }, { status: 400 });
-    }
-
-    const instructions = await generateStepInstructions(description);
+    const instructions = await generateStepInstructions(parsed.data.description);
     return NextResponse.json({ instructions });
   } catch (error) {
     console.error("Instructions generation error:", error?.code ?? error?.name ?? "unknown");

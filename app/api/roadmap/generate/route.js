@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
+import { z } from "zod";
 import prisma from "@/lib/prisma";
 import { generateRoadmap } from "@/lib/server/roadmap-ai";
 import { createRoadmap } from "@/actions/roadmap";
@@ -9,20 +10,81 @@ import {
   checkRateLimit,
   RateLimitError,
 } from "@/lib/rate-limit";
+import {
+  getMediaType,
+  InvalidContentLengthError,
+  PayloadTooLargeError,
+  readBoundedJson,
+} from "@/lib/server/read-body";
 import redis from "@/lib/redis";
 
+const MAX_BODY_BYTES = 16 * 1024;
 const RELEASE_LOCK_LUA =
   "if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('del', KEYS[1]) else return 0 end";
+
+const generateRoadmapSchema = z.object({
+  career: z
+    .string()
+    .trim()
+    .max(120)
+    .transform((s) => s.replace(/[\x00-\x1f\x7f]/g, "").trim())
+    .refine((s) => s.replace(/['"]/g, "").trim().length > 0, {
+      message: "Valid career name is required",
+    }),
+  skills: z
+    .array(z.string().trim().max(60))
+    .max(30)
+    .optional()
+    .default([])
+    .transform((arr) => arr.filter(Boolean)),
+  experience: z
+    .unknown()
+    .optional()
+    .transform((v) =>
+      typeof v === "number" && Number.isFinite(v)
+        ? Math.max(0, Math.min(60, Math.floor(v)))
+        : 0
+    ),
+});
 
 export async function POST(req) {
   const { userId } = await auth();
   if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  const dbUser = await prisma.user.findUnique({
-    where: { clerkUserId: userId },
-    select: { id: true },
-  });
+  let dbUser;
+  try {
+    dbUser = await prisma.user.findUnique({
+      where: { clerkUserId: userId },
+      select: { id: true },
+    });
+  } catch (error) {
+    console.error("[roadmap/generate] User lookup failed:", error?.code ?? error?.name ?? "unknown");
+    return NextResponse.json({ error: "Service unavailable" }, { status: 503 });
+  }
   if (!dbUser) return NextResponse.json({ error: "User not found" }, { status: 401 });
+
+  if (getMediaType(req) !== "application/json") {
+    return NextResponse.json({ error: "Content-Type must be application/json" }, { status: 415 });
+  }
+
+  let rawBody;
+  try {
+    rawBody = await readBoundedJson(req, MAX_BODY_BYTES);
+  } catch (error) {
+    if (error instanceof PayloadTooLargeError) {
+      return NextResponse.json({ error: "Request payload too large" }, { status: 413 });
+    }
+    if (error instanceof InvalidContentLengthError) {
+      return NextResponse.json({ error: "Invalid request payload" }, { status: 400 });
+    }
+    return NextResponse.json({ error: "Invalid JSON payload" }, { status: 400 });
+  }
+
+  const parsed = generateRoadmapSchema.safeParse(rawBody);
+  if (!parsed.success) {
+    return NextResponse.json({ error: "Valid career name is required" }, { status: 400 });
+  }
+  const { career, skills, experience } = parsed.data;
 
   // ── Rate limit BEFORE expensive Gemini + YouTube calls ──────────────────────
   try {
@@ -43,7 +105,7 @@ export async function POST(req) {
   const lockToken = randomUUID();
   let acquired = false;
   try {
-    acquired = Boolean(await redis.set(lockKey, lockToken, { nx: true, ex: 180 }));
+    acquired = Boolean(await redis.set(lockKey, lockToken, { nx: true, ex: 240 }));
   } catch (error) {
     console.error("[roadmap/generate] Lock acquire failed:", error?.name ?? "unknown");
     return NextResponse.json({ error: "Service unavailable" }, { status: 503 });
@@ -57,20 +119,6 @@ export async function POST(req) {
   }
 
   try {
-    const body = await req.json();
-    const career = typeof body?.career === "string" ? body.career.trim() : "";
-    const skills = Array.isArray(body?.skills)
-      ? body.skills.filter((s) => typeof s === "string").map((s) => s.trim()).filter(Boolean).slice(0, 30)
-      : [];
-    const experience =
-      typeof body?.experience === "number" && Number.isFinite(body.experience)
-        ? Math.max(0, Math.min(60, Math.floor(body.experience)))
-        : 0;
-
-    if (!career || career.length > 120) {
-      return NextResponse.json({ error: "Valid career name is required" }, { status: 400 });
-    }
-
     const { projectName, phases, roadmapNodes } = await generateRoadmap(
       career,
       { skills, experience }
