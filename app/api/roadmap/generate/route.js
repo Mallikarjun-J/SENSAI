@@ -1,18 +1,53 @@
+import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
+import prisma from "@/lib/prisma";
 import { generateRoadmap } from "@/lib/server/roadmap-ai";
 import { createRoadmap } from "@/actions/roadmap";
+import {
+  roadmapGenerationLimiter,
+  checkRateLimit,
+  RateLimitError,
+} from "@/lib/rate-limit";
 import redis from "@/lib/redis";
+
+const RELEASE_LOCK_LUA =
+  "if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('del', KEYS[1]) else return 0 end";
 
 export async function POST(req) {
   const { userId } = await auth();
   if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  // ── Distributed lock: prevent duplicate concurrent generations ────────────────
-  // SET NX (only sets if key does NOT exist) with 120s TTL as safety net.
-  // If the key already exists → another generation is in progress for this user.
-  const lockKey = `lock:roadmap-gen:${userId}`;
-  const acquired = await redis.set(lockKey, "1", { nx: true, ex: 120 });
+  const dbUser = await prisma.user.findUnique({
+    where: { clerkUserId: userId },
+    select: { id: true },
+  });
+  if (!dbUser) return NextResponse.json({ error: "User not found" }, { status: 401 });
+
+  // ── Rate limit BEFORE expensive Gemini + YouTube calls ──────────────────────
+  try {
+    await checkRateLimit(roadmapGenerationLimiter, dbUser.id, "roadmap generation");
+  } catch (error) {
+    if (error instanceof RateLimitError) {
+      return NextResponse.json(
+        { error: error.message },
+        { status: 429, headers: { "Retry-After": String(error.retryAfterSeconds ?? 60) } }
+      );
+    }
+    console.error("[roadmap/generate] Rate limit check failed:", error?.name ?? "unknown");
+    return NextResponse.json({ error: "Service unavailable" }, { status: 503 });
+  }
+
+  // ── Distributed lock with owner token: prevent duplicate concurrent runs ────
+  const lockKey = `lock:roadmap-gen:${dbUser.id}`;
+  const lockToken = randomUUID();
+  let acquired = false;
+  try {
+    acquired = Boolean(await redis.set(lockKey, lockToken, { nx: true, ex: 180 }));
+  } catch (error) {
+    console.error("[roadmap/generate] Lock acquire failed:", error?.name ?? "unknown");
+    return NextResponse.json({ error: "Service unavailable" }, { status: 503 });
+  }
 
   if (!acquired) {
     return NextResponse.json(
@@ -22,13 +57,22 @@ export async function POST(req) {
   }
 
   try {
-    const { career, skills = [], experience = 0 } = await req.json();
-    if (!career?.trim()) {
-      return NextResponse.json({ error: "Career name is required" }, { status: 400 });
+    const body = await req.json();
+    const career = typeof body?.career === "string" ? body.career.trim() : "";
+    const skills = Array.isArray(body?.skills)
+      ? body.skills.filter((s) => typeof s === "string").map((s) => s.trim()).filter(Boolean).slice(0, 30)
+      : [];
+    const experience =
+      typeof body?.experience === "number" && Number.isFinite(body.experience)
+        ? Math.max(0, Math.min(60, Math.floor(body.experience)))
+        : 0;
+
+    if (!career || career.length > 120) {
+      return NextResponse.json({ error: "Valid career name is required" }, { status: 400 });
     }
 
     const { projectName, phases, roadmapNodes } = await generateRoadmap(
-      career.trim(),
+      career,
       { skills, experience }
     );
 
@@ -47,17 +91,22 @@ export async function POST(req) {
 
     return NextResponse.json({ success: true, roadmapId, title: projectName });
   } catch (error) {
-    // Rate limit errors come through as thrown Errors with our message
-    if (error?.message?.includes("limit")) {
-      return NextResponse.json({ error: error.message }, { status: 429 });
+    if (error instanceof RateLimitError) {
+      return NextResponse.json(
+        { error: error.message },
+        { status: 429, headers: { "Retry-After": String(error.retryAfterSeconds ?? 60) } }
+      );
     }
-    console.error("Roadmap generation error:", error.message ?? error.code ?? "unknown");
+    console.error("Roadmap generation error:", error?.code ?? error?.name ?? "unknown");
     return NextResponse.json(
       { error: "Roadmap generation failed. Please try again." },
       { status: 500 }
     );
   } finally {
-    // ── Always release the lock - whether success, error, or rate limit ──────────
-    await redis.del(lockKey);
+    try {
+      await redis.eval(RELEASE_LOCK_LUA, [lockKey], [lockToken]);
+    } catch (err) {
+      console.warn("[roadmap/generate] Lock release failed:", err?.name ?? "unknown");
+    }
   }
 }

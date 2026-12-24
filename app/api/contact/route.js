@@ -1,12 +1,61 @@
 import { NextResponse } from "next/server";
 import { Resend } from "resend";
+import {
+  contactIpLimiter,
+  contactGlobalLimiter,
+  checkRateLimit,
+  RateLimitError,
+} from "@/lib/rate-limit";
 
-const resend = new Resend(process.env.RESEND_API_KEY);
 const ALLOWED_TOPICS = new Set(["General", "Support", "Feedback", "Partnership"]);
 
+function getTrustedClientIp(request) {
+  const vercelIp = request.headers.get("x-vercel-forwarded-for")?.split(",")[0]?.trim();
+  if (vercelIp) return vercelIp;
+  const cfIp = request.headers.get("cf-connecting-ip")?.trim();
+  if (cfIp) return cfIp;
+  const realIp = request.headers.get("x-real-ip")?.trim();
+  if (realIp) return realIp;
+  const forwarded = request.headers.get("x-forwarded-for");
+  if (forwarded) {
+    // Use rightmost hop appended by the closest proxy rather than spoofable leftmost entry
+    const hops = forwarded.split(",").map((h) => h.trim()).filter(Boolean);
+    if (hops.length > 0) return hops[hops.length - 1];
+  }
+  return "unknown";
+}
+
 export async function POST(request) {
+  const ip = getTrustedClientIp(request);
+
   try {
-    const body = await request.json();
+    await checkRateLimit(contactIpLimiter, ip, "contact form", "10 minutes");
+    await checkRateLimit(contactGlobalLimiter, "global", "contact form daily", "day");
+  } catch (err) {
+    if (err instanceof RateLimitError) {
+      return NextResponse.json(
+        { error: err.message },
+        { status: 429, headers: { "Retry-After": String(err.retryAfterSeconds ?? 60) } }
+      );
+    }
+    console.error("[Contact Form] Rate limit check failed:", err?.name ?? "unknown");
+    return NextResponse.json(
+      { error: "Service temporarily unavailable. Please try again later." },
+      { status: 503 }
+    );
+  }
+
+  let body;
+  try {
+    body = await request.json();
+  } catch {
+    return NextResponse.json(
+      { error: "Invalid request payload." },
+      { status: 400 }
+    );
+  }
+
+  try {
     const name = typeof body?.name === "string" ? body.name.trim() : "";
     const email = typeof body?.email === "string" ? body.email.trim() : "";
     const rawTopic = typeof body?.topic === "string" ? body.topic.trim() : "General";
@@ -41,16 +90,18 @@ export async function POST(request) {
       );
     }
 
+    const safeSubjectName = name.replace(/[\r\n\t\x00-\x1f\x7f]/g, " ").trim();
+    const resend = new Resend(process.env.RESEND_API_KEY);
     const { error } = await resend.emails.send({
       from: process.env.CONTACT_FROM_EMAIL || "SensAI Contact <onboarding@resend.dev>",
       to: [process.env.CONTACT_TO_EMAIL],
       replyTo: email,
-      subject: `[SensAI ${topic}] Message from ${name}`,
+      subject: `[SensAI ${topic}] Message from ${safeSubjectName}`,
       text: `Name: ${name}\nEmail: ${email}\nTopic: ${topic}\n\nMessage:\n${message}`,
     });
 
     if (error) {
-      console.error("[Contact Form] Resend error:", error);
+      console.error("[Contact Form] Resend error:", error?.name ?? "unknown");
       return NextResponse.json(
         { error: "Failed to deliver message. Please try again." },
         { status: 502 }
@@ -59,10 +110,10 @@ export async function POST(request) {
 
     return NextResponse.json({ ok: true }, { status: 200 });
   } catch (err) {
-    console.error("[Contact Form] Error:", err);
+    console.error("[Contact Form] Send error:", err?.name ?? "unknown");
     return NextResponse.json(
-      { error: "Invalid request payload." },
-      { status: 400 }
+      { error: "Failed to deliver message. Please try again." },
+      { status: 502 }
     );
   }
 }

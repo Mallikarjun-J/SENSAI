@@ -6,7 +6,6 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Room, RoomEvent, Track } from "livekit-client";
 import { motion } from "framer-motion";
-import { interviewerPromptTemplate } from "@/constants/interview";
 import { createVoiceFeedback } from "@/actions/interview";
 import { Mic, MicOff, PhoneOff, Phone, Loader2, VideoOff } from "lucide-react";
 
@@ -182,9 +181,10 @@ const Agent = ({
 
   /* ── Transcript helpers ─────────────────────────────────────────────── */
   const appendTranscriptMessage = (role, content) => {
-    const cleaned = content.trim();
+    const cleaned = content.trim().slice(0, 4000);
     if (!cleaned) return;
     setMessages((prev) => {
+      if (prev.length >= 200) return prev;
       const last = prev[prev.length - 1];
       if (last && last.role === role && last.content === cleaned) return prev;
       return [...prev, { role, content: cleaned }];
@@ -262,14 +262,24 @@ const Agent = ({
       setIsSpeaking(speakers.some((s) => s.identity !== localIdentity));
     });
 
-    room.on(RoomEvent.DataReceived, (payload) => {
+    room.on(RoomEvent.DataReceived, (payload, participant) => {
+      // Ignore packets without a remote sender (blocks local/spoofed data injections)
+      if (!participant || participant.identity === room.localParticipant.identity) {
+        return;
+      }
       try {
-        const text   = new TextDecoder().decode(payload);
+        const text = new TextDecoder().decode(payload);
+        if (text.length > 8192) return;
         const parsed = JSON.parse(text);
-        if (parsed.type === "transcript" && parsed.final !== false && parsed.content) {
-          appendTranscriptMessage(parsed.role ?? "assistant", parsed.content);
+        if (
+          parsed?.type === "transcript" &&
+          parsed.final !== false &&
+          typeof parsed.content === "string" &&
+          (parsed.role === "assistant" || parsed.role === "user")
+        ) {
+          appendTranscriptMessage(parsed.role, parsed.content);
         }
-        if (parsed.event === "session-ended") {
+        if (parsed?.event === "session-ended") {
           setCallStatus(CallStatus.FINISHED);
           room.disconnect();
         }
@@ -384,10 +394,15 @@ const Agent = ({
       submittedRef.current = false;
       setMessages([]);
 
+      const tokenRequestBody =
+        type === "interview"
+          ? { type: "interview", interviewId }
+          : { type: "generate" };
+
       const response = await fetch("/api/livekit/token", {
         method:  "POST",
         headers: { "Content-Type": "application/json" },
-        body:    JSON.stringify({ type, interviewId, questions, role, level, techstack }),
+        body:    JSON.stringify(tokenRequestBody),
       });
 
       const payload = await response.json();
@@ -422,27 +437,6 @@ const Agent = ({
             attachAudio(pub.track);
           }
         }
-      }
-
-      if (type === "generate") {
-        await room.localParticipant.publishData(
-          new TextEncoder().encode(JSON.stringify({ type: "generate-context", role: "system", userName, userId })),
-          { reliable: true, topic: "generate-context" }
-        );
-      } else {
-        const formattedQuestions = questions ? questions.map((q) => `- ${q}`).join("\n") : "";
-        await room.localParticipant.publishData(
-          new TextEncoder().encode(JSON.stringify({
-            type:        "interview-context",
-            role:        "system",
-            content:     interviewerPromptTemplate.replace("{{questions}}", formattedQuestions),
-            questions:   questions ?? [],
-            userName,
-            userId,
-            interviewId,
-          })),
-          { reliable: true, topic: "interview-context" }
-        );
       }
     } catch (error) {
       console.error("Error starting LiveKit call", error);

@@ -10,6 +10,7 @@ import { cachedQuery, invalidateCache, cacheKeys } from "@/lib/db-cache";
 import { formatPlainText } from "@/lib/utils";
 import { requireUser } from "@/lib/require-user"; // F-003, F-004, F-007
 import { assertId, isValidId } from "@/lib/validation";
+import { interviewAiLimiter, checkRateLimit, RateLimitError } from "@/lib/rate-limit";
 
 import { AI_CONFIG } from "@/lib/ai-config";
 
@@ -43,7 +44,7 @@ export async function generateQuiz({
 
   if (!user) throw new Error("User not found");
 
-  // Fall back to user's industry if no topic specified
+  await checkRateLimit(interviewAiLimiter, user.id, "interview AI");
   const resolvedTopic = topic.trim() || user.industry || "General Software Development";
   const topicsLine = topics.length > 0
     ? `Focus specifically on these sub-topics: ${topics.join(", ")}.`
@@ -154,11 +155,14 @@ STRICT FORMATTING REQUIREMENTS:
 - Start directly with the recommendation itself.`;
 
     try {
+      await checkRateLimit(interviewAiLimiter, user.id, "interview AI");
       const tipResult = await getInterviewModel().generateContent(improvementPrompt);
       const rawTip = tipResult.response.text().trim();
       improvementTip = formatPlainText(rawTip);
     } catch (error) {
-      console.error("Error generating improvement tip:", error);
+      if (!(error instanceof RateLimitError)) {
+        console.error("Error generating improvement tip:", error?.code ?? error?.name ?? "unknown");
+      }
     }
   }
 
@@ -275,7 +279,8 @@ export async function deleteVoiceInterview(interviewId) {
  */
 export async function generateVoiceInterviewQuestions({ role, level, type, techstack, amount }) {
   // F-007: auth check BEFORE the paid AI call - action is a public HTTP endpoint
-  await requireUser();
+  const user = await requireUser();
+  await checkRateLimit(interviewAiLimiter, user.id, "interview AI");
 
   const techContext =
     techstack?.length > 0 ? `The candidate works with: ${techstack.join(", ")}.` : "";
@@ -382,6 +387,8 @@ export async function generateResumeJDInterviewQuestions({ resumeId, resumeText,
   if (!jdText?.trim()) {
     throw new Error("Job description is required");
   }
+
+  await checkRateLimit(interviewAiLimiter, user.id, "interview AI");
 
   let finalResumeText = resumeText?.trim() || "";
 
@@ -565,6 +572,8 @@ export async function createVoiceFeedback({ interviewId, transcript, feedbackId 
       throw new Error("Feedback not found");
     }
   }
+
+  await checkRateLimit(interviewAiLimiter, user.id, "interview AI");
 
   try {
     const mergedTranscript = mergeTranscriptTurns(transcript);

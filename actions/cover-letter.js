@@ -5,6 +5,7 @@ import { auth } from "@clerk/nextjs/server";
 import { GoogleGenerativeAI } from "@google/generative-ai";
 
 import { AI_CONFIG } from "@/lib/ai-config";
+import { coverLetterLimiter, checkRateLimit } from "@/lib/rate-limit";
 
 function getCoverLetterModel() {
   const { apiKey, model } = AI_CONFIG.coverLetter;
@@ -93,6 +94,8 @@ export async function generateCoverLetter(data) {
   });
 
   if (!user) throw new Error("User not found");
+
+  await checkRateLimit(coverLetterLimiter, user.id, "cover letter generation");
 
   const {
     candidateName,

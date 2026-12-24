@@ -8,7 +8,11 @@ import OpenAI from "openai";
 import { requireUser } from "@/lib/require-user"; // F-007
 import { fetchTrustedPdfBuffer } from "@/lib/server/safe-fetch";
 import { assertId } from "@/lib/validation";
-import { resumeImportLimiter, checkRateLimit } from "@/lib/rate-limit";
+import {
+  resumeEnhanceLimiter,
+  resumeImportLimiter,
+  checkRateLimit,
+} from "@/lib/rate-limit";
 
 import { AI_CONFIG } from "@/lib/ai-config";
 
@@ -140,8 +144,9 @@ export async function renameResume({ resumeId, title }) {
 
 export async function enhanceSummary(text) {
   // F-007: auth check BEFORE any AI call - prevents unauthenticated quota abuse
-  await requireUser();
+  const user = await requireUser();
   if (!text?.trim()) throw new Error("No text provided");
+  await checkRateLimit(resumeEnhanceLimiter, user.id, "resume enhancement");
   const { client: ai, model } = getResumeBuilderClient();
   const res = await ai.chat.completions.create({
     model,
@@ -161,8 +166,9 @@ export async function enhanceSummary(text) {
 
 export async function enhanceJobDescription({ description, position, company }) {
   // F-007: auth check BEFORE any AI call
-  await requireUser();
+  const user = await requireUser();
   if (!description?.trim()) throw new Error("No description provided");
+  await checkRateLimit(resumeEnhanceLimiter, user.id, "resume enhancement");
   const { client: ai, model } = getResumeBuilderClient();
   const res = await ai.chat.completions.create({
     model,
@@ -185,8 +191,9 @@ export async function enhanceJobDescription({ description, position, company }) 
 
 export async function enhanceProjectDescription({ description, name, type }) {
   // F-007: auth check BEFORE any AI call
-  await requireUser();
+  const user = await requireUser();
   if (!description?.trim()) throw new Error("No description provided");
+  await checkRateLimit(resumeEnhanceLimiter, user.id, "resume enhancement");
   const { client: ai, model } = getResumeBuilderClient();
   const res = await ai.chat.completions.create({
     model,
@@ -209,8 +216,9 @@ export async function enhanceProjectDescription({ description, name, type }) {
 
 export async function enhanceCustomEntry({ sectionName, title, subtitle, description }) {
   // F-007: auth check BEFORE any AI call
-  await requireUser();
+  const user = await requireUser();
   if (!description?.trim()) throw new Error("No description provided");
+  await checkRateLimit(resumeEnhanceLimiter, user.id, "resume enhancement");
   const { client: ai, model } = getResumeBuilderClient();
   const res = await ai.chat.completions.create({
     model,
@@ -238,8 +246,9 @@ export async function enhanceCustomEntry({ sectionName, title, subtitle, descrip
 // ─── Import: Parse from pasted text ──────────────────────────────────────────
 
 export async function parseResumeFromText({ title, resumeText }) {
-  if (!resumeText?.trim()) throw new Error("No resume text provided");
   const user = await getDbUser();
+  if (!resumeText?.trim()) throw new Error("No resume text provided");
+  await checkRateLimit(resumeImportLimiter, user.id, "resume import");
 
   const { client: ai, model } = getResumeBuilderClient();
   const system = `Extract structured resume data from the provided text and return ONLY valid JSON matching exactly this schema:
