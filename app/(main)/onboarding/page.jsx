@@ -9,12 +9,21 @@ const OnboardingPage = async() => {
   const { isOnboarded } = await getUserOnboardingStatus();
 
   if(isOnboarded){
-    redirect("/dashboard")
+    redirect("/overview")
   }
 
   return (
-    <main>
-      <OnboardingForm  />
+    <main className="mx-auto max-w-2xl space-y-6">
+      <div>
+        <h1 className="text-2xl font-bold gradient-title sm:text-3xl md:text-4xl">
+          Complete Your Profile
+        </h1>
+        <p className="mt-1 text-sm text-muted-foreground sm:text-base">
+          Select your industry to get personalized career insights and recommendations.
+        </p>
+      </div>
+
+      <OnboardingForm />
     </main>
   )
 }

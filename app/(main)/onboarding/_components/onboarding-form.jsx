@@ -7,13 +7,6 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
@@ -34,6 +27,18 @@ import { industries } from "@/data/industries";
 
 
 
+
+const FIELD_CLASS =
+  "w-full rounded-md border border-white/10 bg-white/5 px-4 text-sm text-white placeholder:text-muted-foreground shadow-none transition-colors hover:border-white/20 hover:bg-white/[0.08] focus-visible:border-white/30 focus-visible:ring-0";
+
+const SELECT_TRIGGER_CLASS =
+  "w-full cursor-pointer data-[size=default]:h-11 rounded-md border border-white/10 bg-white/5 px-4 text-sm text-white shadow-none transition-colors hover:border-white/20 hover:bg-white/[0.08] focus-visible:border-white/30 focus-visible:ring-0 data-[state=open]:border-white/30 dark:bg-white/5 dark:hover:bg-white/[0.08]";
+
+const SELECT_CONTENT_CLASS =
+  "z-50 max-h-72 w-[var(--radix-select-trigger-width)] rounded-xl border border-white/10 bg-[#121212]/95 p-1.5 text-[#FAFAFA] shadow-2xl backdrop-blur-md";
+
+const SELECT_ITEM_CLASS =
+  "cursor-pointer rounded-lg px-2.5 py-2 text-sm text-[#D4D4D8] transition-colors hover:bg-white hover:text-[#0A0A0A] focus:bg-white focus:text-[#0A0A0A] data-[highlighted]:bg-white data-[highlighted]:text-[#0A0A0A] hover:[&_svg]:text-[#0A0A0A] focus:[&_svg]:text-[#0A0A0A] data-[highlighted]:[&_svg]:text-[#0A0A0A]";
 
 const OnboardingForm = () => {
   const router = useRouter();
@@ -72,7 +77,7 @@ const OnboardingForm = () => {
   useEffect(() => {
     if (updateResult?.success && !updateLoading) {
       toast.success("Profile completed successfully!");
-      router.push("/dashboard");
+      router.push("/overview");
       router.refresh();
     }
   }, [updateResult, updateLoading]);
@@ -82,152 +87,167 @@ const OnboardingForm = () => {
 
 
   return (
-    <div className="flex items-center justify-center bg-background">
-      <Card className="w-full max-w-lg mt-10 mx-2">
-        <CardHeader>
-          <CardTitle className="gradient-title text-4xl">
-            Complete Your Profile
-          </CardTitle>
-          <CardDescription>
-            Select your industry to get personalized career insights and
-            recommendations.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
-            <div className="space-y-2">
-              <Label htmlFor="industry">Industry</Label>
-              <Select
-                onValueChange={(value) => {
-                  setValue("industry", value);
-                  setSelectedIndustry(
-                    industries.find((ind) => ind.id === value)
-                  );
-                  setValue("subIndustry", "");
-                }}
+    <div className="rounded-xl border border-white/20 bg-card text-card-foreground shadow-sm p-6 sm:p-8">
+      <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
+        <div className="space-y-2">
+          <Label htmlFor="industry" className="text-sm font-medium text-white">
+            Industry
+          </Label>
+          <Select
+            onValueChange={(value) => {
+              setValue("industry", value, { shouldValidate: true });
+              setSelectedIndustry(
+                industries.find((ind) => ind.id === value)
+              );
+              setValue("subIndustry", "");
+            }}
+          >
+            <input type="hidden" {...register("industry")} />
+            <SelectTrigger id="industry" className={SELECT_TRIGGER_CLASS}>
+              <SelectValue placeholder="Select an industry" />
+            </SelectTrigger>
+            <SelectContent
+              className={SELECT_CONTENT_CLASS}
+              position="popper"
+              side="bottom"
+              sideOffset={8}
+            >
+              <SelectGroup>
+                <SelectLabel className="px-2.5 py-1.5 text-[11px] font-medium uppercase tracking-wider text-[#71717A]">
+                  Industries
+                </SelectLabel>
+                {industries.map((ind) => (
+                  <SelectItem
+                    key={ind.id}
+                    value={ind.id}
+                    className={SELECT_ITEM_CLASS}
+                  >
+                    {ind.name}
+                  </SelectItem>
+                ))}
+              </SelectGroup>
+            </SelectContent>
+          </Select>
+          {errors.industry && (
+            <p className="text-sm text-red-400">
+              {errors.industry.message}
+            </p>
+          )}
+        </div>
+
+        {watchIndustry && (
+          <div className="space-y-2">
+            <Label htmlFor="subIndustry" className="text-sm font-medium text-white">
+              Specialization
+            </Label>
+            <Select
+              key={watchIndustry}
+              onValueChange={(value) =>
+                setValue("subIndustry", value, { shouldValidate: true })
+              }
+            >
+              <input type="hidden" {...register("subIndustry")} />
+              <SelectTrigger id="subIndustry" className={SELECT_TRIGGER_CLASS}>
+                <SelectValue placeholder="Select your specialization" />
+              </SelectTrigger>
+              <SelectContent
+                className={SELECT_CONTENT_CLASS}
+                position="popper"
+                side="bottom"
+                sideOffset={8}
               >
-                <input type="hidden" {...register("industry")} />
-                <SelectTrigger id="industry" className={'w-full border border-white/20'}>
-                  <SelectValue placeholder="Select an industry" />
-                </SelectTrigger>
-                <SelectContent
-                        className="z-999 bg-neutral-900 text-white border border-white/20"
-                        position="popper"
-                        side="bottom"
-                      >
-
-                  <SelectGroup>
-                    <SelectLabel>Industries</SelectLabel>
-                    {industries.map((ind) => (
-                      <SelectItem key={ind.id} value={ind.id}>
-                        {ind.name}
-                      </SelectItem>
-                    ))}
-                  </SelectGroup>
-                </SelectContent>
-              </Select>
-              {errors.industry && (
-                <p className="text-sm text-red-500">
-                  {errors.industry.message}
-                </p>
-              )}
-            </div>
-
-            {watchIndustry && (
-              <div className="space-y-2">
-                <Label htmlFor="subIndustry">Specialization</Label>
-                <Select
-                  onValueChange={(value) => setValue("subIndustry", value)}
-                >
-                  <input type="hidden" {...register("subIndustry")} />
-                  <SelectTrigger id="subIndustry" className={'w-full border border-white/20'}>
-                    <SelectValue placeholder="Select your specialization" />
-                  </SelectTrigger>
-                  <SelectContent
-                          className="z-999 bg-neutral-900 text-white border border-white/20"
-                          position="popper"
-                          side="bottom"
-                        >
-
-                    <SelectGroup>
-                      <SelectLabel>Specializations</SelectLabel>
-                      {selectedIndustry?.subIndustries.map((sub) => (
-                        <SelectItem key={sub} value={sub}>
-                          {sub}
-                        </SelectItem>
-                      ))}
-                    </SelectGroup>
-                  </SelectContent>
-                </Select>
-                {errors.subIndustry && (
-                  <p className="text-sm text-red-500">
-                    {errors.subIndustry.message}
-                  </p>
-                )}
-              </div>
-            )}
-
-            <div className="space-y-2">
-              <Label htmlFor="experience">Years of Experience</Label>
-              <Input
-                id="experience"
-                type="number"
-                min="0"
-                max="50"
-                placeholder="Enter years of experience"
-                {...register("experience")}
-                className={'w-full border border-white/20'}
-              />
-              {errors.experience && (
-                <p className="text-sm text-red-500 ">
-                  {errors.experience.message}
-                </p>
-              )}
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="skills">Skills</Label>
-              <Input
-                id="skills"
-                placeholder="e.g., Python, JavaScript, Project Management"
-                {...register("skills")}
-                className={'w-full border border-white/20'}
-              />
-              <p className="text-sm text-muted-foreground">
-                Separate multiple skills with commas
+                <SelectGroup>
+                  <SelectLabel className="px-2.5 py-1.5 text-[11px] font-medium uppercase tracking-wider text-[#71717A]">
+                    Specializations
+                  </SelectLabel>
+                  {selectedIndustry?.subIndustries.map((sub) => (
+                    <SelectItem
+                      key={sub}
+                      value={sub}
+                      className={SELECT_ITEM_CLASS}
+                    >
+                      {sub}
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
+              </SelectContent>
+            </Select>
+            {errors.subIndustry && (
+              <p className="text-sm text-red-400">
+                {errors.subIndustry.message}
               </p>
-              {errors.skills && (
-                <p className="text-sm text-red-500">{errors.skills.message}</p>
-              )}
-            </div>
+            )}
+          </div>
+        )}
 
-            <div className="space-y-2">
-              <Label htmlFor="bio">Professional Bio</Label>
-              <Textarea
-                id="bio"
-                placeholder="Tell us about your professional background..."
-                className="h-32 border border-white/20"
-                {...register("bio")}
-                
-              />
-              {errors.bio && (
-                <p className="text-sm text-red-500">{errors.bio.message}</p>
-              )}
-            </div>
+        <div className="space-y-2">
+          <Label htmlFor="experience" className="text-sm font-medium text-white">
+            Years of Experience
+          </Label>
+          <Input
+            id="experience"
+            type="number"
+            min="0"
+            max="50"
+            placeholder="Enter years of experience"
+            {...register("experience")}
+            className={`${FIELD_CLASS} h-11 dark:bg-white/5`}
+          />
+          {errors.experience && (
+            <p className="text-sm text-red-400">
+              {errors.experience.message}
+            </p>
+          )}
+        </div>
 
-            <Button type="submit" className="w-full" disabled={updateLoading}>
-              {updateLoading ? (
-                <>
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  Saving...
-                </>
-              ) : (
-                "Complete Profile"
-              )}
-            </Button>
-          </form>
-        </CardContent>
-      </Card>
+        <div className="space-y-2">
+          <Label htmlFor="skills" className="text-sm font-medium text-white">
+            Skills
+          </Label>
+          <Input
+            id="skills"
+            placeholder="e.g., Python, JavaScript, Project Management"
+            {...register("skills")}
+            className={`${FIELD_CLASS} h-11 dark:bg-white/5`}
+          />
+          <p className="text-xs text-muted-foreground">
+            Separate multiple skills with commas
+          </p>
+          {errors.skills && (
+            <p className="text-sm text-red-400">{errors.skills.message}</p>
+          )}
+        </div>
+
+        <div className="space-y-2">
+          <Label htmlFor="bio" className="text-sm font-medium text-white">
+            Professional Bio
+          </Label>
+          <Textarea
+            id="bio"
+            placeholder="Tell us about your professional background..."
+            className={`${FIELD_CLASS} h-32 resize-y py-3 dark:bg-white/5`}
+            {...register("bio")}
+          />
+          {errors.bio && (
+            <p className="text-sm text-red-400">{errors.bio.message}</p>
+          )}
+        </div>
+
+        <Button
+          type="submit"
+          className="h-11 w-full cursor-pointer font-semibold"
+          disabled={updateLoading}
+        >
+          {updateLoading ? (
+            <>
+              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              Saving...
+            </>
+          ) : (
+            "Complete Profile"
+          )}
+        </Button>
+      </form>
     </div>
   );
 };
