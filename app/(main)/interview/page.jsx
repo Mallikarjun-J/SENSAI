@@ -20,7 +20,10 @@ export default async function InterviewPage() {
   const { userId: clerkUserId } = await auth();
   if (!clerkUserId) redirect("/sign-in");
 
-  const dbUser = await prisma.user.findUnique({ where: { clerkUserId } });
+  const dbUser = await prisma.user.findUnique({
+    where: { clerkUserId },
+    select: { id: true },
+  });
   if (!dbUser) redirect("/onboarding");
 
   const assessments = await getAssessments();
@@ -71,7 +74,7 @@ export default async function InterviewPage() {
         {hasQuizHistory ? (
           <QuizList assessments={assessments} />
         ) : (
-          <div className="rounded-2xl border border-white/10 bg-gradient-to-b from-[#1A1C20] to-[#08090D] p-12 text-center space-y-5">
+          <div className="rounded-2xl border border-white/50 bg-gradient-to-b from-[#1A1C20] to-[#08090D] p-12 text-center space-y-5">
             <div className="w-16 h-16 rounded-2xl bg-white/10 border border-white/20 flex items-center justify-center mx-auto">
               <ClipboardList className="h-8 w-8 text-white" />
             </div>

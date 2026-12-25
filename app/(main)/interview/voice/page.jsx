@@ -20,13 +20,31 @@ export default async function VoiceInterviewPage() {
   const { userId: clerkUserId } = await auth();
   if (!clerkUserId) redirect("/sign-in");
 
-  const dbUser = await prisma.user.findUnique({ where: { clerkUserId } });
+  const dbUser = await prisma.user.findUnique({
+    where: { clerkUserId },
+    select: { id: true },
+  });
   if (!dbUser) redirect("/onboarding");
 
   const [voiceInterviews, voiceFeedbacks] = await Promise.all([
     getVoiceInterviewsByUserId(),
     getVoiceFeedbacksForUser(),
   ]);
+
+  // Sort cards by latest activity (feedback.createdAt when retaken, else interview.createdAt) desc
+  const latestFeedbackByInterview = new Map();
+  for (const fb of voiceFeedbacks ?? []) {
+    if (!fb?.interviewId || !fb?.createdAt) continue;
+    const prev = latestFeedbackByInterview.get(fb.interviewId);
+    if (!prev || new Date(fb.createdAt) > new Date(prev)) {
+      latestFeedbackByInterview.set(fb.interviewId, fb.createdAt);
+    }
+  }
+  const sortedVoiceInterviews = [...(voiceInterviews ?? [])].sort((a, b) => {
+    const aTime = new Date(latestFeedbackByInterview.get(a.id) ?? a.createdAt).getTime();
+    const bTime = new Date(latestFeedbackByInterview.get(b.id) ?? b.createdAt).getTime();
+    return bTime - aTime;
+  });
   
 
 
@@ -74,13 +92,13 @@ export default async function VoiceInterviewPage() {
         <VoicePerformanceChart feedbacks={voiceFeedbacks} />
 
         {/* Recent Interviews card */}
-        <div className="rounded-xl border border-white/20 bg-card text-card-foreground shadow-sm">
+        <div className="rounded-xl border border-white/50 bg-card text-card-foreground shadow-sm">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 p-6 pb-4">
             <div>
-              <h3 className="gradient-title text-xl sm:text-2xl md:text-3xl font-bold">Recent Interviews</h3>
+              <h3 className="text-base font-bold">Recent Interviews</h3>
               <p className="text-muted-foreground text-sm mt-1">Review your past voice interview performance</p>
             </div>
-            <Button asChild className="self-start sm:self-auto shrink-0">
+            <Button asChild variant="outline" className="self-start shrink-0 border-white/20 sm:self-auto">
               <Link href="/interview/voice/new">
                 <Mic className="h-4 w-4" />
                 Start New Interview
@@ -89,13 +107,12 @@ export default async function VoiceInterviewPage() {
           </div>
 
           <div className="px-6 pb-6">
-            {voiceInterviews && voiceInterviews.length > 0 ? (
+            {sortedVoiceInterviews.length > 0 ? (
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-                {voiceInterviews.map((interview) => (
+                {sortedVoiceInterviews.map((interview) => (
                   <VoiceInterviewCard
                     key={interview.id}
                     interviewId={interview.id}
-                    userId={dbUser.id}
                     role={interview.role}
                     type={interview.type}
                     techstack={interview.techstack}

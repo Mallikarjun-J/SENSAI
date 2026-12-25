@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import {
   ExternalLink, AlertCircle,
-  Clock, Plus, CheckCircle2, AlertTriangle,
+  Plus, CheckCircle2, AlertTriangle,
 } from "lucide-react";
 import { getResumeAnalysis } from "@/actions/resume-analysis";
 import ResumeBreakdown from "../_components/resume-breakdown";
@@ -13,8 +13,12 @@ import { ScoreBadge } from "../_components/score-badge";
 import { BuilderResumePreview } from "../_components/builder-resume-preview";
 import PdfThumbnail from "@/components/pdf-thumbnail";
 import BackButton from "@/components/back-button";
+import AIProcessingState from "@/components/ai-processing-state";
+import { getSafePdfUrl } from "@/lib/pdf-url";
 
 export async function generateMetadata({ params }) {
+  const { userId } = await auth();
+  if (!userId) return { title: "Resume Analysis - SensAI" };
   const { id } = await params;
   const analysis = await getResumeAnalysis(id);
   return {
@@ -26,20 +30,24 @@ export async function generateMetadata({ params }) {
 
 /* ─── Score bar (sidebar) ────────────────────────────────────────────────── */
 function ScoreBar({ label, score }) {
-  const barColor  = score >= 85 ? "#22c55e" : score >= 70 ? "#a3e635" : score >= 50 ? "#f59e0b" : "#ef4444";
-  const textColor = score >= 85 ? "#4ade80" : score >= 70 ? "#a3e635" : score >= 50 ? "#fbbf24" : "#f87171";
+  const numericScore = Number(score);
+  const clampedScore = Number.isFinite(numericScore)
+    ? Math.min(100, Math.max(0, numericScore))
+    : 0;
+  const barColor  = clampedScore >= 85 ? "#22c55e" : clampedScore >= 70 ? "#a3e635" : clampedScore >= 50 ? "#f59e0b" : "#ef4444";
+  const textColor = clampedScore >= 85 ? "#4ade80" : clampedScore >= 70 ? "#a3e635" : clampedScore >= 50 ? "#fbbf24" : "#f87171";
   return (
     <div>
       <div className="flex items-center justify-between mb-1.5 text-xs">
         <span className="text-muted-foreground font-medium">{label}</span>
         <span className="font-bold tabular-nums" style={{ color: textColor }}>
-          {score}<span className="text-muted-foreground font-normal">/100</span>
+          {clampedScore}<span className="text-muted-foreground font-normal">/100</span>
         </span>
       </div>
       <div className="h-1.5 bg-white/5 rounded-full overflow-hidden">
         <div
           className="h-full rounded-full transition-all duration-1000 ease-out"
-          style={{ width: `${score}%`, background: barColor }}
+          style={{ width: `${clampedScore}%`, background: barColor }}
         />
       </div>
     </div>
@@ -74,15 +82,16 @@ function OverallGauge({ score }) {
 
   return (
     <svg viewBox="0 0 330 165" className="w-full">
-      <path d={arc} fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth="20" strokeLinecap="round" />
+      <path d={arc} fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth="16" strokeLinecap="butt" />
       {zones.map((z, i) => {
         const start = z.from * T;
-        const len   = (z.to - z.from) * T;
+        const end = z.to === 1.0 ? T : z.to * T;
+        const len = end - start;
         return (
           <path key={i} d={arc} fill="none" stroke={z.color} strokeWidth="16"
             strokeLinecap="butt"
-            strokeDasharray={`${len.toFixed(1)} ${(T - len + 2).toFixed(1)}`}
-            strokeDashoffset={`${(-start).toFixed(1)}`}
+            strokeDasharray={`${len.toFixed(2)} ${(T + 10).toFixed(2)}`}
+            strokeDashoffset={`${(-start).toFixed(2)}`}
           />
         );
       })}
@@ -125,6 +134,7 @@ export default async function AnalysisPage({ params }) {
   if (!analysis) notFound();
 
   const feedback = analysis.feedback;
+  const safeResumeUrl = getSafePdfUrl(analysis.resumeUrl);
 
   // Build category list for Tabs breakdown
   const breakdownCategories = feedback
@@ -144,12 +154,28 @@ export default async function AnalysisPage({ params }) {
   return (
     <div className="space-y-0 -mt-4">
       {/* Back bar */}
-      <div className="flex items-center gap-4 mb-6">
-        <BackButton href="/resume-analyzer" label="Back to Resume Analyzer" />
-        <div className="h-4 w-px bg-white/10" />
-        <p className="text-sm text-muted-foreground truncate">
-          {analysis.jobTitle} at {analysis.companyName}
-        </p>
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-3 sm:gap-4">
+          <BackButton href="/resume-analyzer" label="Back to Resume Analyzer" />
+          <div className="hidden h-4 w-px bg-white/10 sm:block" />
+          <p className="truncate text-sm text-muted-foreground">
+            {analysis.jobTitle} at {analysis.companyName}
+          </p>
+        </div>
+        {feedback && safeResumeUrl && (
+          <Button asChild variant="outline" size="sm" className="shrink-0 gap-1.5 rounded-lg border-white/15 lg:hidden">
+            <a href={safeResumeUrl} target="_blank" rel="noopener noreferrer">
+              <ExternalLink className="h-3.5 w-3.5" /> Open Full PDF
+            </a>
+          </Button>
+        )}
+        {feedback && !safeResumeUrl && analysis.resumeKey && (
+          <Button asChild variant="outline" size="sm" className="shrink-0 gap-1.5 rounded-lg border-white/15 lg:hidden">
+            <Link href={`/resume/builder/${encodeURIComponent(analysis.resumeKey)}`}>
+              <ExternalLink className="h-3.5 w-3.5" /> Edit Resume
+            </Link>
+          </Button>
+        )}
       </div>
 
       {/* ── ERROR ──────────────────────────────────────────────────────────── */}
@@ -172,17 +198,18 @@ export default async function AnalysisPage({ params }) {
 
       {/* ── PROCESSING ─────────────────────────────────────────────────────── */}
       {(analysis.status === "PROCESSING" || analysis.status === "PENDING") && !feedback && (
-        <div className="rounded-2xl border border-white/10 p-12 text-center space-y-5">
-          <div className="relative size-24 mx-auto">
-            <div className="absolute inset-0 bg-purple-500/10 rounded-full animate-ping opacity-30" />
-            <div className="relative size-24 bg-gradient-to-br from-purple-600 to-violet-700 rounded-full flex items-center justify-center shadow-2xl shadow-purple-500/20">
-              <Clock className="h-10 w-10 text-white animate-pulse" />
-            </div>
-          </div>
-          <div>
-            <h2 className="text-2xl font-bold text-white">Analyzing your resume…</h2>
-            <p className="text-muted-foreground mt-1">This usually takes 15–30 seconds. Refresh to see results.</p>
-          </div>
+        <div className="flex min-h-[360px] items-center justify-center px-4">
+          <AIProcessingState
+            title="Analyzing your resume"
+            steps={[
+              "Reading resume structure",
+              "Checking ATS compatibility",
+              "Evaluating tone, content & impact",
+              "Scoring and writing feedback",
+            ]}
+            estimate="Usually takes 15–30 seconds. Refresh to see results."
+            stepIntervalMs={4500}
+          />
         </div>
       )}
 
@@ -193,21 +220,21 @@ export default async function AnalysisPage({ params }) {
           {/* ── LEFT SIDEBAR ─────────────────────────────────────────────── */}
           <aside className="lg:w-[290px] xl:w-[320px] flex-shrink-0 space-y-4 order-last lg:order-first">
             {/* PDF preview or Builder resume card */}
-            {analysis.resumeUrl?.startsWith("http") ? (
+            {safeResumeUrl ? (
               <>
                 {/* PDF Canvas preview */}
-                <div className="rounded-xl overflow-hidden border border-white/10 bg-white/[0.02] aspect-[3/4] relative">
+                <div className="rounded-xl overflow-hidden border border-white/10 bg-white/[0.02] min-h-[240px] relative">
                   <PdfThumbnail
-                    url={analysis.resumeUrl}
-                    className="w-full h-full"
+                    url={safeResumeUrl}
+                    className="w-full"
                   />
                 </div>
 
-                <a href={analysis.resumeUrl} target="_blank" rel="noopener noreferrer" className="block">
-                  <Button variant="outline" className="w-full rounded-lg border-white/10 gap-2">
+                <Button asChild variant="outline" className="w-full rounded-lg border-white/10 gap-2">
+                  <a href={safeResumeUrl} target="_blank" rel="noopener noreferrer">
                     <ExternalLink className="h-4 w-4" /> Open Full PDF
-                  </Button>
-                </a>
+                  </a>
+                </Button>
               </>
             ) : (
               <div className="space-y-3">
@@ -218,11 +245,11 @@ export default async function AnalysisPage({ params }) {
                 />
 
                 {analysis.resumeKey && (
-                  <Link href={`/resume/builder/${analysis.resumeKey}`} className="block">
-                    <Button variant="outline" className="w-full rounded-lg border-white/10 gap-2">
+                  <Button asChild variant="outline" className="w-full rounded-lg border-white/10 gap-2">
+                    <Link href={`/resume/builder/${encodeURIComponent(analysis.resumeKey)}`}>
                       <ExternalLink className="h-4 w-4" /> Edit in Resume Builder
-                    </Button>
-                  </Link>
+                    </Link>
+                  </Button>
                 )}
               </div>
             )}

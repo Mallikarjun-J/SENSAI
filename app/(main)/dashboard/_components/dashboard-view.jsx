@@ -84,16 +84,39 @@ function WrappedXAxisTick({ x, y, payload }) {
   );
 }
 
+function formatInrShort(value) {
+  const amount = Number(value);
+  if (!Number.isFinite(amount) || amount < 0) return "₹0";
+  if (amount >= 10_000_000) {
+    const cr = amount / 10_000_000;
+    return `₹${Number.isInteger(cr) ? cr : cr.toFixed(1).replace(/\.0$/, "")}Cr`;
+  }
+  if (amount >= 100_000) {
+    const l = amount / 100_000;
+    return `₹${Number.isInteger(l) ? l : l.toFixed(1).replace(/\.0$/, "")}L`;
+  }
+  if (amount >= 1_000) {
+    return `₹${Math.round(amount / 1_000)}K`;
+  }
+  return `₹${Math.round(amount)}`;
+}
+
 const DashboardView = ({ insights, userProfile }) => {
   const [editOpen, setEditOpen] = useState(false);
+  const [showAllSkills, setShowAllSkills] = useState(false);
   const { industry: industryName, sub: specialization } = parseIndustry(userProfile?.industry);
-  // Transform salary data for the chart
+  // Keep raw annual INR amounts so ticks, tooltips, and mobile bars share one formatter
   const salaryData = insights.salaryRanges.map((range) => ({
     name: range.role,
-    min: range.min / 1000,
-    max: range.max / 1000,
-    median: range.median / 1000,
+    min: range.min,
+    max: range.max,
+    median: range.median,
   }));
+  const maxSalary = Math.max(1, ...salaryData.map((r) => r.max));
+  const visibleTopSkills = showAllSkills
+    ? insights.topSkills
+    : insights.topSkills.slice(0, 2);
+  const hiddenSkillsCount = Math.max(0, insights.topSkills.length - 2);
 
   const getDemandLevelColor = (level) => {
     switch (level.toLowerCase()) {
@@ -126,16 +149,21 @@ const DashboardView = ({ insights, userProfile }) => {
 
   // Format dates using date-fns
   const lastUpdatedDate = format(new Date(insights.lastUpdated), "dd/MM/yyyy");
-  const nextUpdateDistance = formatDistanceToNow(
-    new Date(insights.nextUpdate),
-    { addSuffix: true }
-  );
+  const nextUpdateDate = new Date(insights.nextUpdate);
+  const nextUpdateDistance = formatDistanceToNow(nextUpdateDate, {
+    addSuffix: true,
+  });
+  const isUpdateDue = nextUpdateDistance.endsWith("ago");
 
   return (
     <>
       <div className="space-y-5 sm:space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-2.5">
-          <Badge className="rounded-md border border-white/20 px-2.5 py-1 text-xs">
+          <Badge
+            variant="outline"
+            suppressHydrationWarning
+            className="rounded-md border-white/15 bg-white/[0.04] px-2.5 py-1 text-xs font-normal text-muted-foreground"
+          >
             Last updated: {lastUpdatedDate}
           </Badge>
           <Button
@@ -177,8 +205,10 @@ const DashboardView = ({ insights, userProfile }) => {
           </CardHeader>
           <CardContent>
             <div className="text-xl font-bold sm:text-2xl">{insights.marketOutlook}</div>
-            <p className="text-xs text-muted-foreground">
-              Next update {nextUpdateDistance}
+            <p suppressHydrationWarning className="text-xs text-muted-foreground">
+              {isUpdateDue
+                ? "Update due · refresh available"
+                : `Next update ${nextUpdateDistance}`}
             </p>
           </CardContent>
         </Card>
@@ -220,15 +250,24 @@ const DashboardView = ({ insights, userProfile }) => {
           </CardHeader>
           <CardContent>
             <div className="flex flex-wrap gap-1.5">
-              {insights.topSkills.map((skill) => (
+              {visibleTopSkills.map((skill) => (
                 <Badge
                   key={skill}
                   variant="secondary"
-                  className="max-w-full rounded-md whitespace-normal break-words px-2 py-1 text-left text-xs leading-snug"
+                  className="max-w-full rounded-md whitespace-normal break-words px-2 py-0.5 text-left text-[11px] leading-snug"
                 >
                   {skill}
                 </Badge>
               ))}
+              {hiddenSkillsCount > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setShowAllSkills((prev) => !prev)}
+                  className="cursor-pointer rounded-md border border-white/15 bg-white/[0.04] px-2 py-0.5 text-[11px] font-medium text-muted-foreground transition-colors hover:border-white/30 hover:text-foreground"
+                >
+                  {showAllSkills ? "Show less" : `+${hiddenSkillsCount} more`}
+                </button>
+              )}
             </div>
           </CardContent>
         </Card>
@@ -236,54 +275,111 @@ const DashboardView = ({ insights, userProfile }) => {
 
       {/* Salary Ranges Chart */}
       <Card className="min-w-0 border border-white/50">
-        <CardHeader>
-          <CardTitle className="text-base font-bold">Salary Ranges by Role</CardTitle>
-          <CardDescription className="text-xs sm:text-sm">
-            Displaying minimum, median, and maximum salaries (in thousands)
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="px-2 sm:px-6">
-          <div className="w-full overflow-x-auto">
-            <div className="h-[260px] min-w-[500px] sm:h-[340px] sm:min-w-0 lg:h-[400px]">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={salaryData} margin={{ top: 8, right: 12, left: 0, bottom: 20 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.08)" />
-                  <XAxis
-                    dataKey="name"
-                    height={68}
-                    stroke="#71717A"
-                    tick={<WrappedXAxisTick />}
-                    interval={0}
-                  />
-                  <YAxis
-                    width={48}
-                    stroke="#71717A"
-                    tick={{ fill: "#A1A1AA", fontSize: 11 }}
-                    tickFormatter={(v) => `$${v}K`}
-                  />
-                  <Tooltip
-                    content={({ active, payload, label }) => {
-                      if (active && payload && payload.length) {
-                        return (
-                          <div className="rounded-lg border border-white/15 bg-black/95 p-2.5 shadow-xl">
-                            <p className="mb-1 text-xs font-semibold text-white">{label}</p>
-                            {payload.map((item) => (
-                              <p key={item.name} className="text-xs text-zinc-300 sm:text-sm">
-                                {item.name}: ${item.value}K
-                              </p>
-                            ))}
-                          </div>
-                        );
-                      }
-                      return null;
-                    }}
-                  />
-                  <Bar dataKey="min" fill="#94a3b8" name="Min Salary (K)" radius={[3, 3, 0, 0]} />
-                  <Bar dataKey="median" fill="#64748b" name="Median Salary (K)" radius={[3, 3, 0, 0]} />
-                  <Bar dataKey="max" fill="#475569" name="Max Salary (K)" radius={[3, 3, 0, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
+        <CardHeader className="gap-3">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+            <div className="space-y-1">
+              <CardTitle className="text-base font-bold">Salary Ranges by Role</CardTitle>
+              <CardDescription className="text-xs sm:text-sm">
+                Displaying minimum, median, and maximum annual salaries (INR)
+              </CardDescription>
             </div>
+            <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1 text-xs text-muted-foreground">
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-2.5 w-2.5 rounded-[2px] bg-[#94a3b8]" />
+                Min
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-2.5 w-2.5 rounded-[2px] bg-[#64748b]" />
+                Median
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-2.5 w-2.5 rounded-[2px] bg-[#475569]" />
+                Max
+              </span>
+            </div>
+          </div>
+        </CardHeader>
+        <CardContent className="px-4 sm:px-6">
+          {/* Mobile stacked range view (all roles visible without horizontal scroll) */}
+          <div className="space-y-3.5 sm:hidden">
+            {salaryData.map((role) => (
+              <div
+                key={role.name}
+                className="space-y-2 rounded-lg border border-white/10 bg-white/[0.025] p-3"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <p className="text-sm font-medium leading-snug text-foreground">
+                    {role.name}
+                  </p>
+                  <span className="shrink-0 font-mono text-xs text-muted-foreground">
+                    {formatInrShort(role.median)} med
+                  </span>
+                </div>
+                <div className="space-y-1.5">
+                  {[
+                    { label: "Min", value: role.min, color: "bg-[#94a3b8]" },
+                    { label: "Med", value: role.median, color: "bg-[#64748b]" },
+                    { label: "Max", value: role.max, color: "bg-[#475569]" },
+                  ].map((bar) => (
+                    <div key={bar.label} className="flex items-center gap-2 text-[11px]">
+                      <span className="w-7 shrink-0 text-muted-foreground">{bar.label}</span>
+                      <div className="h-2 flex-1 overflow-hidden rounded-full bg-white/[0.06]">
+                        <div
+                          style={{ width: `${Math.max(4, Math.round((bar.value / maxSalary) * 100))}%` }}
+                          className={`h-full rounded-full ${bar.color}`}
+                        />
+                      </div>
+                      <span className="w-14 shrink-0 text-right font-mono text-zinc-300">
+                        {formatInrShort(bar.value)}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* Tablet & desktop Recharts BarChart */}
+          <div className="hidden h-[340px] w-full sm:block lg:h-[400px]">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={salaryData} margin={{ top: 8, right: 12, left: 0, bottom: 20 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.08)" />
+                <XAxis
+                  dataKey="name"
+                  height={68}
+                  stroke="#71717A"
+                  tick={<WrappedXAxisTick />}
+                  interval={0}
+                />
+                <YAxis
+                  width={58}
+                  stroke="#71717A"
+                  tick={{ fill: "#A1A1AA", fontSize: 11 }}
+                  tickFormatter={formatInrShort}
+                />
+                <Tooltip
+                  cursor={{ fill: "rgba(255,255,255,0.05)" }}
+                  content={({ active, payload, label }) => {
+                    if (active && payload && payload.length) {
+                      return (
+                        <div className="rounded-lg border border-white/15 bg-black/95 p-2.5 shadow-xl">
+                          <p className="mb-1 text-xs font-semibold text-white">{label}</p>
+                          {payload.map((item) => (
+                            <p key={item.name} className="text-xs text-zinc-300 sm:text-sm">
+                              {item.name}: {formatInrShort(item.value)}
+                            </p>
+                          ))}
+                        </div>
+                      );
+                    }
+                    return null;
+                  }}
+                />
+                <Bar dataKey="min" fill="#94a3b8" name="Min Salary" radius={[3, 3, 0, 0]} />
+                <Bar dataKey="median" fill="#64748b" name="Median Salary" radius={[3, 3, 0, 0]} />
+                <Bar dataKey="max" fill="#475569" name="Max Salary" radius={[3, 3, 0, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
           </div>
         </CardContent>
       </Card>

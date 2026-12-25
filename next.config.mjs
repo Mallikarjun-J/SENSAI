@@ -25,7 +25,7 @@ const REQUIRED_ENV_VARS = [
   "RESUME_PARSER_API_KEY",
   "RESUME_PARSER_MODEL",
   // Career Roadmap
-  "ROADMAP_API",
+  "ROADMAP_API_KEY",
   "ROADMAP_MODEL",
   // AI Cover Letter
   "COVER_LETTER_API_KEY",
@@ -43,13 +43,17 @@ const REQUIRED_ENV_VARS = [
   "LIVEKIT_API_KEY",
   "LIVEKIT_API_SECRET",
   "NEXT_PUBLIC_LIVEKIT_URL",
+  "LIVEKIT_AGENT_NAME",
+  // Redis / Upstash rate limiting & caching
+  "UPSTASH_REDIS_REST_URL",
+  "UPSTASH_REDIS_REST_TOKEN",
   // File uploads
   "UPLOADTHING_TOKEN",
   // Inngest background jobs
   "INNGEST_SIGNING_KEY",
 ];
 
-const missing = REQUIRED_ENV_VARS.filter((key) => !process.env[key]);
+const missing = REQUIRED_ENV_VARS.filter((key) => !process.env[key]?.trim());
 if (missing.length > 0) {
   throw new Error(
     `\n\n🚨 Missing required environment variables:\n\n` +
@@ -58,6 +62,146 @@ if (missing.length > 0) {
     `See .env.example for the full list of required variables.\n`
   );
 }
+
+const isProd = process.env.NODE_ENV === "production";
+const isDeployedProd =
+  process.env.VERCEL_ENV === "production" || process.env.DEPLOY_ENV === "production";
+const clerkPublishableKey = process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY.trim();
+const clerkSecretKey = process.env.CLERK_SECRET_KEY.trim();
+const rawLiveKitUrl = process.env.NEXT_PUBLIC_LIVEKIT_URL.trim();
+
+if (isDeployedProd) {
+  if (clerkPublishableKey.startsWith("pk_test_") || clerkSecretKey.startsWith("sk_test_")) {
+    throw new Error(
+      "Production deployments must use live Clerk keys (pk_live_ / sk_live_), not test keys."
+    );
+  }
+  let parsedLiveKit;
+  try {
+    parsedLiveKit = new URL(rawLiveKitUrl);
+  } catch {
+    throw new Error("NEXT_PUBLIC_LIVEKIT_URL must be a valid wss:// or https:// URL in production.");
+  }
+  if (
+    (parsedLiveKit.protocol !== "wss:" && parsedLiveKit.protocol !== "https:") ||
+    !parsedLiveKit.origin ||
+    parsedLiveKit.origin === "null"
+  ) {
+    throw new Error("NEXT_PUBLIC_LIVEKIT_URL must use wss:// or https:// in production.");
+  }
+}
+
+const allowClerkDevOrigins =
+  !isDeployedProd && (!isProd || clerkPublishableKey.startsWith("pk_test_"));
+
+// ─── Derive LiveKit CSP origins safely from NEXT_PUBLIC_LIVEKIT_URL ───────────
+function getLiveKitOrigins(rawUrl) {
+  if (!rawUrl) return [];
+  try {
+    const parsed = new URL(rawUrl.trim());
+    if (!parsed.origin || parsed.origin === "null") return [];
+    const isLocalhost =
+      parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1";
+    const isSecure = parsed.protocol === "wss:" || parsed.protocol === "https:";
+    const isLocalDevInsecure =
+      !isProd && isLocalhost && (parsed.protocol === "ws:" || parsed.protocol === "http:");
+    if (!isSecure && !isLocalDevInsecure) {
+      return [];
+    }
+    const origins = new Set([parsed.origin]);
+    if (parsed.protocol === "wss:") {
+      origins.add(`https://${parsed.host}`);
+    } else if (parsed.protocol === "https:") {
+      origins.add(`wss://${parsed.host}`);
+    } else if (parsed.protocol === "ws:") {
+      origins.add(`http://${parsed.host}`);
+    } else if (parsed.protocol === "http:") {
+      origins.add(`ws://${parsed.host}`);
+    }
+    return [...origins];
+  } catch {
+    return [];
+  }
+}
+
+const liveKitOrigins = getLiveKitOrigins(rawLiveKitUrl);
+const uploadThingAppOrigin = (() => {
+  const raw = process.env.NEXT_PUBLIC_UPLOADTHING_APP_HOST?.trim();
+  if (!raw) return "";
+  try {
+    const parsed = new URL(raw.startsWith("http") ? raw : `https://${raw}`);
+    if (parsed.protocol !== "https:" || !parsed.origin || parsed.origin === "null") {
+      return "";
+    }
+    return parsed.origin;
+  } catch {
+    return "";
+  }
+})();
+const uploadThingFileOrigins = uploadThingAppOrigin
+  ? [uploadThingAppOrigin]
+  : ["https://utfs.io", "https://*.ufs.sh"];
+const customClerkOrigin = (() => {
+  const raw = process.env.NEXT_PUBLIC_CLERK_CUSTOM_DOMAIN?.trim();
+  if (!raw) return "";
+  try {
+    const parsed = new URL(raw.startsWith("http") ? raw : `https://${raw}`);
+    return parsed.protocol === "https:" ? parsed.origin : "";
+  } catch {
+    return "";
+  }
+})();
+
+const connectSrc = [
+  "'self'",
+  "https://clerk.com",
+  "https://*.clerk.com",
+  ...(allowClerkDevOrigins ? ["https://*.clerk.accounts.dev"] : []),
+  ...(customClerkOrigin ? [customClerkOrigin] : []),
+  ...liveKitOrigins,
+  ...uploadThingFileOrigins,
+  "https://uploadthing.com",
+  "https://api.uploadthing.com",
+  "https://*.ingest.uploadthing.com",
+  "https://vitals.vercel-insights.com",
+  "https://va.vercel-scripts.com",
+  "https://fonts.googleapis.com",
+  "https://fonts.gstatic.com",
+  ...(!isProd ? ["http://localhost:4747"] : []),
+].join(" ");
+
+const scriptSrc = [
+  "'self'",
+  "'unsafe-inline'",
+  ...(!isProd ? ["'unsafe-eval'"] : []),
+  "https://clerk.com",
+  "https://*.clerk.com",
+  ...(allowClerkDevOrigins ? ["https://*.clerk.accounts.dev"] : []),
+  ...(customClerkOrigin ? [customClerkOrigin] : []),
+  "https://challenges.cloudflare.com",
+  "https://va.vercel-scripts.com",
+].join(" ");
+
+const frameSrc = [
+  "https://clerk.com",
+  "https://*.clerk.com",
+  ...(allowClerkDevOrigins ? ["https://*.clerk.accounts.dev"] : []),
+  ...(customClerkOrigin ? [customClerkOrigin] : []),
+  "https://challenges.cloudflare.com",
+  ...uploadThingFileOrigins,
+].join(" ");
+
+const imgSrc = [
+  "'self'",
+  "data:",
+  "blob:",
+  "https://img.clerk.com",
+  ...uploadThingFileOrigins,
+  "https://cdn.jsdelivr.net",
+  "https://img.youtube.com",
+  "https://i.ytimg.com",
+  "https://randomuser.me",
+].join(" ");
 
 // ─── Security headers ─────────────────────────────────────────────────────────
 const securityHeaders = [
@@ -72,11 +216,15 @@ const securityHeaders = [
     key: "X-Frame-Options",
     value: "SAMEORIGIN",
   },
-  // Force HTTPS for 1 year (only meaningful in production behind TLS)
-  {
-    key: "Strict-Transport-Security",
-    value: "max-age=31536000; includeSubDomains",
-  },
+  // Force HTTPS for 1 year (only meaningful on deployed HTTPS origins)
+  ...(isDeployedProd
+    ? [
+        {
+          key: "Strict-Transport-Security",
+          value: "max-age=31536000; includeSubDomains",
+        },
+      ]
+    : []),
   // Don't send full URL in Referer header to third parties
   {
     key: "Referrer-Policy",
@@ -88,39 +236,56 @@ const securityHeaders = [
     key: "Permissions-Policy",
     value: "camera=(self), microphone=(self), geolocation=(), payment=(), usb=()",
   },
+  // Isolate top-level window while allowing print/auth popups
+  {
+    key: "Cross-Origin-Opener-Policy",
+    value: "same-origin-allow-popups",
+  },
+  {
+    key: "Cross-Origin-Resource-Policy",
+    value: "same-origin",
+  },
+  {
+    key: "X-Permitted-Cross-Domain-Policies",
+    value: "none",
+  },
   // Content Security Policy
   // Rationale for each directive:
-  //   script-src  'unsafe-inline' + 'unsafe-eval' → required by Next.js App Router hydration
-  //   connect-src https: wss:                     → LiveKit WebSocket + all API/CDN calls
-  //   frame-src   clerk domains                   → Clerk's hosted auth UI renders in iframes
-  //   img-src     https: data: blob:              → Clerk avatar, randomuser.me, UploadThing CDN
-  //   media-src   blob:                           → webcam MediaStream for voice interview
+  //   script-src  'unsafe-eval' gated to non-production (PDF.js runs with isEvalSupported: false)
+  //   connect-src explicit origins → Clerk, LiveKit, UploadThing, Vercel Analytics, Google Fonts
+  //   frame-src   clerk + uploadthing domains → Clerk auth UI & PDF previews
+  //   worker-src  'self' blob: → self-hosted pdf.worker.min.mjs
+  //   media-src   blob: → webcam MediaStream for voice interview
   {
     key: "Content-Security-Policy",
     value: [
       "default-src 'self'",
-      "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://clerk.com https://*.clerk.accounts.dev https://challenges.cloudflare.com https://unpkg.com",
+      `script-src ${scriptSrc}`,
       "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
       "font-src 'self' https://fonts.gstatic.com data:",
-      "img-src 'self' data: blob: https:",
+      `img-src ${imgSrc}`,
       "media-src 'self' blob:",
-      "connect-src 'self' https: wss:",
-      "frame-src https://clerk.com https://*.clerk.accounts.dev https://challenges.cloudflare.com https://utfs.io https://*.ufs.sh https://docs.google.com",
-      "worker-src 'self' blob: https://unpkg.com",
+      `connect-src ${connectSrc}`,
+      `frame-src ${frameSrc}`,
+      "worker-src 'self' blob:",
+      "object-src 'none'",
+      "frame-ancestors 'self'",
       "form-action 'self'",
       "base-uri 'self'",
+      ...(isDeployedProd ? ["upgrade-insecure-requests"] : []),
     ].join("; "),
   },
 ];
 
 const nextConfig = {
+  poweredByHeader: false,
   reactCompiler: true,
   images: {
     remotePatterns: [
       {
         protocol: 'https',
         hostname: 'randomuser.me',
-        pathname: '/api/**',
+        pathname: '/api/portraits/**',
       },
       {
         protocol: 'https',

@@ -43,7 +43,7 @@ export default async function NewRoadmapPage() {
       <div className="flex flex-col gap-4">
         <BackButton href="/career-roadmap" label="Back to Roadmaps" />
         <div>
-          <h1 className="text-4xl font-bold gradient-title">New Career Roadmap</h1>
+          <h1 className="text-3xl sm:text-4xl md:text-5xl font-bold gradient-title">New Career Roadmap</h1>
           <p className="text-muted-foreground">
             AI will generate a roadmap tailored to your profile - skills, experience, and career goal.
           </p>

@@ -9,6 +9,7 @@ import { deleteResumeAnalysis } from "@/actions/resume-analysis";
 import { ConfirmDeleteDialog } from "@/components/confirm-delete-dialog";
 import PdfThumbnail from "@/components/pdf-thumbnail";
 import { BuilderResumePreview } from "./builder-resume-preview";
+import { getSafePdfUrl } from "@/lib/pdf-url";
 
 function getInitials(name) {
   return name
@@ -53,6 +54,8 @@ export default function AnalysisCard({ analysis }) {
   const isError   = analysis.status === "ERROR";
   const score     = analysis.overallScore ?? 0;
   const info      = !isPending && !isError ? getScoreInfo(score) : null;
+  const safeResumeUrl = getSafePdfUrl(analysis.resumeUrl);
+  const analysisHref  = `/resume-analyzer/${encodeURIComponent(analysis.id)}`;
 
   const handleDelete = async () => {
     setDeleting(true);
@@ -67,13 +70,13 @@ export default function AnalysisCard({ analysis }) {
   };
 
   return (
-    <div className="group rounded-2xl border border-white/10 bg-gradient-to-b from-[#1A1C20] to-[#08090D] overflow-hidden flex flex-col h-full hover:border-white/20 transition-all duration-300 hover:shadow-lg hover:shadow-black/40 relative">
+    <div className="group rounded-2xl border border-white/50 bg-gradient-to-b from-[#1A1C20] to-[#08090D] overflow-hidden flex flex-col h-full hover:border-white/75 transition-all duration-300 hover:shadow-lg hover:shadow-black/40 relative">
 
       {/* Score stripe at top */}
       <div className={`h-0.5 w-full ${isPending ? "bg-white/10 animate-pulse" : isError ? "bg-white/5" : `bg-gradient-to-r ${info?.stripe} to-transparent`}`} />
 
       {/* Clickable body - navigates to analysis detail */}
-      <Link href={`/resume-analyzer/${analysis.id}`} className="flex flex-col flex-1 p-4">
+      <Link href={analysisHref} className="flex flex-col flex-1 p-4">
         {/* Header */}
         <div className="flex items-start justify-between gap-3 mb-4">
           <div className="flex items-center gap-3 min-w-0">
@@ -102,10 +105,10 @@ export default function AnalysisCard({ analysis }) {
         </div>
 
         {/* Preview - PDF canvas thumbnail if uploaded, or Builder badge if from builder */}
-        {analysis.resumeUrl?.startsWith("http") ? (
+        {safeResumeUrl ? (
           <div className="flex-1 rounded-lg overflow-hidden border border-white/5 aspect-[3/4] mb-4 relative bg-white/[0.02]">
             <PdfThumbnail
-              url={analysis.resumeUrl}
+              url={safeResumeUrl}
               className="w-full h-full"
             />
           </div>
@@ -150,7 +153,7 @@ export default function AnalysisCard({ analysis }) {
           loading={deleting}
         />
         <Link
-          href={`/resume-analyzer/${analysis.id}`}
+          href={analysisHref}
           className="flex items-center gap-1.5"
         >
           <span className="text-xs text-muted-foreground">

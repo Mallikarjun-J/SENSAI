@@ -1,8 +1,9 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { format } from "date-fns";
-import { Edit2, Eye, Trash2 } from "lucide-react";
+import { Eye, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import {
   Card,
@@ -25,6 +26,16 @@ import {
 } from "@/components/ui/alert-dialog";
 import { deleteCoverLetter } from "@/actions/cover-letter";
 
+function cleanSnippet(raw) {
+  if (typeof raw !== "string") return "";
+  return raw
+    .replace(/[\r\n\t]+/g, " ")
+    .replace(/^\s*[-*•]+\s+/g, "")
+    .replace(/\s+[-*•]+\s+/g, " · ")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+}
+
 export default function CoverLetterList({ coverLetters }) {
   const router = useRouter();
 
@@ -40,7 +51,7 @@ export default function CoverLetterList({ coverLetters }) {
 
   if (!coverLetters?.length) {
     return (
-      <Card>
+      <Card className="border border-white/50">
         <CardHeader>
           <CardTitle>No Cover Letters Yet</CardTitle>
           <CardDescription>
@@ -56,30 +67,35 @@ export default function CoverLetterList({ coverLetters }) {
       {coverLetters.map((letter) => (
         <Card
           key={letter.id}
-          onClick={() => router.push(`/ai-cover-letter/${letter.id}`)}
-          className="group relative cursor-pointer transition-colors hover:bg-muted/80 hover:border-white/25"
+          className="group relative border border-white/50 transition-colors hover:border-white/75 hover:bg-muted/80"
         >
           <CardHeader>
-            <div className="flex flex-col sm:flex-row sm:items-start gap-3 justify-between">
+            <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
               <div className="min-w-0">
-                <CardTitle className="text-xl gradient-title break-words">
-                  {letter.jobTitle} at {letter.companyName}
+                <CardTitle className="text-xl break-words">
+                  <Link
+                    href={`/ai-cover-letter/${letter.id}`}
+                    className="gradient-title transition-opacity hover:opacity-85 focus-visible:underline focus-visible:outline-none"
+                  >
+                    {letter.jobTitle} at {letter.companyName}
+                  </Link>
                 </CardTitle>
                 <CardDescription>
                   Created {format(new Date(letter.createdAt), "PPP")}
                 </CardDescription>
               </div>
-              <div
-                className="flex shrink-0 space-x-2 self-start"
-                onClick={(e) => e.stopPropagation()}
-              >
+              <div className="flex shrink-0 space-x-2 self-start">
                 <Button
                   variant="outline"
                   size="icon"
-                  aria-label={`View cover letter for ${letter.jobTitle} at ${letter.companyName}`}
-                  onClick={() => router.push(`/ai-cover-letter/${letter.id}`)}
+                  asChild
                 >
-                  <Eye className="h-4 w-4" />
+                  <Link
+                    href={`/ai-cover-letter/${letter.id}`}
+                    aria-label={`View cover letter for ${letter.jobTitle} at ${letter.companyName}`}
+                  >
+                    <Eye className="h-4 w-4" />
+                  </Link>
                 </Button>
                 <AlertDialog>
                   <AlertDialogTrigger asChild>
@@ -115,9 +131,9 @@ export default function CoverLetterList({ coverLetters }) {
             </div>
           </CardHeader>
           <CardContent>
-            <div className="text-muted-foreground text-sm line-clamp-3">
-              {letter.jobDescription}
-            </div>
+            <p className="line-clamp-2 text-sm text-muted-foreground">
+              {cleanSnippet(letter.jobDescription) || "No job description provided."}
+            </p>
           </CardContent>
         </Card>
       ))}

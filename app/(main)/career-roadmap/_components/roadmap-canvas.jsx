@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ReactFlow,
   Background,
@@ -7,6 +7,7 @@ import {
   BackgroundVariant,
   useNodesState,
   useEdgesState,
+  useReactFlow,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import CustomRoadmapNode from "./custom-roadmap-node";
@@ -18,8 +19,73 @@ const edgeTypes = { customEdge: CustomEdge };
 
 const THEME = { primary: "#ffffff", secondary: "#ffffff" };
 
+function RoadmapViewportController({ rawNodes, containerRef, userMovedRef }) {
+  const { fitView } = useReactFlow();
+  const focusNodeIds = useMemo(() => {
+    const phase1 = rawNodes.find((n) => n.isPhase && n.phaseNumber === 1) ?? rawNodes.find((n) => n.isPhase);
+    if (!phase1) return [];
+    const ids = new Set([phase1.id]);
+    for (const stepId of phase1.connections || []) {
+      ids.add(stepId);
+    }
+    for (const n of rawNodes) {
+      if (n.isStep && n.phaseNumber === phase1.phaseNumber) {
+        ids.add(n.id);
+      }
+    }
+    return [...ids].map((id) => ({ id }));
+  }, [rawNodes]);
+
+  const applyInitialFit = useCallback(
+    (duration = 0) => {
+      if (focusNodeIds.length > 0) {
+        fitView({
+          nodes: focusNodeIds,
+          padding: 0.24,
+          minZoom: 0.32,
+          maxZoom: 1,
+          duration,
+        });
+      } else {
+        fitView({ padding: 0.15, minZoom: 0.2, maxZoom: 1, duration });
+      }
+    },
+    [fitView, focusNodeIds]
+  );
+
+  useEffect(() => {
+    const timer = setTimeout(() => applyInitialFit(0), 60);
+    return () => clearTimeout(timer);
+  }, [applyInitialFit]);
+
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    let lastWidth = el.getBoundingClientRect().width;
+    let rafId = null;
+    const ro = new ResizeObserver((entries) => {
+      const nextWidth = entries[0]?.contentRect?.width ?? lastWidth;
+      if (Math.abs(nextWidth - lastWidth) < 24) return;
+      const majorResize = Math.abs(nextWidth - lastWidth) > 100;
+      lastWidth = nextWidth;
+      if (userMovedRef.current && !majorResize) return;
+      if (rafId) cancelAnimationFrame(rafId);
+      rafId = requestAnimationFrame(() => applyInitialFit(0));
+    });
+    ro.observe(el);
+    return () => {
+      ro.disconnect();
+      if (rafId) cancelAnimationFrame(rafId);
+    };
+  }, [containerRef, applyInitialFit, userMovedRef]);
+
+  return null;
+}
+
 export default function RoadmapCanvas({ nodes: rawNodes, completedSteps, onToggleStep }) {
   const [selectedNode, setSelectedNode] = useState(null);
+  const containerRef = useRef(null);
+  const userMovedRef = useRef(false);
 
   const handleNodeClick = useCallback((node) => {
     setSelectedNode(node);
@@ -80,21 +146,28 @@ export default function RoadmapCanvas({ nodes: rawNodes, completedSteps, onToggl
   useEffect(() => { setNodes(flowNodes); }, [flowNodes]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
-    <div className="w-full h-full relative">
+    <div ref={containerRef} className="w-full h-full relative">
       <ReactFlow
         nodes={nodes}
         edges={edges}
         onNodesChange={onNodesChange}
         onEdgesChange={onEdgesChange}
+        onMoveStart={(event) => {
+          if (event) userMovedRef.current = true;
+        }}
         nodeTypes={nodeTypes}
         edgeTypes={edgeTypes}
-        fitView
         fitViewOptions={{ padding: 0.15 }}
         minZoom={0.1}
         maxZoom={2}
         proOptions={{ hideAttribution: true }}
         style={{ background: "transparent" }}
       >
+        <RoadmapViewportController
+          rawNodes={rawNodes}
+          containerRef={containerRef}
+          userMovedRef={userMovedRef}
+        />
         <Background
           variant={BackgroundVariant.Dots}
           gap={32}
@@ -102,6 +175,7 @@ export default function RoadmapCanvas({ nodes: rawNodes, completedSteps, onToggl
           color="rgba(255,255,255,0.08)"
         />
         <Controls
+          position="bottom-left"
           className="!rounded-xl !overflow-hidden !border !border-white/15 !bg-black"
           style={{
             "--xy-controls-button-background-color": "#000000",

@@ -24,7 +24,7 @@ export default function LandingNavbar() {
         transition={{ type: "spring", stiffness: 320, damping: 32 }}
         className={`pointer-events-auto flex items-center justify-between transition-colors duration-300 ${
         scrolled
-          ? "w-full max-w-2xl rounded-full border border-white/10 bg-[#121212]/85 px-5 py-2.5 shadow-2xl backdrop-blur-md"
+          ? "w-full max-w-3xl rounded-full border border-white/15 bg-[#121212]/95 px-5 py-2.5 shadow-2xl backdrop-blur-md"
           : "w-full max-w-[1480px] rounded-none border border-transparent bg-transparent px-4 py-3 sm:px-6 lg:px-10"
         }`}
       >
@@ -60,26 +60,15 @@ export default function LandingNavbar() {
         </div>
 
         <div className="hidden items-center gap-3 md:flex">
-          <AnimatePresence initial={false}>
-            {!scrolled && (
-              <motion.div
-                initial={{ opacity: 0, width: 0 }}
-                animate={{ opacity: 1, width: "auto" }}
-                exit={{ opacity: 0, width: 0 }}
-                className="overflow-hidden"
-              >
-                <Link
-                  href="/sign-in"
-                  className="px-3 py-1.5 text-sm text-[#A1A1AA] transition-colors hover:text-[#FAFAFA]"
-                >
-                  Sign In
-                </Link>
-              </motion.div>
-            )}
-          </AnimatePresence>
+          <Link
+            href="/sign-in"
+            className="whitespace-nowrap px-3 py-1.5 text-sm text-[#A1A1AA] transition-colors hover:text-[#FAFAFA]"
+          >
+            Sign In
+          </Link>
           <Link
             href="/sign-up"
-            className="rounded-lg bg-white px-4 py-1.5 text-sm font-medium text-[#0A0A0A] transition-transform hover:scale-[1.02] active:scale-[0.98]"
+            className="whitespace-nowrap rounded-lg bg-white px-4 py-1.5 text-sm font-medium text-[#0A0A0A] transition-transform hover:scale-[1.02] active:scale-[0.98]"
           >
             Get Started
           </Link>

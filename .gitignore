@@ -29,9 +29,37 @@ npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 .pnpm-debug.log*
+*.log
 
-# env files (can opt-in for committing if needed)
+# env files and registry credentials (allow placeholder template)
 .env*
+!.env.example
+.npmrc
+
+# keys, certificates, backups, and local databases
+*.key
+*.crt
+*.cer
+*.p12
+*.pfx
+*.jks
+*.keystore
+*.gpg
+*.asc
+*credentials*.json
+service-account*.json
+*.dump
+*.bak
+*.sql
+*.sql.gz
+*.sqlite
+*.sqlite3
+*.db
+*.db-wal
+*.db-shm
+*.db-journal
+id_rsa*
+id_ed25519*
 
 # vercel
 .vercel

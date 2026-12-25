@@ -12,6 +12,22 @@ import {
   Circle,
   Loader2,
 } from "lucide-react";
+import { normalizeSafeHttpUrl } from "@/lib/validation";
+
+const YOUTUBE_THUMB_HOSTS = new Set(["i.ytimg.com", "img.youtube.com"]);
+
+function safeYouTubeThumb(raw) {
+  if (typeof raw !== "string") return null;
+  try {
+    const parsed = new URL(raw.trim());
+    if (parsed.protocol !== "https:" || !YOUTUBE_THUMB_HOSTS.has(parsed.hostname)) {
+      return null;
+    }
+    return parsed.toString();
+  } catch {
+    return null;
+  }
+}
 
 export default function NodeDetail({ node, allNodes = [], onClose, isCompleted = false, onToggleComplete }) {
   const [instructions, setInstructions] = useState([]);
@@ -23,17 +39,33 @@ export default function NodeDetail({ node, allNodes = [], onClose, isCompleted =
     setLoadingAI(false);
   }, [node.id]);
 
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [onClose]);
+
   const loadInstructions = async () => {
     if (instructions.length || loadingAI) return;
+    const description = String(node.description ?? "")
+      .replace(/[\x00-\x1f\x7f\u0080-\u009f\u00ad\u061c\u200b-\u200f\u2028\u2029\u202a-\u202e\u2060\u2066-\u2069\ufeff]/g, "")
+      .trim()
+      .slice(0, 300);
+    if (!description) return;
     setLoadingAI(true);
     try {
       const res = await fetch("/api/roadmap/instructions", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ description: node.description }),
+        body: JSON.stringify({ description }),
       });
+      if (!res.ok) return;
       const data = await res.json();
-      if (data.instructions) setInstructions(data.instructions);
+      if (Array.isArray(data?.instructions)) {
+        setInstructions(data.instructions.filter((item) => typeof item === "string"));
+      }
     } catch {
       /* silent */
     } finally {
@@ -79,6 +111,9 @@ export default function NodeDetail({ node, allNodes = [], onClose, isCompleted =
   return (
     <div className="absolute inset-0 flex items-end sm:items-start justify-center sm:justify-end p-4 pointer-events-none z-10">
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="node-detail-title"
         className="pointer-events-auto w-full sm:w-96 max-h-[85vh] flex flex-col rounded-2xl shadow-2xl shadow-black/60 overflow-hidden animate-in slide-in-from-right-4 duration-300"
         style={{
           background: "rgba(15, 15, 20, 0.97)",
@@ -102,10 +137,14 @@ export default function NodeDetail({ node, allNodes = [], onClose, isCompleted =
                 Step {node.stepNumber}
               </p>
             )}
-            <h3 className="font-bold text-lg leading-tight text-white">{node.title}</h3>
+            <h3 id="node-detail-title" className="font-bold text-lg leading-tight text-white">
+              {node.title}
+            </h3>
           </div>
           <button
+            type="button"
             onClick={onClose}
+            aria-label="Close step details"
             className="p-1.5 rounded-lg hover:bg-white/5 transition-colors flex-shrink-0 text-white/40 hover:text-white"
           >
             <X className="w-4 h-4" />
@@ -228,10 +267,14 @@ export default function NodeDetail({ node, allNodes = [], onClose, isCompleted =
                 </p>
               </div>
               <div className="space-y-2.5">
-                {node.resources.youtubeVideos.map((vid, i) => (
+                {node.resources.youtubeVideos.map((vid, i) => {
+                  const href = normalizeSafeHttpUrl(vid?.url, { allowBareDomain: false });
+                  if (!href) return null;
+                  const thumb = safeYouTubeThumb(vid?.thumbnail);
+                  return (
                   <a
                     key={i}
-                    href={vid.url}
+                    href={href}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="flex items-center gap-3 p-2.5 rounded-xl transition-all hover:border-white/10 group"
@@ -240,12 +283,15 @@ export default function NodeDetail({ node, allNodes = [], onClose, isCompleted =
                       border: "1px solid rgba(255,255,255,0.06)",
                     }}
                   >
-                    <img
-                      src={vid.thumbnail}
-                      alt={vid.title}
-                      className="w-16 h-12 rounded-lg object-cover flex-shrink-0"
-                      style={{ background: "#1a1c20" }}
-                    />
+                    {thumb && (
+                      <img
+                        src={thumb}
+                        alt={vid.title}
+                        referrerPolicy="no-referrer"
+                        className="w-16 h-12 rounded-lg object-cover flex-shrink-0"
+                        style={{ background: "#1a1c20" }}
+                      />
+                    )}
                     <div className="flex-1 min-w-0">
                       <p className="text-xs font-medium line-clamp-2 text-white/60 group-hover:text-white/80 transition-colors">
                         {vid.title}
@@ -253,7 +299,8 @@ export default function NodeDetail({ node, allNodes = [], onClose, isCompleted =
                     </div>
                     <ExternalLink className="w-3.5 h-3.5 flex-shrink-0 text-white/20" />
                   </a>
-                ))}
+                  );
+                })}
               </div>
             </div>
           )}
@@ -268,10 +315,13 @@ export default function NodeDetail({ node, allNodes = [], onClose, isCompleted =
                 </p>
               </div>
               <div className="space-y-2">
-                {node.resources.searchResults.map((r, i) => (
+                {node.resources.searchResults.map((r, i) => {
+                  const href = normalizeSafeHttpUrl(r?.url, { allowBareDomain: false });
+                  if (!href) return null;
+                  return (
                   <a
                     key={i}
-                    href={r.url}
+                    href={href}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="flex items-center justify-between p-3 rounded-xl transition-all hover:border-white/10 group"
@@ -285,7 +335,8 @@ export default function NodeDetail({ node, allNodes = [], onClose, isCompleted =
                     </span>
                     <ExternalLink className="w-3 h-3 flex-shrink-0 ml-2 text-white/20" />
                   </a>
-                ))}
+                  );
+                })}
               </div>
             </div>
           )}

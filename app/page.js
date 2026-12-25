@@ -4,6 +4,6 @@ import LandingPage from "@/components/landing/landing-page";
 
 export default async function Home() {
   const { userId } = await auth();
-  if (userId) redirect("/dashboard");
+  if (userId) redirect("/overview");
   return <LandingPage />;
 }

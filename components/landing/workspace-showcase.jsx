@@ -686,8 +686,8 @@ export default function WorkspaceShowcase() {
       return (
         <div className="relative h-full">
           <WindowFrame route={CHAPTERS[1].route}>
-            <div className="flex h-full flex-col justify-between gap-3.5 p-5 pr-6 sm:p-5 sm:pr-8">
-              <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex h-full flex-col justify-between gap-3 p-5 pr-6 sm:p-5 sm:pr-8">
+              <div className="flex shrink-0 flex-wrap items-center justify-between gap-3">
                 <div>
                   <p className="text-lg font-bold tracking-tight text-neutral-900 sm:text-xl">
                     Resume Builder
@@ -824,13 +824,15 @@ export default function WorkspaceShowcase() {
                   </div>
                 </div>
               </div>
+
+              <div className="flex shrink-0 justify-end">
+                <div className="inline-flex items-center gap-2 rounded-md border border-neutral-200 bg-[#F7F8FA] px-3 py-1.5 text-xs font-medium text-neutral-900">
+                  <FileDown className="h-3.5 w-3.5 text-neutral-700" />
+                  <span>A4 PDF &amp; Markdown ready</span>
+                </div>
+              </div>
             </div>
           </WindowFrame>
-
-          <div className="pointer-events-none hidden items-center gap-2 rounded-md border border-neutral-200 bg-white px-3 py-1.5 text-xs font-medium text-neutral-900 shadow-[0_12px_32px_rgba(0,0,0,0.28)] sm:inline-flex absolute right-6 bottom-5 z-20">
-            <FileDown className="h-3.5 w-3.5 text-neutral-700" />
-            <span>A4 PDF &amp; Markdown ready</span>
-          </div>
         </div>
       );
     }
@@ -855,8 +857,8 @@ export default function WorkspaceShowcase() {
                 </span>
               </div>
 
-              <div className="grid flex-1 min-h-0 grid-cols-1 gap-4 md:grid-cols-12">
-                <div className="flex flex-col items-center justify-center rounded-xl border border-neutral-200/80 bg-[#F7F8FA] p-4 md:col-span-5">
+              <div className="grid flex-1 min-h-0 grid-cols-1 gap-3.5 md:grid-cols-12">
+                <div className="flex flex-col items-center justify-center rounded-xl border border-neutral-200/80 bg-[#F7F8FA] p-3.5 md:col-span-5">
                   <div className="w-full max-w-[195px]">
                     <MiniGauge score={88} light />
                   </div>
@@ -874,7 +876,7 @@ export default function WorkspaceShowcase() {
                   </p>
                 </div>
 
-                <div className="grid grid-cols-2 gap-2.5 md:col-span-7">
+                <div className="grid min-h-0 grid-cols-2 gap-2 md:col-span-7">
                   {[
                     { name: "ATS Match", score: 92, bar: "bg-emerald-500", tone: "text-emerald-700", label: "Strong" },
                     { name: "Structure", score: 90, bar: "bg-emerald-500", tone: "text-emerald-700", label: "Strong" },
@@ -885,13 +887,13 @@ export default function WorkspaceShowcase() {
                   ].map((cat) => (
                     <div
                       key={cat.name}
-                      className="flex flex-col justify-center rounded-xl border border-neutral-200/80 bg-white p-3"
+                      className="flex flex-col justify-center rounded-xl border border-neutral-200/80 bg-white p-2.5"
                     >
                       <div className="flex items-center justify-between text-[11px]">
                         <span className="text-neutral-500">{cat.name}</span>
                         <span className={`font-medium ${cat.tone}`}>{cat.label}</span>
                       </div>
-                      <p className="mt-1 text-xl font-bold tracking-tight text-neutral-900">
+                      <p className="mt-0.5 text-lg font-bold tracking-tight text-neutral-900 sm:text-xl">
                         {cat.score}
                         <span className="text-[11px] font-normal text-neutral-400">/100</span>
                       </p>
@@ -906,9 +908,9 @@ export default function WorkspaceShowcase() {
                 </div>
               </div>
 
-              <div className="flex items-center gap-2.5 rounded-xl border border-amber-200/80 bg-amber-50/70 px-3.5 py-2.5 text-xs text-amber-900">
-                <Sparkles className="h-3.5 w-3.5 shrink-0 text-amber-600" />
-                <p className="truncate">
+              <div className="flex shrink-0 items-start gap-2.5 rounded-xl border border-amber-200/80 bg-amber-50/70 px-3.5 py-2 text-xs text-amber-900 sm:items-center">
+                <Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600 sm:mt-0" />
+                <p className="min-w-0 leading-snug">
                   <span className="font-semibold">Top suggestion:</span> Add quantified scale or latency numbers to your second role to lift Skills Fit.
                 </p>
               </div>
@@ -943,9 +945,9 @@ export default function WorkspaceShowcase() {
                 </div>
               </div>
 
-              <div className="grid flex-1 min-h-0 grid-cols-1 gap-3.5 md:grid-cols-12">
+              <div className="grid flex-1 min-h-0 overflow-hidden grid-cols-1 gap-3.5 md:grid-cols-12">
                 {/* Left: Contrast Studio Stage */}
-                <div className="grid grid-cols-2 gap-3 md:col-span-7">
+                <div className="grid min-h-[160px] grid-cols-2 gap-3 md:col-span-7 md:min-h-0">
                   <div className="relative flex flex-col items-center justify-center rounded-xl bg-[#111216] p-4 text-white">
                     <span className="absolute top-3 left-3.5 text-[10.5px] font-medium text-neutral-400">
                       AI Interviewer
@@ -993,35 +995,35 @@ export default function WorkspaceShowcase() {
                 </div>
 
                 {/* Right: Real Live Transcript */}
-                <div className="flex flex-col justify-between rounded-xl border border-neutral-200/80 bg-[#FAFAFA] p-3.5 md:col-span-5">
-                  <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-neutral-400">
+                <div className="flex min-h-0 flex-col overflow-hidden rounded-xl border border-neutral-200/80 bg-[#FAFAFA] p-3 md:col-span-5">
+                  <p className="shrink-0 text-[10px] font-semibold uppercase tracking-[0.14em] text-neutral-400">
                     Live Transcript
                   </p>
-                  <div className="mt-2.5 flex-1 space-y-2.5 text-[11px] leading-snug">
-                    <div className="rounded-lg border border-neutral-200/80 bg-white px-3 py-2">
+                  <div className="mt-2 min-h-0 flex-1 space-y-1.5 overflow-y-auto text-[11px] leading-snug">
+                    <div className="rounded-lg border border-neutral-200/80 bg-white px-2.5 py-1.5">
                       <div className="flex items-center justify-between text-[10px] text-neutral-400">
                         <span className="font-semibold text-neutral-700">AI</span>
                         <span className="font-mono">03:48</span>
                       </div>
-                      <p className="mt-1 text-neutral-600">
+                      <p className="mt-0.5 text-neutral-600">
                         How did you handle cache invalidation under peak traffic?
                       </p>
                     </div>
-                    <div className="rounded-lg border border-neutral-200/60 bg-neutral-100/80 px-3 py-2">
+                    <div className="rounded-lg border border-neutral-200/60 bg-neutral-100/80 px-2.5 py-1.5">
                       <div className="flex items-center justify-between text-[10px] text-neutral-400">
                         <span className="font-semibold text-neutral-700">You</span>
                         <span className="font-mono">04:01</span>
                       </div>
-                      <p className="mt-1 text-neutral-600">
+                      <p className="mt-0.5 text-neutral-600">
                         We added tag-based revalidation with short TTL fallback…
                       </p>
                     </div>
-                    <div className="rounded-lg border border-emerald-200 bg-emerald-50/70 px-3 py-2">
+                    <div className="rounded-lg border border-emerald-200 bg-emerald-50/70 px-2.5 py-1.5">
                       <div className="flex items-center justify-between text-[10px] text-emerald-700">
                         <span className="font-semibold">AI · Current</span>
                         <span className="font-mono">04:12</span>
                       </div>
-                      <p className="mt-1 text-neutral-800">
+                      <p className="mt-0.5 text-neutral-800">
                         Walk me through the trade-offs you weighed on stale reads.
                       </p>
                     </div>
@@ -1029,7 +1031,7 @@ export default function WorkspaceShowcase() {
                 </div>
               </div>
 
-              <div className="flex items-center justify-between gap-3 rounded-xl border border-neutral-200/80 bg-[#F7F8FA] px-4 py-2.5">
+              <div className="flex shrink-0 items-center justify-between gap-3 rounded-xl border border-neutral-200/80 bg-[#F7F8FA] px-4 py-2.5">
                 <p className="truncate text-xs text-neutral-600">
                   Real-time transcript saved for your post-interview scorecard
                 </p>
@@ -1579,7 +1581,7 @@ export default function WorkspaceShowcase() {
               <article
                 key={chapter.id}
                 id={`tour-mobile-${chapter.id}`}
-                className="scroll-mt-24 h-[520px] sm:h-[540px]"
+                className="scroll-mt-24 min-h-[520px] sm:min-h-[540px]"
               >
                 <ChapterCardContent chapter={chapter}>
                   {renderChapterBody(chapter.id)}

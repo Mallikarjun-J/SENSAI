@@ -11,8 +11,72 @@ export function SectionLabel({ children, className = "" }) {
   );
 }
 
+const MAX_PHOTO_DATA_URL_LENGTH = 1_400_000;
+const SAFE_PHOTO_DATA_URL_RE =
+  /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]*={0,2}$/;
+
+export function isSafePhotoDataUrl(val) {
+  return (
+    typeof val === "string" &&
+    val.length <= MAX_PHOTO_DATA_URL_LENGTH &&
+    SAFE_PHOTO_DATA_URL_RE.test(val)
+  );
+}
+
 export function has(v) {
-  return !!v && v.length > 0;
+  return Array.isArray(v) && v.length > 0;
+}
+
+export function safeHref(raw) {
+  if (typeof raw !== "string") return null;
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.length > 1000) return null;
+  const hasScheme = /^[a-zA-Z][a-zA-Z\d+\-.]*:/.test(trimmed);
+  let candidate = trimmed;
+  if (!hasScheme) {
+    if (/\s/.test(trimmed) || !/^[\w-]+(\.[\w-]+)+([/?#].*)?$/.test(trimmed)) {
+      return null;
+    }
+    candidate = `https://${trimmed}`;
+  }
+  try {
+    const parsed = new URL(candidate);
+    if (parsed.protocol !== "https:" && parsed.protocol !== "http:") return null;
+    if (parsed.username || parsed.password) return null;
+    if (!parsed.hostname || !parsed.hostname.includes(".")) return null;
+    return parsed.toString();
+  } catch {
+    return null;
+  }
+}
+
+export function safeMailtoHref(raw) {
+  if (typeof raw !== "string") return null;
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.length > 254 || /[\s\x00-\x1f\x7f]/.test(trimmed)) return null;
+  const parts = trimmed.split("@");
+  if (
+    parts.length !== 2 ||
+    !parts[0] ||
+    parts[1].length < 3 ||
+    !parts[1].includes(".") ||
+    parts[1].startsWith(".") ||
+    parts[1].endsWith(".")
+  ) {
+    return null;
+  }
+  const encoded = encodeURIComponent(trimmed)
+    .replace(/%40/g, "@")
+    .replace(/[()]/g, (ch) => (ch === "(" ? "%28" : "%29"));
+  return `mailto:${encoded}`;
+}
+
+export function safeTelHref(raw) {
+  if (typeof raw !== "string") return null;
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.length > 40) return null;
+  const cleaned = trimmed.replace(/[\s\-().]/g, "");
+  return /^\+?\d{5,20}$/.test(cleaned) ? `tel:${cleaned}` : null;
 }
 
 export function hasText(s) {
@@ -22,40 +86,36 @@ export function hasText(s) {
 export function ContactLine({ pi }) {
   const items = [];
 
-  if (pi.email?.trim())
-    items.push({ label: pi.email.trim(), href: `mailto:${pi.email.trim()}` });
-  if (pi.phone?.trim())
-    items.push({ label: pi.phone.trim(), href: `tel:${pi.phone.trim()}` });
-  if (pi.location?.trim())
+  const mailHref = safeMailtoHref(pi.email);
+  if (mailHref) items.push({ label: pi.email.trim(), href: mailHref });
+  const telHref = safeTelHref(pi.phone);
+  if (telHref) items.push({ label: pi.phone.trim(), href: telHref });
+  if (typeof pi.location === "string" && pi.location.trim()) {
+    const loc = pi.location.trim();
     items.push({
-      label: pi.location.trim(),
-      href: `https://maps.google.com/?q=${encodeURIComponent(pi.location.trim())}`,
+      label: loc,
+      href: `https://maps.google.com/?q=${encodeURIComponent(loc.slice(0, 200))}`,
     });
+  }
 
   if (Array.isArray(pi.links) && pi.links.length > 0) {
-    pi.links.forEach(({ label, url }) => {
-      if (label?.trim() && url?.trim()) {
-        items.push({
-          label: label.trim(),
-          href: /^https?:\/\//i.test(url.trim()) ? url.trim() : `https://${url.trim()}`,
-        });
+    pi.links.forEach((link) => {
+      if (!link) return;
+      const { label, url } = link;
+      const href = typeof label === "string" && label.trim() ? safeHref(url) : null;
+      if (href) {
+        items.push({ label: label.trim(), href });
       }
     });
   } else {
-    if (pi.link1Label?.trim() && pi.link1Url?.trim())
-      items.push({
-        label: pi.link1Label.trim(),
-        href: /^https?:\/\//i.test(pi.link1Url.trim())
-          ? pi.link1Url.trim()
-          : `https://${pi.link1Url.trim()}`,
-      });
-    if (pi.link2Label?.trim() && pi.link2Url?.trim())
-      items.push({
-        label: pi.link2Label.trim(),
-        href: /^https?:\/\//i.test(pi.link2Url.trim())
-          ? pi.link2Url.trim()
-          : `https://${pi.link2Url.trim()}`,
-      });
+    const href1 = typeof pi.link1Label === "string" && pi.link1Label.trim() ? safeHref(pi.link1Url) : null;
+    if (href1) {
+      items.push({ label: pi.link1Label.trim(), href: href1 });
+    }
+    const href2 = typeof pi.link2Label === "string" && pi.link2Label.trim() ? safeHref(pi.link2Url) : null;
+    if (href2) {
+      items.push({ label: pi.link2Label.trim(), href: href2 });
+    }
   }
 
   if (items.length === 0) return null;

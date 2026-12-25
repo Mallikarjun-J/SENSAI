@@ -62,6 +62,48 @@ const STEP_SECTION_KEYS = {
 const MIN_WIDTH = 320;
 const DEFAULT_LEFT_PCT = 44;
 
+function isSafeGoogleFontsUrl(rawUrl) {
+  try {
+    const parsed = new URL(rawUrl);
+    return (
+      parsed.protocol === "https:" &&
+      parsed.hostname === "fonts.googleapis.com" &&
+      parsed.port === ""
+    );
+  } catch {
+    return false;
+  }
+}
+
+function clampFontScale(value) {
+  const n = Number(value);
+  return Number.isFinite(n) && n > 2 ? Math.min(14, Math.max(7, n)) : 10.5;
+}
+
+function buildResumePayload(data, hiddenSectionsOverride) {
+  const hidden =
+    hiddenSectionsOverride !== undefined
+      ? hiddenSectionsOverride
+      : Array.isArray(data.hiddenSections)
+        ? data.hiddenSections
+        : [];
+  return {
+    template: data.template,
+    ascentColor: data.ascentColor,
+    font: data.font ?? "inter",
+    fontScale: clampFontScale(data.fontScale),
+    professionalSummary: data.professionalSummary,
+    skills: data.skills ?? [],
+    personalInfo: data.personalInfo ?? {},
+    experience: data.experience ?? [],
+    projects: data.projects ?? [],
+    education: data.education ?? [],
+    sectionOrder: data.sectionOrder ?? DEFAULT_SECTION_ORDER,
+    hiddenSections: hidden,
+    customSections: data.customSections ?? [],
+  };
+}
+
 function printResume(data) {
   const root = document.getElementById("resume-print-root");
   if (!root) return;
@@ -69,77 +111,102 @@ function printResume(data) {
   const contentEl = root.querySelector("[data-content]");
   if (!contentEl) return;
 
-  // Inject all app stylesheets (Tailwind, fonts, etc.) into the print window
-  const styleNodes = Array.from(
-    document.querySelectorAll('style, link[rel="stylesheet"]')
-  )
-    .map((el) => el.outerHTML)
-    .join("\n");
-
   // Google Fonts link for selected font (null for system fonts)
-  const fontConfig   = getFontConfig(data?.font);
-  const fontLinkTag  = fontConfig.url
-    ? `<link rel="stylesheet" href="${fontConfig.url}" />`
-    : "";
+  const fontConfig = getFontConfig(data?.font);
 
+  // Do NOT pass "noopener" in the 3rd arg or window.open returns null and breaks printing.
   const win = window.open("", "_blank", "width=900,height=1200");
   if (!win) return;
+  win.opener = null;
+
+  const doc = win.document;
+  doc.documentElement.lang = "en";
+  doc.title = "Resume";
+
+  if (fontConfig.url && isSafeGoogleFontsUrl(fontConfig.url)) {
+    const fontLink = doc.createElement("link");
+    fontLink.rel = "stylesheet";
+    fontLink.href = new URL(fontConfig.url).toString();
+    doc.head.appendChild(fontLink);
+  }
+
+  // Clone app stylesheets via DOM APIs (no document.write string interpolation)
+  document.querySelectorAll('style, link[rel="stylesheet"]').forEach((el) => {
+    if (el.tagName === "LINK") {
+      const href = el.getAttribute("href") || "";
+      try {
+        const parsed = new URL(href, window.location.href);
+        const isSameOrigin = parsed.origin === window.location.origin;
+        const isGoogleFonts =
+          parsed.protocol === "https:" &&
+          parsed.hostname === "fonts.googleapis.com" &&
+          parsed.port === "";
+        if (!isSameOrigin && !isGoogleFonts) {
+          return;
+        }
+        const safeLink = doc.createElement("link");
+        safeLink.rel = "stylesheet";
+        safeLink.href = parsed.toString();
+        doc.head.appendChild(safeLink);
+      } catch {
+        return;
+      }
+      return;
+    }
+    doc.head.appendChild(doc.importNode(el, true));
+  });
+
+  const printStyle = doc.createElement("style");
+  printStyle.textContent = `
+    @page { size: A4; margin: 0; }
+    html, body {
+      margin: 0; padding: 0;
+      background: white;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+    #resume-print-root {
+      width: 210mm !important;
+      height: 297mm !important;
+      overflow: hidden;
+      box-shadow: none !important;
+      box-sizing: border-box;
+      transform: none !important;
+    }
+    [data-content] { width: 100% !important; box-sizing: border-box !important; }
+  `;
+  doc.head.appendChild(printStyle);
 
   // Clone root and strip the preview's CSS scale transform
-  const clone = root.cloneNode(true);
-  clone.style.transform      = "none";
+  const clone = doc.importNode(root, true);
+  clone.style.transform       = "none";
   clone.style.transformOrigin = "unset";
-  clone.style.boxShadow      = "none";
-  clone.style.overflow       = "hidden";
-  clone.style.width          = "210mm";
-  clone.style.height         = "297mm";
+  clone.style.boxShadow       = "none";
+  clone.style.overflow        = "hidden";
+  clone.style.width           = "210mm";
+  clone.style.height          = "297mm";
 
   // Copy the EXACT inline pt font-size set by ResumePreview - no auto-shrink
+  const safeAccent =
+    typeof data?.ascentColor === "string" && /^#[0-9a-fA-F]{6}$/.test(data.ascentColor)
+      ? data.ascentColor
+      : "#a78bfa";
   const cloneContent = clone.querySelector("[data-content]");
   if (cloneContent) {
-    cloneContent.style.fontSize   = contentEl.style.fontSize; // e.g. "10.5pt"
+    cloneContent.style.fontSize   = `${clampFontScale(data?.fontScale)}pt`;
     cloneContent.style.fontFamily = fontConfig.family;
     cloneContent.style.width      = "100%";
     cloneContent.style.boxSizing  = "border-box";
+    cloneContent.style.setProperty("--accent", safeAccent);
   }
 
-  win.document.write(`
-    <!DOCTYPE html>
-    <html lang="en">
-    <head>
-      <meta charset="UTF-8" />
-      ${fontLinkTag}
-      ${styleNodes}
-      <style>
-        @page { size: A4; margin: 0; }
-        html, body {
-          margin: 0; padding: 0;
-          background: white;
-          -webkit-print-color-adjust: exact;
-          print-color-adjust: exact;
-        }
-        #resume-print-root {
-          width: 210mm !important;
-          height: 297mm !important;
-          overflow: hidden;
-          box-shadow: none !important;
-          box-sizing: border-box;
-          transform: none !important;
-        }
-        [data-content] { width: 100% !important; box-sizing: border-box !important; }
-      </style>
-    </head>
-    <body>${clone.outerHTML}</body>
-    </html>
-  `);
-  win.document.close();
-  win.onload = () => {
-    setTimeout(() => {
-      win.focus();
-      win.print();
-      win.close();
-    }, 600); // slightly longer timeout so Google Fonts finishes loading
-  };
+  doc.body.replaceChildren(clone);
+
+  setTimeout(() => {
+    win.focus();
+    win.print();
+    win.close();
+  }, 600);
 }
 
 
@@ -148,7 +215,11 @@ export function BuilderClient({ resumeId, initial }) {
   const [data, setData] = useState({
     ...initial,
     font: initial.personalInfo?._font ?? initial.font ?? "inter",
-    hiddenSections: initial.hiddenSections ?? initial.personalInfo?._hiddenSections ?? [],
+    hiddenSections: Array.isArray(initial.hiddenSections)
+      ? initial.hiddenSections
+      : Array.isArray(initial.personalInfo?._hiddenSections)
+        ? initial.personalInfo._hiddenSections
+        : [],
   });
   const [step, setStep] = useState(0);
   const [leftPct, setLeftPct] = useState(DEFAULT_LEFT_PCT);
@@ -202,7 +273,7 @@ export function BuilderClient({ resumeId, initial }) {
 
   // Local input state so typing doesn't fire preview updates on every keystroke
   const [fontSizeInput, setFontSizeInput] = useState(
-    String((initial.fontScale && initial.fontScale > 2 ? initial.fontScale : 10.5).toFixed(1))
+    clampFontScale(initial.fontScale).toFixed(1)
   );
 
   const update = (key, value) => setData((d) => ({ ...d, [key]: value }));
@@ -221,11 +292,8 @@ export function BuilderClient({ resumeId, initial }) {
     // Background auto-save so toggling persists immediately across page refresh
     updateResume({
       resumeId,
-      data: {
-        ...data,
-        hiddenSections: next,
-      },
-    }).catch((err) => console.error("Auto-save hiddenSections failed:", err));
+      data: buildResumePayload(data, next),
+    }).catch(() => toast.error("Failed to save section visibility"));
   };
 
   const onMouseDown = useCallback(() => {
@@ -277,21 +345,7 @@ export function BuilderClient({ resumeId, initial }) {
     mutationFn: () =>
       updateResume({
         resumeId,
-        data: {
-          template: data.template,
-          ascentColor: data.ascentColor,
-          font: data.font ?? "inter",
-          fontScale: data.fontScale ?? 1.0,
-          professionalSummary: data.professionalSummary,
-          skills: data.skills ?? [],
-          personalInfo: data.personalInfo ?? {},
-          experience: data.experience ?? [],
-          projects: data.projects ?? [],
-          education: data.education ?? [],
-          sectionOrder: data.sectionOrder ?? DEFAULT_SECTION_ORDER,
-          hiddenSections: data.hiddenSections ?? [],
-          customSections: data.customSections ?? [],
-        },
+        data: buildResumePayload(data),
       }),
     onSuccess: () => toast.success("Saved!"),
     onError: () => toast.error("Save failed"),
@@ -303,10 +357,10 @@ export function BuilderClient({ resumeId, initial }) {
     <div className="flex flex-col rounded-md border border-white/10 bg-zinc-950 -mt-4 -mb-16 lg:h-[calc(100vh-6rem)] lg:min-h-[560px]">
       {/* ── ROW 1: Top bar - Back (left) | .md PDF Save (right) ── */}
       <div className="no-print shrink-0 rounded-t-md border-b border-white/10">
-        <div className="w-full flex items-center justify-between px-4 sm:px-6 py-2.5">
+        <div className="flex w-full flex-wrap items-center justify-between gap-2 px-3 py-2.5 sm:px-6">
           <BackButton href="/resume" label="Back to Resumes" />
 
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2">
             <button
               type="button"
               onClick={() => downloadMarkdown(data)}
@@ -481,6 +535,7 @@ export function BuilderClient({ resumeId, initial }) {
                 </button>
                 <input
                   type="number"
+                  aria-label="Font size (pt)"
                   min={7}
                   max={14}
                   step={0.5}
@@ -649,11 +704,8 @@ export function BuilderClient({ resumeId, initial }) {
                   update("hiddenSections", h);
                   updateResume({
                     resumeId,
-                    data: {
-                      ...data,
-                      hiddenSections: h,
-                    },
-                  }).catch((err) => console.error("Auto-save hiddenSections failed:", err));
+                    data: buildResumePayload(data, h),
+                  }).catch(() => toast.error("Failed to save section visibility"));
                 }}
               />
             )}

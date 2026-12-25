@@ -30,22 +30,36 @@ export function ResumePreview({ data }) {
   // fall back to personalInfo._font (where it's persisted in DB)
   const fontConfig = getFontConfig(data.font ?? data.personalInfo?._font);
 
-  // Inject Google Fonts link into <head> when font changes
+  // Inject Google Fonts link into <head> when font changes (origin-checked)
   useEffect(() => {
     if (!fontConfig.url) return; // system font - nothing to load
+    let safeFontUrl = "";
+    try {
+      const parsed = new URL(fontConfig.url);
+      if (parsed.protocol === "https:" && parsed.hostname === "fonts.googleapis.com") {
+        safeFontUrl = parsed.toString();
+      }
+    } catch {
+      return;
+    }
+    if (!safeFontUrl) return;
     const existing = document.querySelector(`link[data-resume-font]`);
     if (existing) existing.remove();
     const link = document.createElement("link");
     link.rel = "stylesheet";
-    link.href = fontConfig.url;
+    link.href = safeFontUrl;
     link.setAttribute("data-resume-font", fontConfig.id);
     document.head.appendChild(link);
     return () => link.remove();
   }, [fontConfig.url, fontConfig.id]);
 
   // Apply the user's chosen font size directly - no auto-shrink in preview.
-  // Guard: legacy scale values (≤ 2) are treated as default 10.5pt.
-  const fontSize = (data.fontScale && data.fontScale > 2) ? data.fontScale : 10.5;
+  // Clamp to [7, 14] and treat legacy scale values (≤ 2) or non-finite values as 10.5pt.
+  const rawScale = Number(data.fontScale);
+  const fontSize =
+    Number.isFinite(rawScale) && rawScale > 2
+      ? Math.min(14, Math.max(7, rawScale))
+      : 10.5;
 
   useEffect(() => {
     const el = wrapperRef.current;
@@ -59,6 +73,11 @@ export function ResumePreview({ data }) {
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
+
+  const safeAccent =
+    typeof data.ascentColor === "string" && /^#[0-9a-fA-F]{6}$/.test(data.ascentColor)
+      ? data.ascentColor
+      : "#a78bfa";
 
   return (
     <div ref={wrapperRef} className="w-full" style={{ height: A4_H * panelScale }}>
@@ -86,7 +105,7 @@ export function ResumePreview({ data }) {
             lineHeight: 1.35,
             boxSizing: "border-box",
             textAlign: "justify",
-            "--accent": data.ascentColor ?? "#a78bfa",
+            "--accent": safeAccent,
           }}
         >
           <Template data={data} />

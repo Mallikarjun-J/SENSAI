@@ -14,35 +14,35 @@ export default function VoiceStatsCards({ feedbacks = [] }) {
 
   return (
     <div className="grid gap-4 md:grid-cols-3">
-      <Card className="border border-white/20">
-        <CardHeader className="flex flex-row items-center justify-between space-y-0">
-          <CardTitle className="text-sm font-medium">Average Score</CardTitle>
-          <TrendingUp className="h-4 w-4 text-muted-foreground" />
+      <Card className="min-w-0 border border-white/50">
+        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+          <CardTitle className="text-sm font-bold sm:text-base">Average Score</CardTitle>
+          <TrendingUp className="h-4 w-4 shrink-0 text-muted-foreground" />
         </CardHeader>
         <CardContent>
-          <div className="text-2xl font-bold">{avgScore}/100</div>
+          <div className="text-xl font-bold sm:text-2xl">{avgScore}/100</div>
           <p className="text-xs text-muted-foreground">Across all interviews</p>
         </CardContent>
       </Card>
 
-      <Card className="border border-white/20">
-        <CardHeader className="flex flex-row items-center justify-between space-y-0">
-          <CardTitle className="text-sm font-medium">Interviews Completed</CardTitle>
-          <Mic className="h-4 w-4 text-muted-foreground" />
+      <Card className="min-w-0 border border-white/50">
+        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+          <CardTitle className="text-sm font-bold sm:text-base">Interviews Completed</CardTitle>
+          <Mic className="h-4 w-4 shrink-0 text-muted-foreground" />
         </CardHeader>
         <CardContent>
-          <div className="text-2xl font-bold">{completed}</div>
+          <div className="text-xl font-bold sm:text-2xl">{completed}</div>
           <p className="text-xs text-muted-foreground">Total sessions with feedback</p>
         </CardContent>
       </Card>
 
-      <Card className="border border-white/20">
-        <CardHeader className="flex flex-row items-center justify-between space-y-0">
-          <CardTitle className="text-sm font-medium">Latest Score</CardTitle>
-          <Star className="h-4 w-4 text-muted-foreground" />
+      <Card className="min-w-0 border border-white/50">
+        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+          <CardTitle className="text-sm font-bold sm:text-base">Latest Score</CardTitle>
+          <Star className="h-4 w-4 shrink-0 text-muted-foreground" />
         </CardHeader>
         <CardContent>
-          <div className="text-2xl font-bold">{latestScore}/100</div>
+          <div className="text-xl font-bold sm:text-2xl">{latestScore}/100</div>
           <p className="text-xs text-muted-foreground">Most recent voice interview</p>
         </CardContent>
       </Card>

@@ -1,10 +1,10 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import MDEditor from "@uiw/react-md-editor";
 import rehypeSanitize from "rehype-sanitize";
 import { Button } from "@/components/ui/button";
-import { Copy, Check, Eye, Edit3, UserCheck, Loader2, Save } from "lucide-react";
+import { AlertCircle, Copy, Check, Eye, Edit3, UserCheck, Loader2, Save } from "lucide-react";
 import { toast } from "sonner";
 import { updateCoverLetter, getUserContactInfo } from "@/actions/cover-letter";
 
@@ -12,17 +12,17 @@ import { updateCoverLetter, getUserContactInfo } from "@/actions/cover-letter";
 function markdownToPlainText(md) {
   if (!md) return "";
   return md
-    // Bold & italic
-    .replace(/\*\*\*(.*?)\*\*\*/g, "$1")
-    .replace(/\*\*(.*?)\*\*/g, "$1")
-    .replace(/\*(.*?)\*/g, "$1")
-    .replace(/___(.*?)___/g, "$1")
-    .replace(/__(.*?)__/g, "$1")
-    .replace(/_(.*?)_/g, "$1")
+    // Bold & italic (non-backtracking line-bounded matches)
+    .replace(/\*\*\*([^*\r\n]+)\*\*\*/g, "$1")
+    .replace(/\*\*([^*\r\n]+)\*\*/g, "$1")
+    .replace(/\*([^*\r\n]+)\*/g, "$1")
+    .replace(/___([^_\r\n]+)___/g, "$1")
+    .replace(/__([^_\r\n]+)__/g, "$1")
+    .replace(/_([^_\r\n]+)_/g, "$1")
     // Headers
     .replace(/^#{1,6}\s+/gm, "")
     // Links [text](url) -> url if text is placeholder or identical, else text
-    .replace(/\[([^\]]+)\]\(([^)]+)\)/g, (match, text, url) => {
+    .replace(/\[([^\[\]]{1,500})\]\(([^)\r\n]{1,1000})\)/g, (match, text, url) => {
       return text.trim() === url.trim() ? text : `${text} (${url})`;
     })
     // Blockquotes
@@ -32,12 +32,28 @@ function markdownToPlainText(md) {
     .trim();
 }
 
+function findUnresolvedPlaceholders(md) {
+  if (typeof md !== "string" || !md) return [];
+  const seen = new Set();
+  const re = /\[([A-Za-z][^\]\r\n]{1,48})\](?!\()/g;
+  let match;
+  while ((match = re.exec(md)) !== null) {
+    const token = match[0];
+    if (!seen.has(token)) seen.add(token);
+  }
+  return [...seen].slice(0, 6);
+}
+
 const CoverLetterPreview = ({ content: initialContent = "", id }) => {
   const [content, setContent] = useState(initialContent);
   const [copied, setCopied] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [autoFilling, setAutoFilling] = useState(false);
+  const unresolvedPlaceholders = useMemo(
+    () => findUnresolvedPlaceholders(content),
+    [content]
+  );
 
   // Copy clean formatted letter (without ** or raw markdown syntax)
   const handleCopyClean = async () => {
@@ -70,10 +86,14 @@ const CoverLetterPreview = ({ content: initialContent = "", id }) => {
       toast.success("Copied clean cover letter (no markdown syntax)!");
       setTimeout(() => setCopied(false), 2500);
     } catch {
-      await navigator.clipboard.writeText(plainText);
-      setCopied(true);
-      toast.success("Copied clean cover letter!");
-      setTimeout(() => setCopied(false), 2500);
+      try {
+        await navigator.clipboard.writeText(plainText);
+        setCopied(true);
+        toast.success("Copied clean cover letter!");
+        setTimeout(() => setCopied(false), 2500);
+      } catch {
+        toast.error("Failed to copy to clipboard");
+      }
     }
   };
 
@@ -100,40 +120,73 @@ const CoverLetterPreview = ({ content: initialContent = "", id }) => {
         return;
       }
 
-      let updated = content;
-      let filledCount = 0;
+      const replacements = new Map();
+      const registerGroup = (field, tokens, value) => {
+        for (const token of tokens) {
+          replacements.set(token, { field, value });
+        }
+      };
 
       if (info.hasRealName && info.candidateName !== "[Your Name]") {
-        if (/\[(?:Your Name|Candidate Name|Full Name|Name)\]/i.test(updated)) {
-          updated = updated.replace(/\[(?:Your Name|Candidate Name|Full Name|Name)\]/gi, info.candidateName);
-          filledCount++;
-        }
+        registerGroup(
+          "name",
+          ["your name", "candidate name", "full name"],
+          info.candidateName
+        );
       }
       if (info.hasRealEmail && info.candidateEmail !== "[Your Email]") {
-        if (/\[(?:Your Email|Candidate Email|Email Address|Email)\]/i.test(updated)) {
-          updated = updated.replace(/\[(?:Your Email|Candidate Email|Email Address|Email)\]/gi, info.candidateEmail);
-          filledCount++;
-        }
+        registerGroup(
+          "email",
+          ["your email", "candidate email", "email address"],
+          info.candidateEmail
+        );
       }
       if (info.hasRealPhone && info.candidatePhone !== "[Your Phone Number]") {
-        if (/\[(?:Your Phone Number|Your Phone|Candidate Phone|Phone Number|Phone)\]/i.test(updated)) {
-          updated = updated.replace(/\[(?:Your Phone Number|Your Phone|Candidate Phone|Phone Number|Phone)\]/gi, info.candidatePhone);
-          filledCount++;
-        }
+        registerGroup(
+          "phone",
+          [
+            "your phone number",
+            "your phone",
+            "candidate phone",
+            "phone number",
+          ],
+          info.candidatePhone
+        );
       }
-      if (info.hasRealLink && info.candidateLink !== "[Your LinkedIn Profile/Portfolio URL]") {
-        if (/\[(?:Your LinkedIn Profile\/Portfolio URL|Your LinkedIn Profile|Your Portfolio URL|LinkedIn Profile|Portfolio URL|LinkedIn\/Portfolio URL|Your Portfolio\/LinkedIn URL)\]/i.test(updated)) {
-          updated = updated.replace(
-            /\[(?:Your LinkedIn Profile\/Portfolio URL|Your LinkedIn Profile|Your Portfolio URL|LinkedIn Profile|Portfolio URL|LinkedIn\/Portfolio URL|Your Portfolio\/LinkedIn URL)\]/gi,
-            info.candidateLink
-          );
-          filledCount++;
-        }
+      if (
+        info.hasRealLink &&
+        info.candidateLink !== "[Your LinkedIn Profile/Portfolio URL]"
+      ) {
+        registerGroup(
+          "link",
+          [
+            "your linkedin profile/portfolio url",
+            "your linkedin profile",
+            "your portfolio url",
+            "linkedin profile",
+            "portfolio url",
+            "linkedin/portfolio url",
+            "your portfolio/linkedin url",
+          ],
+          info.candidateLink
+        );
       }
-      if (/\[(?:Date|Today's Date|Current Date)\]/i.test(updated)) {
-        updated = updated.replace(/\[(?:Date|Today's Date|Current Date)\]/gi, info.currentDate);
-        filledCount++;
-      }
+      registerGroup(
+        "date",
+        ["today's date", "current date"],
+        info.currentDate
+      );
+
+      const filledFields = new Set();
+      const placeholderRegex =
+        /\[(Your Name|Candidate Name|Full Name|Your Email|Candidate Email|Email Address|Your Phone Number|Your Phone|Candidate Phone|Phone Number|Your LinkedIn Profile\/Portfolio URL|Your LinkedIn Profile|Your Portfolio URL|LinkedIn Profile|Portfolio URL|LinkedIn\/Portfolio URL|Your Portfolio\/LinkedIn URL|Today's Date|Current Date)\]/gi;
+      const updated = content.replace(placeholderRegex, (match, token) => {
+        const entry = replacements.get(token.toLowerCase());
+        if (!entry) return match;
+        filledFields.add(entry.field);
+        return entry.value;
+      });
+      const filledCount = filledFields.size;
 
       if (updated === content) {
         toast.info("No matching placeholders found to fill.");
@@ -178,13 +231,13 @@ const CoverLetterPreview = ({ content: initialContent = "", id }) => {
           </div>
 
           {/* Action buttons */}
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center">
             <Button
               type="button"
               variant="outline"
               onClick={handleAutoFill}
               disabled={autoFilling}
-              className="bg-white text-black border border-white/25 hover:bg-white/90 hover:text-black"
+              className="border-white/15 bg-transparent text-white hover:bg-white/10 hover:text-white"
               title="Replace [Your Name], [Your Email], etc. with available profile/resume data"
             >
               {autoFilling ? (
@@ -220,7 +273,7 @@ const CoverLetterPreview = ({ content: initialContent = "", id }) => {
                 type="button"
                 onClick={handleSave}
                 disabled={saving}
-                className="bg-white text-black border border-white/25 hover:bg-white/90"
+                className="col-span-2 bg-white text-black border border-white/25 hover:bg-white/90 sm:col-span-1"
               >
                 {saving ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
@@ -233,20 +286,60 @@ const CoverLetterPreview = ({ content: initialContent = "", id }) => {
           </div>
         </div>
 
-        {/* Markdown Editor / Preview with line-break preservation */}
-        <MDEditor
-          value={content}
-          onChange={(val) => setContent(val ?? "")}
-          preview={isEditing ? "edit" : "preview"}
-          height={960}
-          visibleDragbar={false}
-          previewOptions={{
-            style: {
-              whiteSpace: "pre-line",
-            },
-            rehypePlugins: [[rehypeSanitize]],
-          }}
-        />
+        {/* Unresolved placeholder hint */}
+        {unresolvedPlaceholders.length > 0 && (
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-500/20 bg-amber-500/10 px-4 py-2.5 text-xs text-amber-200">
+            <div className="flex min-w-0 items-start gap-2">
+              <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-400" />
+              <p className="min-w-0 break-words leading-snug">
+                <span className="font-medium text-amber-100">
+                  {unresolvedPlaceholders.length}{" "}
+                  {unresolvedPlaceholders.length === 1 ? "placeholder" : "placeholders"} still to fill:
+                </span>{" "}
+                {unresolvedPlaceholders.join(", ")}
+              </p>
+            </div>
+            {!isEditing && (
+              <button
+                type="button"
+                onClick={() => setIsEditing(true)}
+                className="shrink-0 cursor-pointer font-medium text-amber-100 underline-offset-2 hover:underline"
+              >
+                Edit to update
+              </button>
+            )}
+          </div>
+        )}
+
+        {/* Clean read-only Preview (no disabled toolbar / fixed scrollbar) vs MDEditor in Edit mode */}
+        {isEditing ? (
+          <MDEditor
+            value={content}
+            onChange={(val) => setContent(val ?? "")}
+            preview="edit"
+            height={640}
+            visibleDragbar={false}
+            previewOptions={{
+              style: {
+                whiteSpace: "pre-line",
+              },
+              rehypePlugins: [[rehypeSanitize]],
+            }}
+          />
+        ) : (
+          <div className="p-5 sm:p-8">
+            <MDEditor.Markdown
+              source={content}
+              rehypePlugins={[[rehypeSanitize]]}
+              style={{
+                backgroundColor: "transparent",
+                color: "#E4E4E7",
+                whiteSpace: "pre-line",
+              }}
+              className="[overflow-wrap:anywhere] [&_a]:break-all [&_a]:text-sky-300"
+            />
+          </div>
+        )}
       </div>
     </div>
   );

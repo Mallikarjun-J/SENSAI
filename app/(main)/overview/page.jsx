@@ -1,3 +1,4 @@
+import { auth } from "@clerk/nextjs/server";
 import { redirect } from "next/navigation";
 import { getUserOnboardingStatus } from "@/actions/user";
 import { getWorkspaceOverview } from "@/actions/overview";
@@ -9,6 +10,11 @@ export const metadata = {
 };
 
 export default async function OverviewPage() {
+  const { userId } = await auth();
+  if (!userId) {
+    redirect("/sign-in");
+  }
+
   const { isOnboarded } = await getUserOnboardingStatus();
 
   if (!isOnboarded) {

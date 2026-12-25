@@ -163,6 +163,7 @@ export async function getWorkspaceOverview() {
   const [
     resumes,
     analyses,
+    latestDoneAnalysis,
     interviews,
     voiceFeedback,
     assessments,
@@ -173,25 +174,32 @@ export async function getWorkspaceOverview() {
     prisma.resume.findMany({
       where: { userId: user.id },
       orderBy: { updatedAt: "desc" },
+      take: 100,
       select: { id: true, title: true, updatedAt: true, createdAt: true },
     }),
     prisma.resumeAnalysis.findMany({
       where: { userId: user.id },
       orderBy: { updatedAt: "desc" },
+      take: 100,
       select: {
         id: true,
         companyName: true,
         jobTitle: true,
         status: true,
         overallScore: true,
-        feedback: true,
         createdAt: true,
         updatedAt: true,
       },
     }),
+    prisma.resumeAnalysis.findFirst({
+      where: { userId: user.id, status: "DONE" },
+      orderBy: { updatedAt: "desc" },
+      select: { id: true, companyName: true, feedback: true },
+    }),
     prisma.interview.findMany({
       where: { userId: user.id },
       orderBy: { createdAt: "desc" },
+      take: 100,
       select: {
         id: true,
         role: true,
@@ -200,6 +208,7 @@ export async function getWorkspaceOverview() {
         finalized: true,
         createdAt: true,
         feedback: {
+          where: { userId: user.id },
           orderBy: { createdAt: "desc" },
           take: 1,
           select: { id: true, totalScore: true, createdAt: true },
@@ -209,11 +218,13 @@ export async function getWorkspaceOverview() {
     prisma.voiceFeedback.findMany({
       where: { userId: user.id },
       orderBy: { createdAt: "desc" },
+      take: 100,
       select: { totalScore: true, createdAt: true },
     }),
     prisma.assessment.findMany({
       where: { userId: user.id },
       orderBy: { createdAt: "desc" },
+      take: 100,
       select: {
         id: true,
         category: true,
@@ -225,6 +236,7 @@ export async function getWorkspaceOverview() {
     prisma.roadmap.findMany({
       where: { userId: user.id },
       orderBy: { updatedAt: "desc" },
+      take: 100,
       select: {
         id: true,
         title: true,
@@ -238,6 +250,7 @@ export async function getWorkspaceOverview() {
     prisma.coverLetter.findMany({
       where: { userId: user.id },
       orderBy: { updatedAt: "desc" },
+      take: 100,
       select: {
         id: true,
         companyName: true,
@@ -439,7 +452,6 @@ export async function getWorkspaceOverview() {
   // ── Derived "This Week's Plan" (read-only smart next steps) ────────────────
   const plan = [];
 
-  const latestDoneAnalysis = analyses.find((a) => a.status === "DONE");
   if (latestDoneAnalysis) {
     const lowestCat = findLowestAnalysisCategory(latestDoneAnalysis.feedback);
     plan.push({

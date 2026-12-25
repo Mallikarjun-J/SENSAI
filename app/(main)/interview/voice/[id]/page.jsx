@@ -6,9 +6,13 @@ import Agent from "../../_components/agent";
 import DisplayTechIcons from "../../_components/display-tech-icons";
 import { getVoiceInterviewById, getVoiceFeedbackByInterviewId } from "@/actions/interview";
 import prisma from "@/lib/prisma";
+import { isValidId } from "@/lib/validation";
 
 export async function generateMetadata({ params }) {
+  const { userId } = await auth();
+  if (!userId) return { title: "Voice Interview - SensAI" };
   const { id } = await params;
+  if (!isValidId(id)) return { title: "Voice Interview - SensAI" };
   const interview = await getVoiceInterviewById(id);
   return {
     title: interview ? `${interview.role} Interview - SensAI` : "Voice Interview - SensAI",
@@ -20,24 +24,26 @@ export default async function VoiceInterviewSessionPage({ params }) {
 
   const clerkUser = await currentUser();
   if (!clerkUser) redirect("/sign-in");
+  if (!isValidId(id)) redirect("/interview");
 
-  const { userId: clerkUserId } = await auth();
-  const dbUser = await prisma.user.findUnique({ where: { clerkUserId } });
+  const dbUser = await prisma.user.findUnique({
+    where: { clerkUserId: clerkUser.id },
+    select: { id: true, name: true },
+  });
   if (!dbUser) redirect("/onboarding");
 
   const interview = await getVoiceInterviewById(id);
   if (!interview) redirect("/interview");
 
   const feedback = await getVoiceFeedbackByInterviewId({
-    interviewId: id,
-    userId: dbUser.id,
+    interviewId: interview.id,
   });
 
   const userName =
     dbUser.name ||
     clerkUser.fullName ||
     `${clerkUser.firstName ?? clerkUser.first_name ?? ""} ${clerkUser.lastName ?? clerkUser.last_name ?? ""}`.trim() ||
-    clerkUser.emailAddresses[0]?.emailAddress;
+    "Candidate";
 
   return (
     <div className="space-y-8">
@@ -67,14 +73,9 @@ export default async function VoiceInterviewSessionPage({ params }) {
       <Agent
         userName={userName}
         userImageUrl={clerkUser.imageUrl}
-        userId={dbUser.id}
-        interviewId={id}
+        interviewId={interview.id}
         type="interview"
-        questions={interview.questions}
         feedbackId={feedback?.id}
-        role={interview.role}
-        level={interview.level}
-        techstack={interview.techstack}
       />
     </div>
   );

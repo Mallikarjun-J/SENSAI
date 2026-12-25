@@ -1,7 +1,7 @@
 "use client";
 import { Fragment } from "react";
 import NextImage from "next/image";
-import { BulletLines, has, hasText } from "../_templates/shared";
+import { BulletLines, has, hasText, isSafePhotoDataUrl, safeHref, safeMailtoHref, safeTelHref } from "../_templates/shared";
 import { DEFAULT_SECTION_ORDER } from "../_components/SectionOrderForm";
 
 function getInitials(name) {
@@ -37,39 +37,42 @@ export function PhotoTemplate({ data }) {
 
   // ── Sidebar contact items with clickable hrefs ──────────────────────────
   const contactItems = [];
-  if (pi.email?.trim())
-    contactItems.push({ text: pi.email.trim(), href: `mailto:${pi.email.trim()}` });
-  if (pi.phone?.trim())
-    contactItems.push({ text: pi.phone.trim(), href: `tel:${pi.phone.trim()}` });
-  if (pi.location?.trim())
+  const mailHref = safeMailtoHref(pi.email);
+  if (mailHref) contactItems.push({ text: pi.email.trim(), href: mailHref });
+  const telHref = safeTelHref(pi.phone);
+  if (telHref) contactItems.push({ text: pi.phone.trim(), href: telHref });
+  if (typeof pi.location === "string" && pi.location.trim()) {
+    const loc = pi.location.trim();
     contactItems.push({
-      text: pi.location.trim(),
-      href: `https://maps.google.com/?q=${encodeURIComponent(pi.location.trim())}`,
+      text: loc,
+      href: `https://maps.google.com/?q=${encodeURIComponent(loc.slice(0, 200))}`,
     });
-  (Array.isArray(pi.links) ? pi.links : []).forEach(({ label, url }) => {
-    if (label?.trim() && url?.trim())
-      contactItems.push({
-        text: label.trim(),
-        href: /^https?:\/\//i.test(url.trim()) ? url.trim() : `https://${url.trim()}`,
-      });
+  }
+  (Array.isArray(pi.links) ? pi.links : []).forEach((link) => {
+    if (!link) return;
+    const { label, url } = link;
+    const href = typeof label === "string" && label.trim() ? safeHref(url) : null;
+    if (href) {
+      contactItems.push({ text: label.trim(), href });
+    }
   });
 
   // ── Main area sections ────────────────────────────────────────────────────
-  const mainSections = {};
+  const mainSections = new Map();
 
   if (hasText(data.professionalSummary)) {
-    mainSections.summary = (
+    mainSections.set("summary", (
       <div className="break-inside-avoid mb-3">
         <MainLabel>Summary</MainLabel>
         <p className="text-[0.905em] text-[#444] leading-[1.45] text-justify">
           {data.professionalSummary}
         </p>
       </div>
-    );
+    ));
   }
 
   if (has(data.experience)) {
-    mainSections.experience = (
+    mainSections.set("experience", (
       <div className="mb-3">
         <MainLabel>Experience</MainLabel>
         <div className="flex flex-col gap-2.5">
@@ -96,11 +99,11 @@ export function PhotoTemplate({ data }) {
           ))}
         </div>
       </div>
-    );
+    ));
   }
 
   if (has(data.education)) {
-    mainSections.education = (
+    mainSections.set("education", (
       <div className="mb-3">
         <MainLabel>Education</MainLabel>
         <div className="flex flex-col gap-1.5">
@@ -126,20 +129,22 @@ export function PhotoTemplate({ data }) {
           ))}
         </div>
       </div>
-    );
+    ));
   }
 
   if (has(data.projects)) {
-    mainSections.projects = (
+    mainSections.set("projects", (
       <div className="mb-3">
         <MainLabel>Projects</MainLabel>
         <div className="flex flex-col gap-2">
-          {data.projects.map((p, i) => (
+          {data.projects.map((p, i) => {
+            const href = safeHref(p.link);
+            return (
             <div key={i} className="break-inside-avoid">
               <div>
-                {p.link ? (
+                {href ? (
                   <a
-                    href={p.link.startsWith("http") ? p.link : `https://${p.link}`}
+                    href={href}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="font-semibold text-[#111] hover:underline"
@@ -149,9 +154,9 @@ export function PhotoTemplate({ data }) {
                 ) : (
                   <span className="font-semibold text-[#111]">{p.name}</span>
                 )}
-                {p.link && (
+                {href && (
                   <a
-                    href={p.link.startsWith("http") ? p.link : `https://${p.link}`}
+                    href={href}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-0.5 ml-1.5 text-[0.85em] font-normal text-blue-600 hover:underline"
@@ -167,16 +172,17 @@ export function PhotoTemplate({ data }) {
                 <BulletLines text={p.description} className="mt-0.5 text-[#444]" />
               )}
             </div>
-          ))}
+            );
+          })}
         </div>
       </div>
-    );
+    ));
   }
 
   // Custom sections → main area
   (data.customSections ?? []).forEach((cs) => {
-    if (!cs.name?.trim() || !cs.entries?.length) return;
-    mainSections[cs.id] = (
+    if (!cs || !cs.name?.trim() || !cs.entries?.length) return;
+    mainSections.set(cs.id, (
       <div className="mb-3">
         <MainLabel>{cs.name}</MainLabel>
         <div className="flex flex-col gap-2">
@@ -200,7 +206,7 @@ export function PhotoTemplate({ data }) {
           ))}
         </div>
       </div>
-    );
+    ));
   });
 
   // Skills are in sidebar - exclude from main render
@@ -217,7 +223,7 @@ export function PhotoTemplate({ data }) {
       >
         {/* Photo */}
         <div className="text-center mb-3.5">
-          {pi.photo ? (
+          {isSafePhotoDataUrl(pi.photo) ? (
             <NextImage
               src={pi.photo}
               alt={pi.fullName ?? "Profile"}
@@ -297,11 +303,10 @@ export function PhotoTemplate({ data }) {
 
       {/* ══ MAIN AREA ══ */}
       <div className="flex-1 pt-7 pb-7 pr-6 pl-5 bg-white text-[#111] box-border overflow-hidden">
-        {mainOrder.map((key) =>
-          mainSections[key]
-            ? <Fragment key={key}>{mainSections[key]}</Fragment>
-            : null
-        )}
+        {mainOrder.map((key) => {
+          const el = mainSections.get(key);
+          return el ? <Fragment key={key}>{el}</Fragment> : null;
+        })}
       </div>
     </div>
   );

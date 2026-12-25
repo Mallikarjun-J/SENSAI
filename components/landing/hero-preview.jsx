@@ -335,9 +335,9 @@ export default function HeroPreview() {
 
                   {/* Table Header (Desktop sm+) */}
                   <div className="hidden grid-cols-12 gap-3 border-b border-neutral-100 bg-[#FAFAFB] px-5 py-2.5 text-[10px] font-semibold uppercase tracking-wider text-neutral-400 sm:grid">
-                    <span className="col-span-5">Session / Item</span>
+                    <span className="col-span-4">Session / Item</span>
                     <span className="col-span-3">Module</span>
-                    <span className="col-span-2">Status</span>
+                    <span className="col-span-3">Status</span>
                     <span className="col-span-2 text-right">Updated</span>
                   </div>
 
@@ -356,7 +356,7 @@ export default function HeroPreview() {
                           }}
                           className="grid grid-cols-1 items-center gap-2 px-4 py-3.5 sm:grid-cols-12 sm:gap-3 sm:px-5"
                         >
-                          <div className="flex min-w-0 items-center gap-3 sm:col-span-5">
+                          <div className="flex min-w-0 items-center gap-3 sm:col-span-4">
                             <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-neutral-200 bg-[#F7F8FA] text-neutral-700">
                               <RowIcon className="h-4 w-4" />
                             </span>
@@ -374,9 +374,9 @@ export default function HeroPreview() {
                             {row.module}
                           </span>
 
-                          <div className="sm:col-span-2">
+                          <div className="sm:col-span-3">
                             <span
-                              className={`inline-flex rounded-md border px-2 py-0.5 text-[10px] font-semibold ${
+                              className={`inline-flex whitespace-nowrap rounded-md border px-2 py-0.5 text-[10px] font-semibold ${
                                 STATUS_BADGE_STYLES[row.tone]
                               }`}
                             >
@@ -410,7 +410,7 @@ export default function HeroPreview() {
                       Sessions completed over the last 10 weeks
                     </p>
 
-                    <div className="mt-4 grid grid-cols-10 gap-1.5" aria-hidden>
+                    <div className="mt-4 grid max-w-[300px] grid-cols-10 gap-1.5 sm:max-w-[340px] xl:max-w-none" aria-hidden>
                       {HEATMAP_WEEKS.map((week, wi) => (
                         <div key={wi} className="grid gap-1.5">
                           {week.map((level, di) => (

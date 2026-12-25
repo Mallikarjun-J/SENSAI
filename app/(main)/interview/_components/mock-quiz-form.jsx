@@ -96,8 +96,8 @@ export default function MockQuizForm({
 
   return (
     <div className="w-full flex items-start justify-center px-0 py-2">
-      <div className="w-full max-w-4xl lg:max-w-5xl">
-        <div className="rounded-xl border border-white/20 bg-card text-card-foreground shadow-sm">
+      <div className="w-full max-w-4xl">
+        <div className="rounded-xl border border-white/50 bg-[#0A0A0A] text-white shadow-sm">
           <form onSubmit={handleSubmit} className="p-5 sm:p-8 md:p-10 flex flex-col gap-6 sm:gap-7">
 
             {/* Subject / Topic */}
@@ -321,7 +321,7 @@ export default function MockQuizForm({
             <Button
               type="submit"
               disabled={loading}
-              className="w-full min-h-12 font-bold text-base cursor-pointer"
+              className="w-full min-h-12 rounded-md bg-white text-black hover:bg-white/90 font-semibold text-base cursor-pointer"
             >
               {loading ? (
                 <>

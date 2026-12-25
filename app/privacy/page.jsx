@@ -26,17 +26,24 @@ const SECTIONS = [
   {
     title: "3. Third-Party Services & Infrastructure",
     items: [
-      "Clerk handles sign-in, authentication sessions, and account deletion.",
+      "Clerk handles sign-in, authentication sessions, cookies, and account deletion; Cloudflare Turnstile may run during authentication to block automated abuse.",
       "UploadThing stores uploaded PDF resumes used for ATS resume analysis.",
-      "PostgreSQL and Upstash Redis store structured workspace records, temporary AI response caches, and rate-limit counters.",
-      "AI & Voice providers (Google Gemini, OpenAI, LiveKit, Deepgram, and Cartesia) process prompts, uploaded PDFs, and real-time audio streams solely to deliver requested features.",
+      "PostgreSQL and Upstash Redis store structured workspace records, temporary AI response caches, mock quiz answer sessions, and rate-limit counters (including Upstash Ratelimit usage analytics).",
+      "Resend delivers messages submitted through the public Contact form.",
+      "Inngest runs scheduled background jobs to refresh weekly industry insight benchmarks.",
+      "AI & Voice providers (Google Gemini, OpenAI, LiveKit, Deepgram, and Cartesia) process prompts, uploaded PDFs, and real-time audio streams solely to deliver requested features. Each provider handles submitted payloads under its own API terms and privacy policies; please do not submit sensitive government IDs, payment details, or confidential employer secrets.",
+      "Google Fonts, jsDelivr CDN, YouTube thumbnail hosts (img.youtube.com, i.ytimg.com), and randomuser.me serve optional resume typography, technology stack icons, career roadmap video thumbnails, and sample landing-page testimonial avatars.",
+      "Vercel Analytics collects aggregated page-view and performance metrics in production; query strings and URL fragments are stripped before transmission and /sign-in and /sign-up routes are excluded.",
     ],
   },
   {
-    title: "4. Your Controls & Data Deletion",
+    title: "4. Cookies, Retention & Your Rights",
     items: [
-      "You can delete individual resumes, resume analyses (removing associated UploadThing files), cover letters, assessments, voice interviews, and roadmaps at any time.",
-      "You can permanently delete your entire SensAI account, database records, uploaded PDFs, and Clerk profile directly from Dashboard → Edit Profile → Delete Account.",
+      "Essential session cookies set by Clerk keep you signed in and protect account actions.",
+      "Account and workspace records are retained by the SensAI operator while your account remains active or until you delete them. Temporary Redis caches, quiz grading records, and rate-limit counters expire automatically, and Contact form inquiries are kept only as long as needed to respond.",
+      "You can delete individual resumes, resume analyses (removing associated UploadThing files), cover letters, assessments, voice interviews, and roadmaps at any time, or permanently delete your entire account via Dashboard → Edit Profile → Delete Account.",
+      "SensAI is intended for users aged 13 or older (or the minimum age of digital consent in your jurisdiction). We do not knowingly collect personal information from children below that age.",
+      "To ask privacy questions, request assistance with your data, or report an issue, contact the SensAI operator through the Contact form on the home page.",
     ],
   },
 ];

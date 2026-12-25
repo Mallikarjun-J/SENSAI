@@ -9,14 +9,14 @@ export default async function CoverLetterPage() {
 
   return (
     <div>
-      <div className="flex flex-col md:flex-row gap-2 items-center justify-between mb-5">
+      <div className="mb-5 flex flex-col items-start justify-between gap-3 md:flex-row md:items-center">
         <h1 className="text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-bold gradient-title">My Cover Letters</h1>
-        <Link href="/ai-cover-letter/new">
-          <Button>
-            <Plus className="h-4 w-4 mr-2" />
+        <Button asChild>
+          <Link href="/ai-cover-letter/new">
+            <Plus className="h-4 w-4" />
             Create New
-          </Button>
-        </Link>
+          </Link>
+        </Button>
       </div>
 
       <CoverLetterList coverLetters={coverLetters} />

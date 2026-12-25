@@ -1,6 +1,6 @@
 "use client";
 import { Fragment } from "react";
-import { BulletLines, ContactLine, has, hasText } from "../_templates/shared";
+import { BulletLines, ContactLine, has, hasText, safeHref } from "../_templates/shared";
 import { DEFAULT_SECTION_ORDER } from "../_components/SectionOrderForm";
 
 /** Classic section header - bold ALL CAPS label with a thick accent bottom border */
@@ -23,45 +23,14 @@ export function ClassicTemplate({ data }) {
   const order = data.sectionOrder?.length ? data.sectionOrder : DEFAULT_SECTION_ORDER;
   const hidden = new Set(data.hiddenSections ?? []);
 
-  const customMap = {};
-  (data.customSections ?? []).forEach((cs) => {
-    if (!cs.name?.trim() || !cs.entries?.length) return;
-    customMap[cs.id] = (
-      <ClassicSection label={cs.name} key={cs.id}>
-        <div className="space-y-2">
-          {cs.entries.map((entry) => (
-            <div key={entry.id} className="break-inside-avoid">
-              <div className="flex items-baseline justify-between gap-4">
-                <div>
-                  <span className="font-bold">{entry.title}</span>
-                  {entry.subtitle && (
-                    <span className="text-gray-600"> · <em>{entry.subtitle}</em></span>
-                  )}
-                </div>
-                {entry.date && (
-                  <div className="text-[0.81em] text-gray-500 whitespace-nowrap shrink-0">
-                    {entry.date}
-                  </div>
-                )}
-              </div>
-              {hasText(entry.description) && (
-                <p className="text-[0.905em] text-gray-700 mt-0.5">{entry.description}</p>
-              )}
-            </div>
-          ))}
-        </div>
-      </ClassicSection>
-    );
-  });
-
-  const sections = {
-    summary: hasText(data.professionalSummary) ? (
+  const sections = new Map([
+    ["summary", hasText(data.professionalSummary) ? (
       <ClassicSection label="Profile Summary">
         <p className="text-justify leading-relaxed">{data.professionalSummary}</p>
       </ClassicSection>
-    ) : null,
+    ) : null],
 
-    experience: has(data.experience) ? (
+    ["experience", has(data.experience) ? (
       <ClassicSection label="Professional Experience">
         <div className="space-y-2.5">
           {data.experience.map((e, i) => (
@@ -85,9 +54,9 @@ export function ClassicTemplate({ data }) {
           ))}
         </div>
       </ClassicSection>
-    ) : null,
+    ) : null],
 
-    education: has(data.education) ? (
+    ["education", has(data.education) ? (
       <ClassicSection label="Education">
         <div className="space-y-1.5">
           {data.education.map((e, i) => (
@@ -112,17 +81,19 @@ export function ClassicTemplate({ data }) {
           ))}
         </div>
       </ClassicSection>
-    ) : null,
+    ) : null],
 
-    projects: has(data.projects) ? (
+    ["projects", has(data.projects) ? (
       <ClassicSection label="Projects">
         <div className="space-y-1.5">
-          {data.projects.map((p, i) => (
+          {data.projects.map((p, i) => {
+            const href = safeHref(p.link);
+            return (
             <div key={i} className="break-inside-avoid">
               <div>
-                {p.link ? (
+                {href ? (
                   <a
-                    href={p.link.startsWith("http") ? p.link : `https://${p.link}`}
+                    href={href}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="font-bold hover:underline"
@@ -132,9 +103,9 @@ export function ClassicTemplate({ data }) {
                 ) : (
                   <span className="font-bold">{p.name}</span>
                 )}
-                {p.link && (
+                {href && (
                   <a
-                    href={p.link.startsWith("http") ? p.link : `https://${p.link}`}
+                    href={href}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-0.5 ml-1.5 text-[0.85em] font-normal text-blue-600 hover:underline"
@@ -150,12 +121,13 @@ export function ClassicTemplate({ data }) {
                 <BulletLines text={p.description} className="mt-0.5" />
               )}
             </div>
-          ))}
+            );
+          })}
         </div>
       </ClassicSection>
-    ) : null,
+    ) : null],
 
-    skills: has(data.skills) ? (
+    ["skills", has(data.skills) ? (
       <ClassicSection label="Technical Skills">
         <div className="mt-1 space-y-1 text-[0.905em]">
           {data.skills.map((skill, i) => {
@@ -171,10 +143,38 @@ export function ClassicTemplate({ data }) {
           })}
         </div>
       </ClassicSection>
-    ) : null,
+    ) : null],
+  ]);
 
-    ...customMap,
-  };
+  (data.customSections ?? []).forEach((cs) => {
+    if (!cs || !cs.name?.trim() || !cs.entries?.length) return;
+    sections.set(cs.id, (
+      <ClassicSection label={cs.name} key={cs.id}>
+        <div className="space-y-2">
+          {cs.entries.map((entry) => (
+            <div key={entry.id} className="break-inside-avoid">
+              <div className="flex items-baseline justify-between gap-4">
+                <div>
+                  <span className="font-bold">{entry.title}</span>
+                  {entry.subtitle && (
+                    <span className="text-gray-600"> · <em>{entry.subtitle}</em></span>
+                  )}
+                </div>
+                {entry.date && (
+                  <div className="text-[0.81em] text-gray-500 whitespace-nowrap shrink-0">
+                    {entry.date}
+                  </div>
+                )}
+              </div>
+              {hasText(entry.description) && (
+                <p className="text-[0.905em] text-gray-700 mt-0.5">{entry.description}</p>
+              )}
+            </div>
+          ))}
+        </div>
+      </ClassicSection>
+    ));
+  });
 
   return (
     <div className="text-gray-900">
@@ -206,9 +206,10 @@ export function ClassicTemplate({ data }) {
       <div>
         {order
           .filter((key) => !hidden.has(key))
-          .map((key) =>
-            sections[key] ? <Fragment key={key}>{sections[key]}</Fragment> : null
-          )}
+          .map((key) => {
+            const el = sections.get(key);
+            return el ? <Fragment key={key}>{el}</Fragment> : null;
+          })}
       </div>
     </div>
   );

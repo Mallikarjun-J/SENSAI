@@ -6,7 +6,9 @@ import { formatDistanceToNow } from "date-fns";
 import {
   ArrowUpRight,
   Calendar,
+  ChevronDown,
   ChevronRight,
+  ChevronUp,
   ClipboardList,
   Command,
   FileSearch,
@@ -241,7 +243,7 @@ export default function OverviewView({ data }) {
       {/* ── Plain Open Header (matches other app pages) ─────────────────────── */}
       <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div className="min-w-0">
-          <h1 className="text-balance text-3xl font-bold leading-tight gradient-title sm:text-4xl md:text-5xl">
+          <h1 className="text-balance text-3xl font-bold leading-tight gradient-title sm:text-4xl md:text-5xl lg:text-6xl">
             Welcome back, {user.firstName}
           </h1>
           <p className="mt-2 text-sm text-muted-foreground sm:text-base">
@@ -310,7 +312,7 @@ export default function OverviewView({ data }) {
 
       {/* ── Overview KPI Cards (matches Industry Insights & Interview) ──────── */}
       <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 sm:gap-4 lg:grid-cols-4">
-        <Card className="min-w-0 border border-white/20">
+        <Card className="min-w-0 border border-white/50">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-bold sm:text-base">
               Active Resumes
@@ -321,7 +323,7 @@ export default function OverviewView({ data }) {
             <div className="text-xl font-bold sm:text-2xl">
               {kpis.activeResumes}
             </div>
-            <p className="truncate text-xs text-muted-foreground">
+            <p suppressHydrationWarning className="truncate text-xs text-muted-foreground">
               {kpis.latestResumeUpdatedIso
                 ? `Updated ${formatRelative(kpis.latestResumeUpdatedIso)}`
                 : "Start your first draft"}
@@ -329,7 +331,7 @@ export default function OverviewView({ data }) {
           </CardContent>
         </Card>
 
-        <Card className="min-w-0 border border-white/20">
+        <Card className="min-w-0 border border-white/50">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-bold sm:text-base">
               Practice Sessions
@@ -348,7 +350,7 @@ export default function OverviewView({ data }) {
           </CardContent>
         </Card>
 
-        <Card className="min-w-0 border border-white/20">
+        <Card className="min-w-0 border border-white/50">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-bold sm:text-base">
               Avg. Readiness
@@ -367,7 +369,7 @@ export default function OverviewView({ data }) {
           </CardContent>
         </Card>
 
-        <Card className="min-w-0 border border-white/20">
+        <Card className="min-w-0 border border-white/50">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-bold sm:text-base">
               Roadmap Progress
@@ -386,9 +388,9 @@ export default function OverviewView({ data }) {
       </div>
 
       {/* ── Main 2-Column Workspace Grid ────────────────────────────────────── */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-start">
         {/* Left: Recent Workspace Activity (8 cols) */}
-        <Card className="min-w-0 border-white/10 lg:col-span-8">
+        <Card className="min-w-0 border border-white/50 lg:col-span-8">
           <CardHeader className="gap-1.5">
             <CardTitle className="text-base font-bold">
               Recent Workspace Activity
@@ -406,7 +408,11 @@ export default function OverviewView({ data }) {
                   className="border-white/20 cursor-pointer"
                 >
                   <span>{showAllActivity ? "Show less" : `View all (${totalMatching})`}</span>
-                  <ArrowUpRight className="h-3.5 w-3.5" />
+                  {showAllActivity ? (
+                    <ChevronUp className="h-3.5 w-3.5" />
+                  ) : (
+                    <ChevronDown className="h-3.5 w-3.5" />
+                  )}
                 </Button>
               </CardAction>
             )}
@@ -464,69 +470,119 @@ export default function OverviewView({ data }) {
                 )}
               </div>
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[540px] border-collapse text-left">
-                  <thead>
-                    <tr className="border-b border-white/10 text-xs font-medium text-muted-foreground">
-                      <th className="pb-3 pr-4 font-medium">Session / Item</th>
-                      <th className="pb-3 px-3 font-medium">Module</th>
-                      <th className="pb-3 px-3 font-medium">Status</th>
-                      <th className="pb-3 pl-3 text-right font-medium">Updated</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-white/10">
-                    {filteredActivity.map((item) => {
-                      const Icon = getModuleIcon(item.module);
-                      const badgeClass =
-                        STATUS_BADGE_CLASSES[item.statusTone] ||
-                        STATUS_BADGE_CLASSES.neutral;
-                      return (
-                        <tr
-                          key={item.key}
-                          className="group transition-colors hover:bg-white/[0.04]"
-                        >
-                          <td className="py-3.5 pr-4">
-                            <Link
-                              href={item.href}
-                              className="flex min-w-0 items-center gap-3"
-                            >
-                              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-white/[0.05] text-muted-foreground transition-colors group-hover:border-white/25 group-hover:text-foreground">
-                                <Icon className="h-4 w-4" />
+              <>
+                {/* Mobile stacked list (zero horizontal clipping at 375px) */}
+                <div className="divide-y divide-white/10 sm:hidden">
+                  {filteredActivity.map((item) => {
+                    const Icon = getModuleIcon(item.module);
+                    const badgeClass =
+                      STATUS_BADGE_CLASSES[item.statusTone] ||
+                      STATUS_BADGE_CLASSES.neutral;
+                    return (
+                      <Link
+                        key={item.key}
+                        href={item.href}
+                        className="group block py-3.5 transition-colors hover:bg-white/[0.04]"
+                      >
+                        <div className="flex min-w-0 items-start gap-3">
+                          <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-white/[0.05] text-muted-foreground transition-colors group-hover:border-white/25 group-hover:text-foreground">
+                            <Icon className="h-4 w-4" />
+                          </span>
+                          <div className="min-w-0 flex-1 space-y-2">
+                            <div className="min-w-0">
+                              <p className="truncate text-sm font-medium text-foreground">
+                                {item.title}
+                              </p>
+                              <p className="truncate text-xs text-muted-foreground">
+                                {item.subtitle}
+                              </p>
+                            </div>
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <Badge variant="outline" className={`rounded-md ${badgeClass}`}>
+                                {item.status}
+                              </Badge>
+                              <span className="text-xs text-muted-foreground">
+                                {item.module} ·{" "}
+                                <span suppressHydrationWarning>
+                                  {formatRelative(item.updatedAtIso)}
+                                </span>
                               </span>
-                              <div className="min-w-0">
-                                <p className="truncate text-sm font-medium text-foreground">
-                                  {item.title}
-                                </p>
-                                <p className="truncate text-xs text-muted-foreground">
-                                  {item.subtitle}
-                                </p>
-                              </div>
-                            </Link>
-                          </td>
-                          <td className="whitespace-nowrap px-3 py-3.5 text-sm text-muted-foreground">
-                            {item.module}
-                          </td>
-                          <td className="whitespace-nowrap px-3 py-3.5">
-                            <Badge variant="outline" className={`rounded-md ${badgeClass}`}>
-                              {item.status}
-                            </Badge>
-                          </td>
-                          <td className="whitespace-nowrap pl-3 py-3.5 text-right text-xs text-muted-foreground">
-                            {formatRelative(item.updatedAtIso)}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
+                            </div>
+                          </div>
+                        </div>
+                      </Link>
+                    );
+                  })}
+                </div>
+
+                {/* Tablet & desktop fixed-layout table (no overflow on View all) */}
+                <div className="hidden overflow-x-auto sm:block">
+                  <table className="w-full table-fixed border-collapse text-left">
+                    <thead>
+                      <tr className="border-b border-white/10 text-xs font-medium text-muted-foreground">
+                        <th className="w-[42%] pb-3 pr-3 font-medium">Session / Item</th>
+                        <th className="w-[20%] px-2.5 pb-3 font-medium">Module</th>
+                        <th className="w-[19%] px-2.5 pb-3 font-medium">Status</th>
+                        <th className="w-[19%] pb-3 pl-2.5 text-right font-medium">Updated</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-white/10">
+                      {filteredActivity.map((item) => {
+                        const Icon = getModuleIcon(item.module);
+                        const badgeClass =
+                          STATUS_BADGE_CLASSES[item.statusTone] ||
+                          STATUS_BADGE_CLASSES.neutral;
+                        return (
+                          <tr
+                            key={item.key}
+                            className="group transition-colors hover:bg-white/[0.04]"
+                          >
+                            <td className="min-w-0 py-3.5 pr-3">
+                              <Link
+                                href={item.href}
+                                className="flex min-w-0 items-center gap-3"
+                              >
+                                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-white/[0.05] text-muted-foreground transition-colors group-hover:border-white/25 group-hover:text-foreground">
+                                  <Icon className="h-4 w-4" />
+                                </span>
+                                <div className="min-w-0">
+                                  <p className="truncate text-sm font-medium text-foreground">
+                                    {item.title}
+                                  </p>
+                                  <p className="truncate text-xs text-muted-foreground">
+                                    {item.subtitle}
+                                  </p>
+                                </div>
+                              </Link>
+                            </td>
+                            <td className="truncate px-2.5 py-3.5 text-sm text-muted-foreground">
+                              {item.module}
+                            </td>
+                            <td className="whitespace-nowrap px-2.5 py-3.5">
+                              <Badge variant="outline" className={`rounded-md ${badgeClass}`}>
+                                {item.status}
+                              </Badge>
+                            </td>
+                            <td
+                              suppressHydrationWarning
+                              className="truncate py-3.5 pl-2.5 text-right text-xs text-muted-foreground"
+                            >
+                              {formatRelative(item.updatedAtIso)}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </>
             )}
           </CardContent>
         </Card>
 
         {/* Right: Prep Consistency Heatmap + This Week's Focus (4 cols) */}
         <div className="space-y-4 lg:col-span-4">
-          <Card className="border-white/10">
+          <Card className="border border-white/50">
             <CardHeader className="gap-1.5">
               <CardTitle className="text-base font-bold">Prep Consistency</CardTitle>
               <CardDescription>Activity over the last 10 weeks</CardDescription>
@@ -537,7 +593,7 @@ export default function OverviewView({ data }) {
               </CardAction>
             </CardHeader>
             <CardContent className="space-y-3">
-              <div className="grid grid-cols-10 gap-1.5">
+              <div className="grid max-w-[320px] grid-cols-10 gap-1.5 sm:max-w-[360px] lg:max-w-none">
                 {heatmapColumns.map((week, wIdx) => (
                   <div key={wIdx} className="grid grid-rows-7 gap-1.5">
                     {week.map((day) => (
@@ -571,7 +627,7 @@ export default function OverviewView({ data }) {
             </CardContent>
           </Card>
 
-          <Card className="border-white/10">
+          <Card className="border border-white/50">
             <CardHeader className="gap-1.5">
               <CardTitle className="text-base font-bold">
                 This Week&apos;s Focus

@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Loader2, Map, ArrowRight, User, X } from "lucide-react";
+import AIProcessingState from "@/components/ai-processing-state";
 
 const SUGGESTIONS = [
   "Full Stack Developer",
@@ -77,7 +78,7 @@ export default function CreateRoadmapForm({ suggestedCareer = "", userSkills = [
   return (
     <div className="w-full max-w-2xl mx-auto">
       {/* Unified form card with integrated profile context header */}
-      <div className="rounded-2xl border border-white/10 bg-gradient-to-b from-[#1A1C20] to-[#08090D] overflow-hidden">
+      <div className="rounded-xl border border-white/50 bg-[#0A0A0A] text-white shadow-sm overflow-hidden">
         {hasProfile && (
           <div className="border-b border-white/10 bg-white/[0.03] px-6 sm:px-8 py-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -145,7 +146,7 @@ export default function CreateRoadmapForm({ suggestedCareer = "", userSkills = [
                 onChange={(e) => setCareer(e.target.value)}
                 placeholder="e.g. Full Stack Developer"
                 disabled={loading}
-                className="w-full rounded-xl bg-white/5 border border-white/10 focus:border-white/30 outline-none px-4 py-3.5 pr-10 text-white text-sm placeholder:text-muted-foreground transition-colors disabled:opacity-50"
+                className="h-11 w-full rounded-md bg-white/5 border border-white/10 focus:border-primary/50 outline-none px-4 pr-10 text-white text-sm placeholder:text-muted-foreground transition-colors disabled:opacity-50"
                 autoComplete="off"
                 autoFocus
               />
@@ -153,6 +154,7 @@ export default function CreateRoadmapForm({ suggestedCareer = "", userSkills = [
                 <button
                   type="button"
                   onClick={() => setCareer("")}
+                  aria-label="Clear target career role"
                   className="absolute right-3 top-1/2 -translate-y-1/2 text-white/30 hover:text-white/60 transition-colors"
                 >
                   <X className="h-4 w-4" />
@@ -194,17 +196,28 @@ export default function CreateRoadmapForm({ suggestedCareer = "", userSkills = [
 
           {/* Loading status */}
           {loading && stepLabel && (
-            <div className="flex items-center gap-3 px-4 py-3 rounded-xl border border-white/15 bg-white/[0.05]">
-              <Loader2 className="h-4 w-4 animate-spin flex-shrink-0 text-white" />
-              <p className="text-sm text-white">{stepLabel}</p>
-            </div>
+            <AIProcessingState
+              title="Building your roadmap"
+              steps={[
+                "Analyzing your profile & career goal",
+                "Structuring learning phases",
+                "Mapping step dependencies & resources",
+                "Saving roadmap to your workspace",
+              ]}
+              activeStep={step === "saving" ? 3 : undefined}
+              estimate="Usually takes 20–30 seconds"
+              compact
+              stepIntervalMs={5000}
+            />
           )}
+
+          <div className="border-t border-white/10" />
 
           <Button
             id="generate-roadmap-submit"
             type="submit"
             disabled={loading}
-            className="w-full min-h-12 rounded-xl font-bold text-base gap-2"
+            className="w-full min-h-12 rounded-md bg-white text-black hover:bg-white/90 font-semibold text-base gap-2 cursor-pointer"
           >
             {loading ? (
               <><Loader2 className="h-4 w-4 animate-spin" />Building Roadmap…</>

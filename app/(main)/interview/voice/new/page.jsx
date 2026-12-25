@@ -54,7 +54,7 @@ export default async function VoiceInterviewSetupPage() {
       <div className="flex flex-col gap-4">
         <BackButton href="/interview/voice" label="Back to Voice Interviews" />
         <div>
-          <h1 className="text-4xl font-bold gradient-title">New Voice Interview</h1>
+          <h1 className="text-3xl sm:text-4xl md:text-5xl font-bold gradient-title">New Voice Interview</h1>
           <p className="text-muted-foreground">
             Configure your session and let AI generate personalised questions for you.
           </p>
@@ -62,8 +62,7 @@ export default async function VoiceInterviewSetupPage() {
       </div>
 
       <VoiceInterviewForm
-        userId={clerkUser.id}
-        userName={`${clerkUser.firstName ?? ""} ${clerkUser.lastName ?? ""}`.trim() || clerkUser.emailAddresses[0]?.emailAddress}
+        userName={`${clerkUser.firstName ?? ""} ${clerkUser.lastName ?? ""}`.trim() || "Candidate"}
         defaultLevel={defaultLevel}
         resumes={resumes.map((r) => ({ id: r.id, title: r.title, updatedAt: r.updatedAt.toISOString() }))}
       />

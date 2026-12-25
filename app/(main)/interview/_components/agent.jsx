@@ -4,11 +4,11 @@ import Image from "next/image";
 import { cn } from "@/lib/utils";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { Room, RoomEvent, Track } from "livekit-client";
+import { Room, RoomEvent, Track, ParticipantKind } from "livekit-client";
 import { motion } from "framer-motion";
-import { interviewerPromptTemplate } from "@/constants/interview";
 import { createVoiceFeedback } from "@/actions/interview";
-import { Mic, MicOff, PhoneOff, Phone, Loader2, VideoOff } from "lucide-react";
+import { Mic, MicOff, PhoneOff, Phone, Loader2, Video, VideoOff } from "lucide-react";
+import AIProcessingState from "@/components/ai-processing-state";
 
 const CallStatus = {
   INACTIVE:   "INACTIVE",
@@ -113,26 +113,34 @@ function VoiceOrb({ connecting, compact = false, speaking = false }) {
   );
 }
 
+const MAX_PROCESSED_SEGMENTS = 500;
+const MAX_TRANSCRIPT_CHARS = 4000;
+const MAX_TRANSCRIPT_STREAM_BYTES = 16384;
+const MAX_DATA_PACKET_BYTES = 8192;
+const TRANSCRIPTION_TOPIC = "lk.transcription";
+
 const Agent = ({
   userName,
   userImageUrl,
-  userId,
   interviewId,
   feedbackId,
   type,
-  questions,
-  role,
-  level,
-  techstack,
 }) => {
   const router = useRouter();
   const roomRef                 = useRef(null);
   const remoteAudioContainerRef = useRef(null);
   const processedSegmentIdsRef  = useRef(new Set());
+  const attachedTrackSidsRef    = useRef(new Set());
   const videoRef                = useRef(null);   // <video> for webcam
   const cameraStreamRef         = useRef(null);   // MediaStream for cleanup
   const roomNameRef             = useRef(null);   // Active LiveKit room name for deletion
-  const submittedRef            = useRef(false);  // Guard against double feedback submission
+  const submittedRef            = useRef(false);  // Guard against double feedback submission / redirect
+  const callGenRef              = useRef(0);      // Cancels stale async call startups
+  const cameraGenRef            = useRef(0);      // Cancels stale async camera requests
+  const cleaningUpRef           = useRef(false);  // Prevents re-entrant room cleanup
+  const startingRef             = useRef(false);  // Synchronous guard for handleCall
+  const muteInFlightRef         = useRef(false);  // Prevents overlapping toggleMute calls
+  const cameraInFlightRef       = useRef(false);  // Prevents overlapping toggleCamera calls
 
   const [isSpeaking,         setIsSpeaking]         = useState(false);
   const [callStatus,         setCallStatus]         = useState(CallStatus.INACTIVE);
@@ -142,24 +150,59 @@ const Agent = ({
   const [liveText,           setLiveText]           = useState("");
   const [isGeneratingReport, setIsGeneratingReport] = useState(false);
   const [reportStep,         setReportStep]         = useState(0);
+  const [reportError,        setReportError]        = useState("");
 
-  /* ── Camera: start immediately on mount ─────────────────────────────── */
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      try {
-        const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
-        if (cancelled) { stream.getTracks().forEach((t) => t.stop()); return; }
-        cameraStreamRef.current = stream;
-        if (videoRef.current) videoRef.current.srcObject = stream;
-        setCameraOn(true);
-      } catch {
-        setCameraOn(false);
+  /* ── Camera helpers: strictly opt-in via camera toggle ────────────────── */
+  const stopCamera = () => {
+    cameraGenRef.current += 1;
+    cameraStreamRef.current?.getTracks().forEach((t) => t.stop());
+    cameraStreamRef.current = null;
+    if (videoRef.current) videoRef.current.srcObject = null;
+    setCameraOn(false);
+  };
+
+  const startCamera = async () => {
+    if (cameraStreamRef.current) {
+      setCameraOn(true);
+      return;
+    }
+    const gen = ++cameraGenRef.current;
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+      if (cameraGenRef.current !== gen) {
+        stream.getTracks().forEach((t) => t.stop());
+        return;
       }
-    })();
+      cameraStreamRef.current = stream;
+      if (videoRef.current) videoRef.current.srcObject = stream;
+      setCameraOn(true);
+    } catch {
+      if (cameraGenRef.current === gen) setCameraOn(false);
+    }
+  };
+
+  const toggleCamera = async () => {
+    if (cameraInFlightRef.current) return;
+    cameraInFlightRef.current = true;
+    try {
+      if (cameraOn) {
+        stopCamera();
+      } else {
+        await startCamera();
+      }
+    } catch {
+      if (!cameraStreamRef.current) setCameraOn(false);
+    } finally {
+      cameraInFlightRef.current = false;
+    }
+  };
+
+  useEffect(() => {
     return () => {
-      cancelled = true;
+      callGenRef.current += 1;
+      cameraGenRef.current += 1;
       cameraStreamRef.current?.getTracks().forEach((t) => t.stop());
+      cameraStreamRef.current = null;
     };
   }, []);
 
@@ -181,19 +224,83 @@ const Agent = ({
   }, [cameraOn]);
 
   /* ── Transcript helpers ─────────────────────────────────────────────── */
+  const trackSegmentId = (id) => {
+    const seen = processedSegmentIdsRef.current;
+    if (seen.has(id)) return false;
+    if (seen.size >= MAX_PROCESSED_SEGMENTS) {
+      const oldest = seen.values().next().value;
+      if (oldest !== undefined) seen.delete(oldest);
+    }
+    seen.add(id);
+    return true;
+  };
+
   const appendTranscriptMessage = (role, content) => {
-    const cleaned = content.trim();
+    const cleaned = String(content ?? "").trim().slice(0, MAX_TRANSCRIPT_CHARS);
     if (!cleaned) return;
     setMessages((prev) => {
+      if (prev.length >= 200) return prev;
       const last = prev[prev.length - 1];
       if (last && last.role === role && last.content === cleaned) return prev;
       return [...prev, { role, content: cleaned }];
     });
   };
 
+  const isAgentParticipant = (participant) =>
+    Boolean(participant && participant.kind === ParticipantKind.AGENT);
+
   const inferRoleFromParticipant = (room, participant) => {
-    if (!participant) return "assistant";
-    return participant.identity === room.localParticipant.identity ? "user" : "assistant";
+    if (!participant) return null;
+    if (participant.identity === room.localParticipant.identity) return "user";
+    if (isAgentParticipant(participant)) return "assistant";
+    return null;
+  };
+
+  const requestEndRoom = (name) => {
+    if (!name) return;
+    try {
+      fetch("/api/livekit/end-room", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ roomName: name }),
+        keepalive: true, // Guarantees execution even during tab close or page navigation
+      }).catch(() => {});
+    } catch {}
+  };
+
+  const teardownRoomInstance = (targetRoom) => {
+    if (!targetRoom) return;
+    try {
+      if (typeof targetRoom.unregisterTextStreamHandler === "function") {
+        try {
+          targetRoom.unregisterTextStreamHandler(TRANSCRIPTION_TOPIC);
+        } catch {}
+      }
+      targetRoom.localParticipant?.trackPublications?.forEach((pub) => {
+        try {
+          pub.track?.stop();
+        } catch {}
+      });
+      targetRoom.removeAllListeners();
+      Promise.resolve(targetRoom.disconnect()).catch(() => {});
+    } catch (err) {
+      console.error("Error disconnecting room:", err?.name ?? "unknown");
+    }
+  };
+
+  const attachRemoteAudioTrack = (track, pub) => {
+    if (!track || track.kind !== Track.Kind.Audio) return;
+    if (!remoteAudioContainerRef.current) return;
+    const sid = track.sid ?? pub?.trackSid;
+    if (sid && attachedTrackSidsRef.current.has(sid)) return;
+    if (sid) attachedTrackSidsRef.current.add(sid);
+    const el = track.attach();
+    el.setAttribute("playsinline", "true");
+    el.autoplay = true;
+    el.muted = false;
+    el.volume = 1.0;
+    remoteAudioContainerRef.current.appendChild(el);
+    el.play().catch(() => {});
   };
 
   /* ── LiveKit room listeners ─────────────────────────────────────────── */
@@ -203,6 +310,9 @@ const Agent = ({
     });
 
     room.on(RoomEvent.Disconnected, () => {
+      callGenRef.current += 1;
+      stopCamera();
+      cleanupRoom();
       setCallStatus((current) =>
         current === CallStatus.FINISHED ? current : CallStatus.FINISHED
       );
@@ -218,60 +328,164 @@ const Agent = ({
 
     room.on(RoomEvent.TrackSubscribed, (track, pub, participant) => {
       if (track.kind !== Track.Kind.Audio) return;
-      if (!remoteAudioContainerRef.current) return;
-      const el = track.attach();
-      el.setAttribute("playsinline", "true");
-      el.autoplay = true;
-      el.muted = false;
-      el.volume = 1.0;
-      remoteAudioContainerRef.current.appendChild(el);
-      el.play().catch(() => {});
+      if (!isAgentParticipant(participant)) return;
+      attachRemoteAudioTrack(track, pub);
     });
 
-    room.on(RoomEvent.TrackUnsubscribed, (track) => {
+    room.on(RoomEvent.TrackUnsubscribed, (track, pub) => {
       if (track.kind !== Track.Kind.Audio) return;
+      const sid = track.sid ?? pub?.trackSid;
+      if (sid) attachedTrackSidsRef.current.delete(sid);
       track.detach().forEach((el) => el.remove());
     });
+
+    const syncLocalMicMute = (pub, participant) => {
+      if (!participant || participant.identity !== room.localParticipant?.identity) return;
+      if (pub?.source && pub.source !== Track.Source.Microphone) return;
+      setIsMuted(!room.localParticipant.isMicrophoneEnabled);
+    };
+    room.on(RoomEvent.TrackMuted, syncLocalMicMute);
+    room.on(RoomEvent.TrackUnmuted, syncLocalMicMute);
+
+    if (typeof room.registerTextStreamHandler === "function") {
+      try {
+        room.registerTextStreamHandler(TRANSCRIPTION_TOPIC, async (reader, participantInfo) => {
+          try {
+            if (roomRef.current !== room) return;
+            const senderIdentity = participantInfo?.identity;
+            if (!senderIdentity) return;
+            const senderParticipant =
+              senderIdentity === room.localParticipant?.identity
+                ? room.localParticipant
+                : room.getParticipantByIdentity?.(senderIdentity) ??
+                  room.remoteParticipants?.get?.(senderIdentity);
+            let role = inferRoleFromParticipant(room, senderParticipant);
+            if (!role) return;
+
+            const attrs = reader?.info?.attributes ?? {};
+            const transcribedTrackId = attrs["lk.transcribed_track_id"];
+            if (
+              role === "assistant" &&
+              typeof transcribedTrackId === "string" &&
+              transcribedTrackId &&
+              room.localParticipant?.trackPublications
+            ) {
+              for (const pub of room.localParticipant.trackPublications.values()) {
+                if (pub.trackSid === transcribedTrackId) {
+                  role = "user";
+                  break;
+                }
+              }
+            }
+
+            if (
+              typeof reader?.info?.size === "number" &&
+              reader.info.size > MAX_TRANSCRIPT_STREAM_BYTES
+            ) {
+              return;
+            }
+
+            const encoder = new TextEncoder();
+            let totalBytes = 0;
+            let text = "";
+            for await (const chunk of reader) {
+              if (roomRef.current !== room) return;
+              if (typeof chunk !== "string") continue;
+              totalBytes += encoder.encode(chunk).byteLength;
+              if (totalBytes > MAX_TRANSCRIPT_STREAM_BYTES) {
+                break;
+              }
+              if (text.length < MAX_TRANSCRIPT_CHARS) {
+                text = (text + chunk).slice(0, MAX_TRANSCRIPT_CHARS);
+                if (role === "assistant") setLiveText(text);
+              }
+            }
+
+            if (roomRef.current !== room) return;
+            const finalAttr = attrs["lk.transcription_final"];
+            const isFinal = finalAttr === "true" || finalAttr === undefined;
+            const segId =
+              typeof attrs["lk.segment_id"] === "string"
+                ? attrs["lk.segment_id"]
+                : typeof reader?.info?.id === "string"
+                  ? reader.info.id
+                  : null;
+
+            if (role === "assistant") {
+              if (!isFinal) {
+                if (segId && processedSegmentIdsRef.current.has(segId)) return;
+                setLiveText(text);
+              } else {
+                setLiveText("");
+                if (segId && !trackSegmentId(segId)) return;
+                appendTranscriptMessage(role, text);
+              }
+            } else {
+              if (!isFinal) return;
+              if (segId && !trackSegmentId(segId)) return;
+              appendTranscriptMessage(role, text);
+            }
+          } catch {
+            // ignore aborted or malformed transcription stream
+          }
+        });
+      } catch {
+        // ignore if handler already registered
+      }
+    }
 
     room.on(RoomEvent.TrackPublished, (_pub, _participant) => {
     });
 
     room.on(RoomEvent.TranscriptionReceived, (segments, participant) => {
       const role = inferRoleFromParticipant(room, participant);
+      if (!role) return;
       for (const segment of segments) {
+        const text = String(segment?.text ?? "").slice(0, MAX_TRANSCRIPT_CHARS);
         if (role === "assistant") {
           if (!segment.final) {
-            setLiveText(segment.text);
+            setLiveText(text);
           } else {
-            if (processedSegmentIdsRef.current.has(segment.id)) continue;
-            processedSegmentIdsRef.current.add(segment.id);
+            if (typeof segment.id === "string" && !trackSegmentId(segment.id)) continue;
             setLiveText("");
-            appendTranscriptMessage(role, segment.text);
+            appendTranscriptMessage(role, text);
           }
         } else {
           if (!segment.final) continue;
-          if (processedSegmentIdsRef.current.has(segment.id)) continue;
-          processedSegmentIdsRef.current.add(segment.id);
-          appendTranscriptMessage(role, segment.text);
+          if (typeof segment.id === "string" && !trackSegmentId(segment.id)) continue;
+          appendTranscriptMessage(role, text);
         }
       }
     });
 
     room.on(RoomEvent.ActiveSpeakersChanged, (speakers) => {
-      const localIdentity = room.localParticipant.identity;
-      setIsSpeaking(speakers.some((s) => s.identity !== localIdentity));
+      setIsSpeaking(speakers.some((s) => isAgentParticipant(s)));
     });
 
-    room.on(RoomEvent.DataReceived, (payload) => {
+    room.on(RoomEvent.DataReceived, (payload, participant) => {
+      // Only trust packets emitted by the LiveKit agent participant
+      if (!isAgentParticipant(participant)) return;
+      if (!payload || payload.byteLength > MAX_DATA_PACKET_BYTES) return;
       try {
-        const text   = new TextDecoder().decode(payload);
+        const text = new TextDecoder().decode(payload);
         const parsed = JSON.parse(text);
-        if (parsed.type === "transcript" && parsed.final !== false && parsed.content) {
-          appendTranscriptMessage(parsed.role ?? "assistant", parsed.content);
+        if (
+          parsed?.type === "transcript" &&
+          parsed.final !== false &&
+          typeof parsed.content === "string" &&
+          (parsed.role === "assistant" || parsed.role === "user")
+        ) {
+          const segId = parsed.id ?? parsed.segmentId;
+          if (typeof segId === "string" && !trackSegmentId(segId)) return;
+          appendTranscriptMessage(parsed.role, parsed.content);
         }
-        if (parsed.event === "session-ended") {
-          setCallStatus(CallStatus.FINISHED);
-          room.disconnect();
+        if (parsed?.event === "session-ended") {
+          callGenRef.current += 1;
+          setTimeout(() => {
+            setCallStatus(CallStatus.FINISHED);
+            stopCamera();
+            cleanupRoom();
+          }, 250);
         }
       } catch {
         // ignore non-JSON
@@ -289,178 +503,228 @@ const Agent = ({
 
   /* ── Room cleanup ───────────────────────────────────────────────────── */
   const cleanupRoom = () => {
-    // 1. Tell server to immediately destroy the LiveKit room so the AI agent stops instantly
-    const roomToClose = roomNameRef.current;
-    if (roomToClose) {
-      roomNameRef.current = null;
-      try {
-        fetch("/api/livekit/end-room", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ roomName: roomToClose }),
-          keepalive: true, // Guarantees execution even during tab close or page navigation
-        }).catch(() => {});
-      } catch {}
-    }
-
-    // 2. Stop local webcam stream and release hardware camera
-    if (cameraStreamRef.current) {
-      try {
-        cameraStreamRef.current.getTracks().forEach((t) => t.stop());
-      } catch {}
-      cameraStreamRef.current = null;
-    }
-
-    // 3. Stop local audio tracks and disconnect LiveKit session
-    if (roomRef.current) {
-      try {
-        roomRef.current.localParticipant?.trackPublications?.forEach((pub) => {
-          try {
-            pub.track?.stop();
-          } catch {}
-        });
-        roomRef.current.disconnect();
-        roomRef.current.removeAllListeners();
-      } catch (err) {
-        console.error("Error disconnecting room:", err);
+    if (cleaningUpRef.current) return;
+    cleaningUpRef.current = true;
+    try {
+      // 1. Tell server to immediately destroy the LiveKit room so the AI agent stops instantly
+      const roomToClose = roomNameRef.current;
+      if (roomToClose) {
+        roomNameRef.current = null;
+        requestEndRoom(roomToClose);
       }
-      roomRef.current = null;
-    }
 
-    setIsSpeaking(false);
-    setCameraOn(false);
-    if (remoteAudioContainerRef.current) remoteAudioContainerRef.current.innerHTML = "";
+      // 2. Cancel any pending camera start and release hardware camera
+      cameraGenRef.current += 1;
+      if (cameraStreamRef.current) {
+        try {
+          cameraStreamRef.current.getTracks().forEach((t) => t.stop());
+        } catch {}
+        cameraStreamRef.current = null;
+      }
+      if (videoRef.current) videoRef.current.srcObject = null;
+
+      // 3. Stop local audio tracks and disconnect LiveKit session (null ref first to avoid re-entry)
+      const activeRoom = roomRef.current;
+      roomRef.current = null;
+      teardownRoomInstance(activeRoom);
+
+      attachedTrackSidsRef.current.clear();
+      setIsSpeaking(false);
+      setCameraOn(false);
+      if (remoteAudioContainerRef.current) remoteAudioContainerRef.current.innerHTML = "";
+    } finally {
+      cleaningUpRef.current = false;
+    }
   };
 
   useEffect(() => {
     const handleLeave = () => {
       cleanupRoom();
     };
+    const handlePopState = () => {
+      callGenRef.current += 1;
+      cleanupRoom();
+      setCallStatus((current) =>
+        current === CallStatus.ACTIVE || current === CallStatus.CONNECTING
+          ? CallStatus.IDLE
+          : current
+      );
+    };
 
     window.addEventListener("beforeunload", handleLeave);
     window.addEventListener("pagehide", handleLeave);
-    window.addEventListener("popstate", handleLeave);
+    window.addEventListener("popstate", handlePopState);
 
     return () => {
       window.removeEventListener("beforeunload", handleLeave);
       window.removeEventListener("pagehide", handleLeave);
-      window.removeEventListener("popstate", handleLeave);
+      window.removeEventListener("popstate", handlePopState);
       cleanupRoom();
     };
   }, []);
 
   /* ── Feedback + navigation ──────────────────────────────────────────── */
   const handleGenerateFeedback = async (msgs) => {
-    const { success, feedbackId: id } = await createVoiceFeedback({
-      interviewId,
-      userId,
-      transcript: msgs,
-      feedbackId,
-    });
-    if (success && id) {
-      router.push(`/interview/voice/${interviewId}/feedback`);
-    } else {
-      router.push("/interview/voice");
+    const hasUserTurn = (msgs ?? []).some(
+      (m) => m?.role === "user" && typeof m?.content === "string" && m.content.trim().length > 0
+    );
+    if (!hasUserTurn) {
+      setIsGeneratingReport(false);
+      setReportError("No answers were recorded during this session. Restart the interview to generate feedback.");
+      return;
+    }
+    try {
+      const result = await createVoiceFeedback({
+        interviewId,
+        transcript: msgs,
+        feedbackId,
+      });
+      if (result?.success && result?.feedbackId) {
+        router.push(`/interview/voice/${interviewId}/feedback`);
+      } else {
+        setReportError(result?.error || "We could not generate your feedback report.");
+      }
+    } catch {
+      setReportError("We could not generate your feedback report. Please try again.");
     }
   };
 
   useEffect(() => {
-    if (callStatus === CallStatus.FINISHED) {
+    if (callStatus === CallStatus.FINISHED && !submittedRef.current) {
+      submittedRef.current = true;
       if (type === "generate") {
         router.push("/interview/voice");
-      } else if (!submittedRef.current) {
-        submittedRef.current = true;
+      } else {
+        setReportError("");
         setIsGeneratingReport(true);
         handleGenerateFeedback(messages);
       }
     }
-  }, [messages, callStatus, feedbackId, interviewId, router, type, userId]);
+  }, [messages, callStatus, feedbackId, interviewId, router, type]);
 
   /* ── Call handlers ──────────────────────────────────────────────────── */
   const handleCall = async () => {
+    if (startingRef.current || roomRef.current) return;
+    startingRef.current = true;
+    const callGen = ++callGenRef.current;
+    let localRoom = null;
+    let createdRoomName = null;
     try {
       setCallStatus(CallStatus.CONNECTING);
+      setReportError("");
+      setIsMuted(false);
+      setLiveText("");
       processedSegmentIdsRef.current.clear();
+      attachedTrackSidsRef.current.clear();
       submittedRef.current = false;
       setMessages([]);
+
+      const tokenRequestBody =
+        type === "interview"
+          ? { type: "interview", interviewId }
+          : { type: "generate" };
 
       const response = await fetch("/api/livekit/token", {
         method:  "POST",
         headers: { "Content-Type": "application/json" },
-        body:    JSON.stringify({ type, interviewId, questions, role, level, techstack }),
+        body:    JSON.stringify(tokenRequestBody),
       });
 
       const payload = await response.json();
-      if (!response.ok || !payload.success || !payload.data) {
-        throw new Error(payload.error ?? "Failed to initialize LiveKit session");
+      if (!response.ok || !payload?.success || !payload?.data) {
+        if (callGenRef.current !== callGen) return;
+        throw new Error(payload?.error ?? "Failed to initialize LiveKit session");
       }
 
-      roomNameRef.current = payload.data.roomName;
+      createdRoomName = payload.data.roomName;
+      if (callGenRef.current !== callGen) {
+        requestEndRoom(createdRoomName);
+        return;
+      }
+
+      roomNameRef.current = createdRoomName;
 
       const room = new Room({ adaptiveStream: false, dynacast: false });
+      localRoom = room;
       registerRoomListeners(room);
       roomRef.current = room;
 
       await room.connect(payload.data.url, payload.data.token);
+      if (callGenRef.current !== callGen) {
+        if (roomRef.current === room) roomRef.current = null;
+        if (roomNameRef.current === createdRoomName) {
+          roomNameRef.current = null;
+          requestEndRoom(createdRoomName);
+        }
+        teardownRoomInstance(room);
+        return;
+      }
+
       await room.localParticipant.setMicrophoneEnabled(true);
+      if (callGenRef.current !== callGen) {
+        if (roomRef.current === room) roomRef.current = null;
+        if (roomNameRef.current === createdRoomName) {
+          roomNameRef.current = null;
+          requestEndRoom(createdRoomName);
+        }
+        teardownRoomInstance(room);
+        return;
+      }
+      setIsMuted(!room.localParticipant.isMicrophoneEnabled);
 
       // Attach any audio tracks already in the room (agent may have joined before us)
-      const attachAudio = (track) => {
-        if (!remoteAudioContainerRef.current) return;
-        const el = track.attach();
-        el.setAttribute("playsinline", "true");
-        el.autoplay = true;
-        el.muted = false;
-        el.volume = 1.0;
-        remoteAudioContainerRef.current.appendChild(el);
-        el.play().catch(() => {});
-      };
-
       for (const participant of room.remoteParticipants.values()) {
+        if (!isAgentParticipant(participant)) continue;
         for (const pub of participant.trackPublications.values()) {
           if (pub.track && pub.track.kind === Track.Kind.Audio) {
-            attachAudio(pub.track);
+            attachRemoteAudioTrack(pub.track, pub);
           }
         }
       }
-
-      if (type === "generate") {
-        await room.localParticipant.publishData(
-          new TextEncoder().encode(JSON.stringify({ type: "generate-context", role: "system", userName, userId })),
-          { reliable: true, topic: "generate-context" }
-        );
-      } else {
-        const formattedQuestions = questions ? questions.map((q) => `- ${q}`).join("\n") : "";
-        await room.localParticipant.publishData(
-          new TextEncoder().encode(JSON.stringify({
-            type:        "interview-context",
-            role:        "system",
-            content:     interviewerPromptTemplate.replace("{{questions}}", formattedQuestions),
-            questions:   questions ?? [],
-            userName,
-            userId,
-            interviewId,
-          })),
-          { reliable: true, topic: "interview-context" }
-        );
-      }
     } catch (error) {
-      console.error("Error starting LiveKit call", error);
+      if (callGenRef.current !== callGen) {
+        if (localRoom) {
+          if (roomRef.current === localRoom) roomRef.current = null;
+          teardownRoomInstance(localRoom);
+        }
+        if (createdRoomName && roomNameRef.current === createdRoomName) {
+          roomNameRef.current = null;
+          requestEndRoom(createdRoomName);
+        }
+        return;
+      }
+      console.error("Error starting LiveKit call", error?.name ?? "unknown");
       cleanupRoom();
       setCallStatus(CallStatus.INACTIVE);
+    } finally {
+      startingRef.current = false;
     }
   };
 
   const handleDisconnect = async () => {
+    callGenRef.current += 1;
     setCallStatus(CallStatus.FINISHED);
+    stopCamera();
     cleanupRoom();
   };
 
   const toggleMute = async () => {
-    if (!roomRef.current) return;
-    const enabled = !isMuted;
-    await roomRef.current.localParticipant.setMicrophoneEnabled(!enabled);
-    setIsMuted(enabled);
+    const room = roomRef.current;
+    if (!room || startingRef.current || muteInFlightRef.current) return;
+    muteInFlightRef.current = true;
+    try {
+      const nextEnabled = !room.localParticipant.isMicrophoneEnabled;
+      await room.localParticipant.setMicrophoneEnabled(nextEnabled);
+      if (roomRef.current === room) {
+        setIsMuted(!room.localParticipant.isMicrophoneEnabled);
+      }
+    } catch {
+      if (roomRef.current === room) {
+        setIsMuted(!room.localParticipant.isMicrophoneEnabled);
+      }
+    } finally {
+      muteInFlightRef.current = false;
+    }
   };
 
   /* ── Derived state ──────────────────────────────────────────────────── */
@@ -478,8 +742,26 @@ const Agent = ({
 
   /* ── Render ─────────────────────────────────────────────────────────────── */
 
-  /* ── Report generation loading screen ──────────────────────────────────── */
+  /* ── Report generation loading / error screen ──────────────────────────── */
   if (isGeneratingReport) {
+    if (reportError) {
+      return (
+        <div className="flex items-center justify-center min-h-[420px] w-full px-4">
+          <div className="w-full max-w-md rounded-xl border border-white/15 bg-white/[0.03] p-8 sm:p-10 text-center space-y-5 shadow-2xl">
+            <h2 className="text-xl font-bold text-white">Report generation failed</h2>
+            <p className="text-sm text-muted-foreground">{reportError}</p>
+            <button
+              type="button"
+              onClick={() => router.push("/interview/voice")}
+              className="inline-flex items-center justify-center px-6 py-2.5 text-sm font-medium text-black bg-white hover:bg-white/90 rounded-md transition-colors cursor-pointer"
+            >
+              Back to Voice Interviews
+            </button>
+          </div>
+        </div>
+      );
+    }
+
     const steps = [
       "Transcribing your interview",
       "Evaluating your responses",
@@ -487,47 +769,14 @@ const Agent = ({
       "Finalising your report",
     ];
 
-    const currentStepLabel = steps[Math.min(reportStep, steps.length - 1)];
-
     return (
       <div className="flex items-center justify-center min-h-[500px] w-full px-4">
-        <div className="w-full max-w-md rounded-xl border border-white/15 bg-white/[0.03] p-8 sm:p-12 text-center space-y-6 shadow-2xl">
-          {/* Glowing white orb spinner */}
-          <div className="relative w-28 h-28 mx-auto">
-            <div className="absolute inset-0 bg-white/15 rounded-full animate-ping scale-150 opacity-30" />
-            <div className="absolute inset-2 bg-white/10 rounded-full animate-pulse" />
-            <div className="relative w-28 h-28 bg-white rounded-full flex items-center justify-center shadow-2xl shadow-white/15">
-              <Loader2 className="w-10 h-10 text-black animate-spin" />
-            </div>
-          </div>
-
-          {/* Heading & active step */}
-          <div>
-            <h2 className="text-xl sm:text-2xl font-bold text-white mb-2">
-              Analyzing your interview
-            </h2>
-            <p className="text-sm text-muted-foreground min-h-[20px] transition-all duration-500">
-              {currentStepLabel}…
-            </p>
-          </div>
-
-          {/* Progress dots / pills */}
-          <div className="flex items-center justify-center gap-1.5">
-            {steps.map((_, i) => (
-              <div
-                key={i}
-                className={cn(
-                  "h-1 rounded-full transition-all duration-500",
-                  i === reportStep ? "w-8 bg-white shadow-sm shadow-white/40" : "w-1.5 bg-white/15"
-                )}
-              />
-            ))}
-          </div>
-
-          <p className="text-xs text-muted-foreground">
-            Usually takes 15–30 seconds
-          </p>
-        </div>
+        <AIProcessingState
+          title="Analyzing your interview"
+          steps={steps}
+          activeStep={reportStep}
+          estimate="Usually takes 15–30 seconds"
+        />
       </div>
     );
   }
@@ -690,7 +939,7 @@ const Agent = ({
                 </div>
                 <div className="flex items-center justify-center gap-1 mt-1.5">
                   <VideoOff className="h-3 w-3 text-muted-foreground" />
-                  <span className="text-xs text-muted-foreground">Camera unavailable</span>
+                  <span className="text-xs text-muted-foreground">Camera off</span>
                 </div>
               </div>
             </>
@@ -716,11 +965,26 @@ const Agent = ({
           </button>
         )}
 
+        {/* Camera toggle */}
+        <button
+          type="button"
+          onClick={toggleCamera}
+          className={cn(
+            "h-12 w-12 rounded-md border flex items-center justify-center transition-all duration-200 cursor-pointer",
+            cameraOn
+              ? "bg-white/5 border-white/15 text-white hover:bg-white/10"
+              : "bg-white/[0.03] border-white/10 text-muted-foreground hover:text-white hover:bg-white/10"
+          )}
+          title={cameraOn ? "Turn camera off" : "Turn camera on"}
+        >
+          {cameraOn ? <Video className="h-5 w-5" /> : <VideoOff className="h-5 w-5" />}
+        </button>
+
         {/* Start / End call */}
         {callStatus !== CallStatus.ACTIVE ? (
           <button
             onClick={handleCall}
-            disabled={isConnecting}
+            disabled={isConnecting || (type === "generate" && callStatus === CallStatus.FINISHED)}
             className="relative inline-flex items-center justify-center gap-2 px-10 py-3.5 font-bold text-sm text-black bg-white hover:bg-white/90 active:bg-white/80 rounded-md shadow-sm transition-all duration-200 min-w-40 disabled:opacity-60 cursor-pointer"
           >
             {isConnecting && (

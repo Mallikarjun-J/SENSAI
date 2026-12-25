@@ -22,7 +22,7 @@ export default async function CareerRoadmapPage() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-3xl sm:text-4xl md:text-5xl font-bold gradient-title">Career Roadmap</h1>
+          <h1 className="text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-bold gradient-title">Career Roadmap</h1>
           <p className="text-muted-foreground mt-2">
             AI-generated visual roadmaps tailored to your career goal.
           </p>
@@ -45,7 +45,7 @@ export default async function CareerRoadmapPage() {
           ))}
         </div>
       ) : (
-        <div className="rounded-2xl border border-white/10 bg-gradient-to-b from-[#1A1C20] to-[#08090D] p-12 text-center space-y-5">
+        <div className="rounded-2xl border border-white/50 bg-gradient-to-b from-[#1A1C20] to-[#08090D] p-12 text-center space-y-5">
           <div className="flex items-center justify-center mx-auto size-20 rounded-2xl border border-white/10"
             style={{ background: "rgba(167,139,250,0.1)" }}>
             <Map className="h-10 w-10" style={{ color: "#a78bfa" }} />

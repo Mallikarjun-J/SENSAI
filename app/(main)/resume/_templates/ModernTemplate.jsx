@@ -1,5 +1,5 @@
 "use client";
-import { SectionLabel, SkillLines, BulletLines, ContactLine, has, hasText } from "../_templates/shared";
+import { SectionLabel, SkillLines, BulletLines, ContactLine, has, hasText, safeHref } from "../_templates/shared";
 import { DEFAULT_SECTION_ORDER } from "../_components/SectionOrderForm";
 
 function GpaLabel({ gpa }) {
@@ -15,15 +15,15 @@ export function ModernTemplate({ data }) {
   const order = data.sectionOrder?.length ? data.sectionOrder : DEFAULT_SECTION_ORDER;
   const hidden = new Set(data.hiddenSections ?? []);
 
-  const sections = {
-    summary: hasText(data.professionalSummary) ? (
+  const sections = new Map([
+    ["summary", hasText(data.professionalSummary) ? (
       <section key="summary">
         <SectionLabel>Summary</SectionLabel>
         <p className="mt-1 text-justify">{data.professionalSummary}</p>
       </section>
-    ) : null,
+    ) : null],
 
-    experience: has(data.experience) ? (
+    ["experience", has(data.experience) ? (
       <section key="experience">
         <SectionLabel>Experience</SectionLabel>
         <div className="mt-1 space-y-2">
@@ -41,9 +41,9 @@ export function ModernTemplate({ data }) {
           ))}
         </div>
       </section>
-    ) : null,
+    ) : null],
 
-    education: has(data.education) ? (
+    ["education", has(data.education) ? (
       <section key="education">
         <SectionLabel>Education</SectionLabel>
         <div className="mt-1 space-y-1.5">
@@ -63,18 +63,20 @@ export function ModernTemplate({ data }) {
           ))}
         </div>
       </section>
-    ) : null,
+    ) : null],
 
-    projects: has(data.projects) ? (
+    ["projects", has(data.projects) ? (
       <section key="projects">
         <SectionLabel>Projects</SectionLabel>
         <div className="mt-1 space-y-1.5">
-          {data.projects.map((p, i) => (
+          {data.projects.map((p, i) => {
+            const href = safeHref(p.link);
+            return (
             <div key={i} className="break-inside-avoid">
               <div className="font-semibold text-left">
-                {p.link ? (
+                {href ? (
                   <a
-                    href={p.link.startsWith("http") ? p.link : `https://${p.link}`}
+                    href={href}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="hover:underline"
@@ -84,9 +86,9 @@ export function ModernTemplate({ data }) {
                 ) : (
                   p.name
                 )}
-                {p.link && (
+                {href && (
                   <a
-                    href={p.link.startsWith("http") ? p.link : `https://${p.link}`}
+                    href={href}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-0.5 ml-1.5 text-[0.85em] font-normal text-blue-600 hover:underline font-mono"
@@ -98,48 +100,45 @@ export function ModernTemplate({ data }) {
               </div>
               {hasText(p.description) && <BulletLines text={p.description} />}
             </div>
-          ))}a
+            );
+          })}
         </div>
       </section>
-    ) : null,
+    ) : null],
 
-    skills: has(data.skills) ? (
+    ["skills", has(data.skills) ? (
       <section key="skills">
         <SectionLabel>Skills</SectionLabel>
         <SkillLines skills={data.skills} />
       </section>
-    ) : null,
+    ) : null],
+  ]);
 
-    ...(() => {
-      const m = {};
-      (data.customSections ?? []).forEach((cs) => {
-        if (!cs.name?.trim() || !cs.entries?.length) return;
-        m[cs.id] = (
-          <section key={cs.id} className="break-inside-avoid">
-            <SectionLabel>{cs.name}</SectionLabel>
-            <div className="mt-1 space-y-2">
-              {cs.entries.map((entry) => (
-                <div key={entry.id} className="break-inside-avoid border-l-2 pl-3" style={{ borderColor: "var(--accent)" }}>
-                  <div className="flex items-baseline justify-between">
-                    <div className="font-semibold text-left">
-                      {entry.title}{entry.subtitle ? ` - ${entry.subtitle}` : ""}
-                    </div>
-                    {entry.date && (
-                      <div className="font-mono text-[0.81em] text-gray-500 whitespace-nowrap ml-4">{entry.date}</div>
-                    )}
-                  </div>
-                  {hasText(entry.description) && (
-                    <p className="text-[0.905em] text-gray-700 mt-0.5">{entry.description}</p>
-                  )}
+  (data.customSections ?? []).forEach((cs) => {
+    if (!cs || !cs.name?.trim() || !cs.entries?.length) return;
+    sections.set(cs.id, (
+      <section key={cs.id} className="break-inside-avoid">
+        <SectionLabel>{cs.name}</SectionLabel>
+        <div className="mt-1 space-y-2">
+          {cs.entries.map((entry) => (
+            <div key={entry.id} className="break-inside-avoid border-l-2 pl-3" style={{ borderColor: "var(--accent)" }}>
+              <div className="flex items-baseline justify-between">
+                <div className="font-semibold text-left">
+                  {entry.title}{entry.subtitle ? ` - ${entry.subtitle}` : ""}
                 </div>
-              ))}
+                {entry.date && (
+                  <div className="font-mono text-[0.81em] text-gray-500 whitespace-nowrap ml-4">{entry.date}</div>
+                )}
+              </div>
+              {hasText(entry.description) && (
+                <p className="text-[0.905em] text-gray-700 mt-0.5">{entry.description}</p>
+              )}
             </div>
-          </section>
-        );
-      });
-      return m;
-    })(),
-  };
+          ))}
+        </div>
+      </section>
+    ));
+  });
 
   return (
     <div className="space-y-3 text-gray-900">
@@ -155,7 +154,7 @@ export function ModernTemplate({ data }) {
           <div className="mt-2 text-[0.857em] opacity-90"><ContactLine pi={pi} /></div>
         </header>
       )}
-      {order.filter((key) => !hidden.has(key)).map((key) => sections[key] ?? null)}
+      {order.filter((key) => !hidden.has(key)).map((key) => sections.get(key) ?? null)}
     </div>
   );
 }

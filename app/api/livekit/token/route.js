@@ -3,22 +3,65 @@ import {
   AccessToken,
   AgentDispatchClient,
   RoomServiceClient,
+  TrackSource,
+  TwirpError,
 } from "livekit-server-sdk";
 import { auth } from "@clerk/nextjs/server";
+import { z } from "zod";
 import prisma from "@/lib/prisma";
+import { livekitTokenLimiter, checkRateLimit, RateLimitError } from "@/lib/rate-limit";
+import {
+  getMediaType,
+  InvalidContentLengthError,
+  PayloadTooLargeError,
+  readBoundedJson,
+} from "@/lib/server/read-body";
 
+const MAX_BODY_BYTES = 4 * 1024;
+const MAX_METADATA_BYTES = 16 * 1024;
 const getEnv = (name) => process.env[name]?.trim();
 
-const toApiHost = (url) => {
-  if (url.startsWith("wss://")) return url.replace("wss://", "https://");
-  if (url.startsWith("ws://"))  return url.replace("ws://", "http://");
-  return url;
+const parseLiveKitApiHost = (rawUrl) => {
+  let parsed;
+  try {
+    parsed = new URL(rawUrl);
+  } catch {
+    return null;
+  }
+  const isProd = process.env.NODE_ENV === "production";
+  if (parsed.protocol === "wss:") {
+    return rawUrl.replace(/^wss:\/\//i, "https://");
+  }
+  if (parsed.protocol === "https:") {
+    return rawUrl;
+  }
+  if (
+    !isProd &&
+    (parsed.protocol === "ws:" || parsed.protocol === "http:") &&
+    (parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1")
+  ) {
+    return parsed.protocol === "ws:"
+      ? rawUrl.replace(/^ws:\/\//i, "http://")
+      : rawUrl;
+  }
+  return null;
 };
+
+// User.id and Interview.id are both 36-char UUIDs in prisma/schema.prisma
+const tokenRequestSchema = z.discriminatedUnion("type", [
+  z.object({
+    type: z.literal("interview"),
+    interviewId: z.string().uuid(),
+  }),
+  z.object({
+    type: z.literal("generate"),
+  }),
+]);
 
 export async function POST(request) {
   // ── Auth check ─────────────────────────────────────────────────────────────
   // userId and userName MUST come from the server session - never from the
-  // client body. A client can send any userId it wants; we must ignore it.
+  // client body.
   const { userId: clerkUserId } = await auth();
   if (!clerkUserId) {
     return Response.json(
@@ -27,11 +70,19 @@ export async function POST(request) {
     );
   }
 
-  // Look up the internal DB user to get the display name
-  const dbUser = await prisma.user.findUnique({
-    where: { clerkUserId },
-    select: { id: true, name: true },
-  });
+  let dbUser;
+  try {
+    dbUser = await prisma.user.findUnique({
+      where: { clerkUserId },
+      select: { id: true, name: true },
+    });
+  } catch (err) {
+    console.error("[livekit/token] User lookup failed:", err?.code ?? err?.name ?? "unknown");
+    return Response.json(
+      { success: false, error: "Service unavailable" },
+      { status: 503 }
+    );
+  }
   if (!dbUser) {
     return Response.json(
       { success: false, error: "User not found" },
@@ -39,112 +90,180 @@ export async function POST(request) {
     );
   }
 
-  // Server-authoritative identity - never taken from the request body
   const serverUserId = dbUser.id;
   const serverUserName = dbUser.name ?? "Candidate";
 
-  // ── LiveKit env ────────────────────────────────────────────────────────────
-  const apiKey        = getEnv("LIVEKIT_API_KEY");
-  const apiSecret     = getEnv("LIVEKIT_API_SECRET");
-  const liveKitUrl    = getEnv("NEXT_PUBLIC_LIVEKIT_URL") || getEnv("LIVEKIT_URL");
+  // ── LiveKit env (fail closed if agent name or TLS host is missing) ─────────
+  const apiKey           = getEnv("LIVEKIT_API_KEY");
+  const apiSecret        = getEnv("LIVEKIT_API_SECRET");
+  const liveKitUrl       = getEnv("NEXT_PUBLIC_LIVEKIT_URL") || getEnv("LIVEKIT_URL");
   const liveKitAgentName = getEnv("LIVEKIT_AGENT_NAME");
-  const liveKitApiHost   = liveKitUrl ? toApiHost(liveKitUrl) : undefined;
+  const liveKitApiHost   = liveKitUrl ? parseLiveKitApiHost(liveKitUrl) : null;
 
-  if (!apiKey || !apiSecret || !liveKitUrl) {
+  if (!apiKey || !apiSecret || !liveKitUrl || !liveKitAgentName || !liveKitApiHost) {
+    console.error("[livekit/token] Missing or insecure LiveKit environment configuration");
     return Response.json(
-      {
-        success: false,
-        error:
-          "Missing LiveKit environment variables. Set LIVEKIT_API_KEY, LIVEKIT_API_SECRET, and NEXT_PUBLIC_LIVEKIT_URL.",
-      },
+      { success: false, error: "Voice interview service is not configured" },
       { status: 500 }
     );
   }
 
+  if (getMediaType(request) !== "application/json") {
+    return Response.json(
+      { success: false, error: "Content-Type must be application/json" },
+      { status: 415 }
+    );
+  }
+
+  let body;
   try {
-    const body = await request.json();
+    body = await readBoundedJson(request, MAX_BODY_BYTES);
+  } catch (err) {
+    if (err instanceof PayloadTooLargeError) {
+      return Response.json({ success: false, error: "Request payload too large" }, { status: 413 });
+    }
+    if (err instanceof InvalidContentLengthError) {
+      return Response.json({ success: false, error: "Invalid request payload" }, { status: 400 });
+    }
+    return Response.json(
+      { success: false, error: "Invalid JSON payload" },
+      { status: 400 }
+    );
+  }
 
-    // Only accept non-identity fields from the client body
-    const { type, interviewId, questions, role, level, techstack } = body;
+  const parsed = tokenRequestSchema.safeParse(body);
+  if (!parsed.success) {
+    return Response.json(
+      { success: false, error: "Invalid interview session request" },
+      { status: 400 }
+    );
+  }
 
-    const sessionMetadata = JSON.stringify({
-      mode:        type,
-      interviewId: interviewId ?? null,
-      questions:   questions   ?? [],
-      userId:      serverUserId,       // server-authoritative
-      userName:    serverUserName,     // server-authoritative
-      role:        role        ?? null,
-      level:       level       ?? null,
-      techstack:   techstack   ?? [],
+  // ── Rate limit: 10 LiveKit sessions per hour per user ──────────────────────
+  try {
+    await checkRateLimit(livekitTokenLimiter, serverUserId, "voice interview session");
+  } catch (err) {
+    if (err instanceof RateLimitError) {
+      return Response.json(
+        { success: false, error: err.message },
+        { status: 429, headers: { "Retry-After": String(err.retryAfterSeconds ?? 60) } }
+      );
+    }
+    console.error("[livekit/token] Rate limit check failed:", err?.name ?? "unknown");
+    return Response.json(
+      { success: false, error: "Service unavailable" },
+      { status: 503 }
+    );
+  }
+
+  try {
+    const reqData = parsed.data;
+    let dbInterview = null;
+
+    if (reqData.type === "interview") {
+      dbInterview = await prisma.interview.findFirst({
+        where: { id: reqData.interviewId, userId: serverUserId },
+        select: {
+          id: true,
+          role: true,
+          level: true,
+          techstack: true,
+          questions: true,
+        },
+      });
+      if (!dbInterview) {
+        return Response.json(
+          { success: false, error: "Interview not found" },
+          { status: 404 }
+        );
+      }
+    }
+
+    // All prompt-driving metadata comes strictly from DB / server session
+    const metadataPayload = {
+      interviewId: dbInterview?.id ?? null,
+      questions:   dbInterview?.questions ?? [],
+      userId:      serverUserId,
+      userName:    serverUserName,
+      role:        dbInterview?.role ?? null,
+      level:       dbInterview?.level ?? null,
+      techstack:   dbInterview?.techstack ?? [],
+    };
+
+    const dispatchMetadata = JSON.stringify({
+      type: reqData.type,
+      ...metadataPayload,
     });
 
+    if (Buffer.byteLength(dispatchMetadata, "utf8") > MAX_METADATA_BYTES) {
+      return Response.json(
+        { success: false, error: "Interview metadata exceeds allowed size" },
+        { status: 400 }
+      );
+    }
+
     const roomName =
-      type === "interview" && interviewId
-        ? `interview-${interviewId}-${Date.now()}`
+      reqData.type === "interview" && dbInterview
+        ? `interview-${dbInterview.id}-${randomUUID()}`
         : `generate-${serverUserId}-${randomUUID()}`;
 
-    // Identity uses the DB user ID - never the client-supplied value
-    const identity = `${serverUserId}-${Date.now()}`;
+    const identity = `${serverUserId}-${randomUUID()}`;
 
+    // Omit metadata from the client JWT and room; pass only via dispatch metadata
     const token = new AccessToken(apiKey, apiSecret, {
       identity,
       name: serverUserName,
-      metadata: sessionMetadata,
+      ttl: "5m",
     });
 
     token.addGrant({
-      roomJoin:       true,
-      room:           roomName,
-      canPublish:     true,
-      canSubscribe:   true,
-      canPublishData: true,
+      roomJoin:          true,
+      room:              roomName,
+      canPublish:        true,
+      canPublishSources: [TrackSource.MICROPHONE],
+      canSubscribe:      true,
+      canPublishData:    false,
     });
 
-    if (liveKitAgentName && liveKitApiHost) {
-      const roomClient = new RoomServiceClient(liveKitApiHost, apiKey, apiSecret);
+    // Sign JWT before creating room/dispatch so signing failure leaves no orphan room
+    const jwt = await token.toJwt();
 
-      try {
-        await roomClient.createRoom({
-          name: roomName,
-          metadata: sessionMetadata,
-          emptyTimeout: 15,
-        });
-      } catch (error) {
-        if (!(error instanceof TwirpError) || error.code !== "already_exists") {
-          throw error;
-        }
-        await roomClient.updateRoomMetadata(roomName, sessionMetadata);
-      }
-
-      const dispatchClient = new AgentDispatchClient(liveKitApiHost, apiKey, apiSecret);
-
-      await dispatchClient.createDispatch(roomName, liveKitAgentName, {
-        metadata: JSON.stringify({
-          type,
-          interviewId: interviewId ?? null,
-          questions:   questions   ?? [],
-          userId:      serverUserId,   // server-authoritative
-          userName:    serverUserName, // server-authoritative
-          role:        role        ?? null,
-          level:       level       ?? null,
-          techstack:   techstack   ?? [],
-        }),
+    const roomClient = new RoomServiceClient(liveKitApiHost, apiKey, apiSecret);
+    try {
+      await roomClient.createRoom({
+        name: roomName,
+        emptyTimeout: 120,
+        maxParticipants: 2,
       });
+    } catch (error) {
+      if (!(error instanceof TwirpError) || error.code !== "already_exists") {
+        throw error;
+      }
+    }
+
+    const dispatchClient = new AgentDispatchClient(liveKitApiHost, apiKey, apiSecret);
+    try {
+      await dispatchClient.createDispatch(roomName, liveKitAgentName, {
+        metadata: dispatchMetadata,
+      });
+    } catch (dispatchError) {
+      await roomClient.deleteRoom(roomName).catch(() => {});
+      throw dispatchError;
     }
 
     return Response.json(
       {
         success: true,
         data: {
-          token: await token.toJwt(),
+          token: jwt,
           url:   liveKitUrl,
           roomName,
         },
       },
-      { status: 200 }
+      { status: 200, headers: { "Cache-Control": "no-store" } }
     );
   } catch (error) {
-    console.error("Failed to create LiveKit token:", error.message ?? "unknown error");
+    console.error("Failed to create LiveKit token:", error?.code ?? error?.name ?? "unknown");
     return Response.json(
       { success: false, error: "Unable to create LiveKit token" },
       { status: 500 }
