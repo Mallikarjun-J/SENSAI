@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import AIProcessingState from "@/components/ai-processing-state";
+import { getFriendlyErrorMessage } from "@/lib/friendly-error";
 
 const STATUS_MESSAGES = [
   "Uploading your resume...",
@@ -145,7 +146,7 @@ export default function UploadForm({ resumes = [], now = null }) {
       router.push(`/resume-analyzer/${analysis.id}`);
     } catch (err) {
       clearInterval(interval);
-      const msg = err?.message ?? "Something went wrong.";
+      const msg = getFriendlyErrorMessage(err, "Something went wrong. Please try again.");
       toast.error(msg);
       setError(msg);
       setStep(2);
@@ -169,7 +170,7 @@ export default function UploadForm({ resumes = [], now = null }) {
       router.push(`/resume-analyzer/${result.id}`);
     } catch (err) {
       clearInterval(interval);
-      const msg = err?.message ?? "Something went wrong.";
+      const msg = getFriendlyErrorMessage(err, "Something went wrong. Please try again.");
       toast.error(msg);
       setError(msg);
       setStep(2);

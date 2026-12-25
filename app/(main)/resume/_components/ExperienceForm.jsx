@@ -3,6 +3,7 @@ import { useState, useEffect } from "react";
 import { AlertCircle, Loader2, PenLine } from "lucide-react";
 import { enhanceJobDescription } from "@/actions/resume";
 import { toast } from "sonner";
+import { getFriendlyErrorMessage } from "@/lib/friendly-error";
 import { Button } from "@/components/ui/button";
 import { experienceArraySchema, formatZodErrors } from "@/lib/resume-schema";
 import { MonthYearPicker } from "./MonthYearPicker";
@@ -144,7 +145,9 @@ function ExpItem({ exp, index, onChange, onRemove, errors, touched, onTouch }) {
               if (enhancedContent) onChange({ description: enhancedContent });
               toast.success("Description enhanced!");
             } catch (e) {
-              toast.error(e instanceof Error ? e.message : "AI enhance failed");
+              toast.error(
+                getFriendlyErrorMessage(e, "Failed to enhance description. Please try again.")
+              );
             } finally {
               setLoading(false);
             }

@@ -109,12 +109,12 @@ export default function NodeDetail({ node, allNodes = [], onClose, isCompleted =
   })();
 
   return (
-    <div className="absolute inset-0 flex items-end sm:items-start justify-center sm:justify-end p-4 pointer-events-none z-10">
+    <div className="absolute inset-0 flex items-end sm:items-start justify-center sm:justify-end px-4 pt-24 pb-4 pointer-events-none z-10">
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="node-detail-title"
-        className="pointer-events-auto w-full sm:w-96 max-h-[85vh] flex flex-col rounded-2xl shadow-2xl shadow-black/60 overflow-hidden animate-in slide-in-from-right-4 duration-300"
+        className="pointer-events-auto w-full sm:w-96 max-h-full flex flex-col rounded-2xl shadow-2xl shadow-black/60 overflow-hidden animate-in slide-in-from-right-4 duration-300"
         style={{
           background: "rgba(15, 15, 20, 0.97)",
           border: "1px solid rgba(255,255,255,0.15)",

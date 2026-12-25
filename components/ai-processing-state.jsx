@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
-import { Check, Loader2, Sparkles } from "lucide-react";
+import { Check, ListChecks, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 function formatElapsed(seconds) {
@@ -68,12 +68,6 @@ export default function AIProcessingState({
         className
       )}
     >
-      {/* Subtle ambient glow behind top-right corner */}
-      <div
-        aria-hidden
-        className="pointer-events-none absolute -top-12 -right-12 h-32 w-32 rounded-full bg-[#4ade80] opacity-[0.06] blur-3xl"
-      />
-
       {/* Header row */}
       <div
         className={cn(
@@ -83,7 +77,7 @@ export default function AIProcessingState({
       >
         <div className="flex min-w-0 items-center gap-2.5">
           <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-white/15 bg-white/[0.06] text-white">
-            <Sparkles className="h-3.5 w-3.5" />
+            <ListChecks className="h-3.5 w-3.5" />
           </span>
           <h3
             className={cn(
@@ -146,7 +140,7 @@ export default function AIProcessingState({
                   <p
                     className={cn(
                       "text-sm leading-snug",
-                      isCurrent && "ai-shimmer-text font-medium",
+                      isCurrent && "font-medium text-white",
                       isCompleted && "text-zinc-300",
                       isPending && "text-zinc-500"
                     )}

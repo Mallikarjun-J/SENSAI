@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { Sparkles, CircleCheckBig } from "lucide-react";
+import { CircleCheckBig } from "lucide-react";
 import BackButton from "@/components/back-button";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
