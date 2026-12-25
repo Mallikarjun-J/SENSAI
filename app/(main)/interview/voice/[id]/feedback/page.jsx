@@ -10,7 +10,7 @@ import { getVoiceInterviewById, getVoiceFeedbackByInterviewId } from "@/actions/
 import prisma from "@/lib/prisma";
 import dayjs from "dayjs";
 import DetailedBreakdown from "./_components/detailed-breakdown";
-import ReportDownloadButton from "./_components/report-download-button";
+import ReportDownloadButton from "@/components/report-download-button";
 import PrintableReport from "./_components/printable-report";
 
 export const metadata = {
@@ -185,20 +185,19 @@ export default async function VoiceFeedbackPage({ params }) {
 
         {/* ── Header ─────────────────────────────────────────────────────── */}
         <div className="flex flex-col gap-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <BackButton href="/interview/voice" label="Back to Voice Interviews" />
-
-            <ReportDownloadButton />
-          </div>
-          <div>
-            <h1 className="text-4xl font-bold text-white capitalize">
-              {interview.role} Feedback
-            </h1>
-            <p suppressHydrationWarning className="text-muted-foreground mt-1 text-sm">
-              {dayjs(feedback.createdAt).format("MMMM D, YYYY")}
-              {interview.level && ` · ${interview.level}`}
-              {interview.type  && ` · ${interview.type} interview`}
-            </p>
+          <BackButton href="/interview/voice" label="Back to Voice Interviews" />
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+            <div className="min-w-0">
+              <h1 className="text-4xl font-bold text-white capitalize">
+                {interview.role} Feedback
+              </h1>
+              <p suppressHydrationWarning className="text-muted-foreground mt-1 text-sm">
+                {dayjs(feedback.createdAt).format("MMMM D, YYYY")}
+                {interview.level && ` · ${interview.level}`}
+                {interview.type  && ` · ${interview.type} interview`}
+              </p>
+            </div>
+            <ReportDownloadButton className="w-fit shrink-0" />
           </div>
         </div>
 
