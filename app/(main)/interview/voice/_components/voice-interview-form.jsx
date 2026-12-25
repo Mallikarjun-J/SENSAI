@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
+import { getFriendlyErrorMessage } from "@/lib/friendly-error";
 import { Button } from "@/components/ui/button";
 import {
   Select,
@@ -182,7 +183,9 @@ export default function VoiceInterviewForm({
           if (msg.includes("ENOTFOUND") || msg.includes("connect") || msg.includes("fetch")) {
             toast.error("Cannot reach the AI service. Check your internet connection.");
           } else {
-            toast.error(aiErr?.message || "AI question generation failed. Please try again.");
+            toast.error(
+              getFriendlyErrorMessage(aiErr, "AI question generation failed. Please try again.")
+            );
           }
           setLoading(false);
           return;
@@ -220,7 +223,7 @@ export default function VoiceInterviewForm({
       router.push(`/interview/voice/${result.interviewId}`);
     } catch (err) {
       console.error(err);
-      toast.error(err?.message ?? "Something went wrong. Please try again.");
+      toast.error(getFriendlyErrorMessage(err, "Something went wrong. Please try again."));
       setLoading(false);
     }
   };
@@ -462,13 +465,15 @@ export default function VoiceInterviewForm({
                         </SelectTrigger>
                         <SelectContent
                           position="popper"
-                          className="z-50 bg-zinc-900 text-white border-white/15 rounded-md shadow-2xl shadow-black/60"
+                          side="bottom"
+                          sideOffset={8}
+                          className="z-50 max-h-72 w-[var(--radix-select-trigger-width)] rounded-xl border border-white/10 bg-[#121212] p-1.5 text-[#FAFAFA] shadow-2xl"
                         >
                           {resumes.map((r) => (
                             <SelectItem
                               key={r.id}
                               value={r.id}
-                              className="cursor-pointer rounded-md py-2 focus:bg-white/10 focus:text-white"
+                              className="cursor-pointer rounded-lg px-2.5 py-2 text-sm text-[#D4D4D8] transition-colors hover:bg-white hover:text-[#0A0A0A] focus:bg-white focus:text-[#0A0A0A] data-[highlighted]:bg-white data-[highlighted]:text-[#0A0A0A] hover:[&_svg]:text-[#0A0A0A] focus:[&_svg]:text-[#0A0A0A] data-[highlighted]:[&_svg]:text-[#0A0A0A]"
                             >
                               {r.title}
                             </SelectItem>

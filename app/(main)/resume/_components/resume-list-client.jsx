@@ -13,6 +13,7 @@ import {
   parseResumeFromText,
 } from "@/actions/resume";
 import { ConfirmDeleteDialog } from "@/components/confirm-delete-dialog";
+import { getFriendlyErrorMessage } from "@/lib/friendly-error";
 
 function isValidResumeId(id) {
   return typeof id === "string" && id.trim().length > 0 && id !== "." && id !== "..";
@@ -238,7 +239,8 @@ export default function ResumePage() {
         router.push(`/resume/builder/${encodeURIComponent(data.resumeId)}`);
       }
     },
-    onError: (err) => toast.error(err?.message || "Failed to import PDF"),
+    onError: (err) =>
+      toast.error(getFriendlyErrorMessage(err, "Failed to import PDF. Please try again.")),
   });
 
   useEffect(() => {

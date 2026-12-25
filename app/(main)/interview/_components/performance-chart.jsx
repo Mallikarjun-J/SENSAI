@@ -68,17 +68,25 @@ function bucketAssessments(items, mode) {
     }));
 }
 
-export default function PerformanceChart({ assessments }) {
+export default function PerformanceChart({
+  assessments,
+  scoreKey = "quizScore",
+  unit = "%",
+  emptyDescription = "Your quiz scores over time",
+  singularLabel = "quiz",
+  pluralLabel = "quizzes",
+  connectNulls = false,
+}) {
   const [range, setRange] = useState("last15");
 
   const { chartData, description } = useMemo(() => {
     const items = (assessments ?? [])
-      .filter((a) => a?.createdAt && Number.isFinite(Number(a.quizScore)))
-      .map((a) => ({ ts: new Date(a.createdAt), score: Number(a.quizScore) }))
+      .filter((a) => a?.createdAt && Number.isFinite(Number(a?.[scoreKey])))
+      .map((a) => ({ ts: new Date(a.createdAt), score: Number(a[scoreKey]) }))
       .sort((a, b) => a.ts - b.ts);
 
     if (items.length === 0) {
-      return { chartData: [], description: "Your quiz scores over time" };
+      return { chartData: [], description: emptyDescription };
     }
 
     if (range === "last15") {
@@ -91,7 +99,7 @@ export default function PerformanceChart({ assessments }) {
           count: 1,
         })),
         description: `Showing your last ${recent.length} ${
-          recent.length === 1 ? "quiz" : "quizzes"
+          recent.length === 1 ? singularLabel : pluralLabel
         }`,
       };
     }
@@ -116,10 +124,10 @@ export default function PerformanceChart({ assessments }) {
     return {
       chartData: bucketAssessments(items, mode),
       description: `${modeLabel} averages across all ${items.length} ${
-        items.length === 1 ? "quiz" : "quizzes"
+        items.length === 1 ? singularLabel : pluralLabel
       }`,
     };
-  }, [assessments, range]);
+  }, [assessments, range, scoreKey, emptyDescription, singularLabel, pluralLabel]);
 
   return (
     <Card className="min-w-0 border border-white/50">
@@ -150,8 +158,8 @@ export default function PerformanceChart({ assessments }) {
       <CardContent>
         <div className="h-[300px]">
           <ResponsiveContainer width="100%" height="100%">
-            <LineChart data={chartData}>
-              <CartesianGrid strokeDasharray="3 3" />
+            <LineChart data={chartData} margin={{ top: 10, right: 12, bottom: 4, left: 0 }}>
+              <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="rgba(255,255,255,0.08)" />
               <XAxis dataKey="date" minTickGap={28} />
               <YAxis domain={[0, 100]} />
               <Tooltip
@@ -162,11 +170,12 @@ export default function PerformanceChart({ assessments }) {
                       <div className="rounded-lg border border-white/15 bg-black/95 p-2.5 shadow-xl">
                         <p className="text-sm font-medium text-white">
                           {point.count > 1 ? "Avg Score" : "Score"}:{" "}
-                          {point.score}%
+                          {point.score}
+                          {unit}
                         </p>
                         <p className="text-xs text-muted-foreground">
                           {point.detail}
-                          {point.count > 1 ? ` · ${point.count} quizzes` : ""}
+                          {point.count > 1 ? ` · ${point.count} ${pluralLabel}` : ""}
                         </p>
                       </div>
                     );
@@ -177,10 +186,11 @@ export default function PerformanceChart({ assessments }) {
               <Line
                 type="monotone"
                 dataKey="score"
-                stroke="#f472b6"
+                stroke="#a78bfa"
                 strokeWidth={2}
-                dot={chartData.length <= 25 ? { fill: "#f472b6", r: 4 } : false}
-                activeDot={{ fill: "#f472b6", r: 6 }}
+                connectNulls={connectNulls}
+                dot={chartData.length <= 25 ? { fill: "#a78bfa", stroke: "#0a0a0a", strokeWidth: 1.5, r: 4 } : false}
+                activeDot={{ fill: "#a78bfa", stroke: "#0a0a0a", strokeWidth: 2, r: 6 }}
               />
             </LineChart>
           </ResponsiveContainer>

@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Loader2, PenLine } from "lucide-react";
 import { enhanceSummary } from "@/actions/resume";
 import { toast } from "sonner";
+import { getFriendlyErrorMessage } from "@/lib/friendly-error";
 import { Button } from "@/components/ui/button";
 
 export function ProfessionalSummaryForm({ value, onChange }) {
@@ -29,7 +30,9 @@ export function ProfessionalSummaryForm({ value, onChange }) {
               if (enhancedContent) onChange(enhancedContent);
               toast.success("Summary enhanced!");
             } catch (e) {
-              toast.error(e instanceof Error ? e.message : "AI enhance failed");
+              toast.error(
+                getFriendlyErrorMessage(e, "Failed to enhance summary. Please try again.")
+              );
             } finally {
               setLoading(false);
             }

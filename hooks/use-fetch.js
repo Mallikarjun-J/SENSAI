@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { toast } from "sonner";
+import { getFriendlyErrorMessage } from "@/lib/friendly-error";
 
 const useFetch = (cb) => {
   const [data, setData] = useState(undefined);
@@ -16,7 +17,7 @@ const useFetch = (cb) => {
       setError(null);
     } catch (error) {
       setError(error);
-      toast.error(error.message);
+      toast.error(getFriendlyErrorMessage(error, "Something went wrong. Please try again."));
     } finally {
       setLoading(false);
     }

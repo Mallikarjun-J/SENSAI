@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { format } from "date-fns";
 import { Eye, Trash2 } from "lucide-react";
 import { toast } from "sonner";
+import { getFriendlyErrorMessage } from "@/lib/friendly-error";
 import {
   Card,
   CardContent,
@@ -45,7 +46,9 @@ export default function CoverLetterList({ coverLetters }) {
       toast.success("Cover letter deleted successfully!");
       router.refresh();
     } catch (error) {
-      toast.error(error.message || "Failed to delete cover letter");
+      toast.error(
+        getFriendlyErrorMessage(error, "Failed to delete cover letter. Please try again.")
+      );
     }
   };
 
