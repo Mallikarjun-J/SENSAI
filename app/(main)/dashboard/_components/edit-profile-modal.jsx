@@ -2,6 +2,7 @@
 import { useState, useRef, useEffect } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
+import { useClerk } from "@clerk/nextjs";
 import { X, Loader2, Trash2, AlertTriangle } from "lucide-react";
 import { toast } from "sonner";
 import { updateUserProfile, deleteAccount } from "@/actions/user";
@@ -14,6 +15,7 @@ const SAFE_PROFILE_ERRORS = new Set([
 
 export function EditProfileModal({ open, onClose, initialData }) {
   const router = useRouter();
+  const { signOut } = useClerk();
   const [saving, setSaving] = useState(false);
   const [deleteStep, setDeleteStep] = useState(0); // 0 = idle, 1 = confirm visible
   const [deleteConfirmText, setDeleteConfirmText] = useState("");
@@ -141,21 +143,37 @@ export function EditProfileModal({ open, onClose, initialData }) {
     }
     // Step 1 → confirmed
     setDeleting(true);
+    const finishSignOut = async () => {
+      try {
+        await signOut({ redirectUrl: "/" });
+      } catch {
+        // User record is already deleted on Clerk; fall back to hard redirect.
+      }
+      if (typeof window !== "undefined" && window.location.pathname !== "/") {
+        window.location.replace("/");
+      }
+    };
     try {
       const result = await deleteAccount();
       if (result && result.success === false) {
-        toast.error(
-          result.partial
-            ? "Account data was removed, but some external cleanup could not finish."
-            : "Failed to delete account"
-        );
+        const message =
+          typeof result.message === "string" && result.message.trim()
+            ? result.message
+            : result.partial
+              ? "Account data was removed, but some external cleanup could not finish."
+              : "Failed to delete account";
+        toast.error(message);
+        if (result.clerkDeleted) {
+          await finishSignOut();
+          return;
+        }
         setDeleting(false);
         setDeleteStep(0);
         setDeleteConfirmText("");
         return;
       }
       toast.success("Account deleted. Goodbye!");
-      router.push("/");
+      await finishSignOut();
     } catch (e) {
       const message = SAFE_PROFILE_ERRORS.has(e?.message)
         ? e.message
