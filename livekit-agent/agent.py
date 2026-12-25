@@ -43,11 +43,10 @@ MAX_USER_TURNS_CAP = 30
 PARTICIPANT_WAIT_TIMEOUT_SECONDS = 45
 ALLOWED_MODES = {"interview", "generate"}
 _CLOSING_RE = re.compile(
-    r"\b(?:"
-    r"this concludes (?:our|the) interview"
-    r"|that concludes (?:our|the) interview"
-    r"|(?:our|the) interview (?:is|has been|is now) (?:concluded|complete|over)"
-    r"|(?:concludes|conclude) (?:our|the|this) (?:interview|session)"
+    r"(?:^|[.!?]\s+)(?:"
+    r"this concludes (?:our|the|this) (?:interview|session)"
+    r"|that concludes (?:our|the|this) (?:interview|session)"
+    r"|(?:our|the|this) (?:interview|session) (?:is|has been|is now) (?:concluded|complete|over)"
     r")[.!?]?\s*$",
     re.IGNORECASE,
 )
@@ -129,7 +128,9 @@ def _speech_text(message: Any) -> str:
 
         if isinstance(content, list):
             return " ".join(
-                part.text if hasattr(part, "text") else str(part)
+                ("" if part.text is None else str(part.text))
+                if hasattr(part, "text")
+                else ("" if part is None else str(part))
                 for part in content
             )
 
@@ -157,6 +158,8 @@ class InterviewPrepAgent(Agent):
         self._ended = False
         self._session_closed = False
         self._bg_tasks: set[asyncio.Task[Any]] = set()
+        self._watchdog_task: asyncio.Task[Any] | None = None
+        self._end_task: asyncio.Task[Any] | None = None
         self._last_activity = time.monotonic()
 
         conversation_policy = (
@@ -241,6 +244,10 @@ class InterviewPrepAgent(Agent):
 
     def _on_task_done(self, task: asyncio.Task[Any]) -> None:
         self._bg_tasks.discard(task)
+        if task is self._watchdog_task:
+            self._watchdog_task = None
+        if task is self._end_task:
+            self._end_task = None
         if task.cancelled():
             return
         exc = task.exception()
@@ -253,19 +260,57 @@ class InterviewPrepAgent(Agent):
         task.add_done_callback(self._on_task_done)
         return task
 
+    def start_watchdog(self, coro: Any) -> asyncio.Task[Any]:
+        if self._watchdog_task is not None and not self._watchdog_task.done():
+            self._watchdog_task.cancel()
+        task = asyncio.get_running_loop().create_task(coro)
+        self._watchdog_task = task
+        task.add_done_callback(self._on_task_done)
+        return task
+
+    def schedule_end_session(self, reason: str) -> asyncio.Task[Any] | None:
+        if self._end_task is not None and not self._end_task.done():
+            return self._end_task
+        if self._ended:
+            return None
+        task = asyncio.get_running_loop().create_task(self.end_session(reason))
+        self._end_task = task
+        task.add_done_callback(self._on_task_done)
+        return task
+
     def cancel_watchdogs(self) -> None:
         current = asyncio.current_task()
-        for task in list(self._bg_tasks):
-            if task is not current and not task.done():
-                task.cancel()
+        if (
+            self._watchdog_task is not None
+            and self._watchdog_task is not current
+            and not self._watchdog_task.done()
+        ):
+            self._watchdog_task.cancel()
 
     async def cleanup_tasks(self) -> None:
         current = asyncio.current_task()
-        pending = [t for t in list(self._bg_tasks) if t is not current and not t.done()]
+        self.cancel_watchdogs()
+        pending = [
+            t
+            for t in list(self._bg_tasks)
+            if t is not current and t is not self._end_task and not t.done()
+        ]
         for task in pending:
             task.cancel()
+        if self._watchdog_task is not None and self._watchdog_task is not current and not self._watchdog_task.done():
+            pending.append(self._watchdog_task)
         if pending:
             await asyncio.gather(*pending, return_exceptions=True)
+        end_task = self._end_task
+        if end_task is not None and end_task is not current and not end_task.done():
+            try:
+                await asyncio.wait_for(asyncio.shield(end_task), timeout=10)
+            except asyncio.TimeoutError:
+                logger.warning("Timed out waiting for end_session cleanup.")
+                end_task.cancel()
+                await asyncio.gather(end_task, return_exceptions=True)
+            except Exception as error:
+                logger.warning("Error waiting for end_session cleanup: %s", type(error).__name__)
 
     async def close_session(self) -> None:
         if self._session_closed:
@@ -360,6 +405,10 @@ async def entrypoint(ctx: JobContext) -> None:
             await ctx.room.disconnect()
         except Exception:
             pass
+        try:
+            ctx.shutdown(reason="invalid_mode")
+        except Exception:
+            pass
         return
 
     questions = _extract_questions(job_meta)
@@ -441,25 +490,25 @@ async def entrypoint(ctx: JobContext) -> None:
                     _opaque_id(ctx.room.name),
                     user_turns,
                 )
-                agent.track_task(agent.end_session("max_turns"))
+                agent.schedule_end_session("max_turns")
             return
 
         if user_turns >= 1 and _CLOSING_RE.search(text) and not agent._ended:
             logger.info("Closing phrase detected (room=%s) - ending session.", _opaque_id(ctx.room.name))
-            agent.track_task(agent.end_session("closing_phrase"))
+            agent.schedule_end_session("closing_phrase")
 
     @ctx.room.on("participant_disconnected")
     def on_participant_disconnected(_participant: rtc.RemoteParticipant) -> None:
         if not agent._ended and len(ctx.room.remote_participants) == 0:
             logger.info("Candidate disconnected (room=%s) - ending session.", _opaque_id(ctx.room.name))
-            agent.track_task(agent.end_session("participant_disconnected"))
+            agent.schedule_end_session("participant_disconnected")
 
     @ctx.room.on("disconnected")
     def on_room_disconnected(*_args: Any) -> None:
         logger.info("Room disconnected (room=%s).", _opaque_id(ctx.room.name))
         agent.cancel_watchdogs()
         if not agent._ended:
-            agent.track_task(agent.end_session("room_disconnected"))
+            agent.schedule_end_session("room_disconnected")
 
     async def _on_shutdown(*_args: Any) -> None:
         agent._ended = True
@@ -507,8 +556,11 @@ async def entrypoint(ctx: JobContext) -> None:
             pass
         return
 
+    if agent._ended:
+        return
+
     try:
-        agent.track_task(_watchdog())
+        agent.start_watchdog(_watchdog())
         await session.start(
             agent=agent,
             room=ctx.room,

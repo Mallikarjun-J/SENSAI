@@ -11,13 +11,13 @@ export default function ResumeBreakdown({ categories }) {
     <div className="space-y-3">
       <h2 className="text-lg font-bold text-white">Detailed Breakdown</h2>
       <Tabs defaultValue={categories[0].key}>
-        <TabsList className="h-auto w-full justify-start flex-wrap gap-1.5 rounded-md border border-white/10 bg-white/[0.03] p-1">
+        <TabsList className="flex h-auto w-full justify-start gap-1 overflow-x-auto whitespace-nowrap rounded-md border border-white/10 bg-white/[0.03] p-1 sm:grid sm:grid-cols-5">
           {categories.map((cat) => (
             <TabsTrigger
               key={cat.key}
               value={cat.key}
               className={[
-                "rounded-md border border-transparent px-4 py-2 h-auto",
+                "h-auto shrink-0 rounded-md border border-transparent px-3 py-2 text-xs sm:px-3 sm:text-sm",
                 "text-muted-foreground dark:text-muted-foreground font-semibold bg-transparent shadow-none",
                 "data-[state=active]:bg-white dark:data-[state=active]:bg-white",
                 "data-[state=active]:text-black dark:data-[state=active]:text-black",

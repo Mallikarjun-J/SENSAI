@@ -7,24 +7,26 @@ import {
 import {
   Card, CardContent, CardDescription, CardHeader, CardTitle,
 } from "@/components/ui/card";
-import { useEffect, useState } from "react";
+import { useMemo } from "react";
 import { format } from "date-fns";
 
 export default function VoicePerformanceChart({ feedbacks = [] }) {
-  const [chartData, setChartData] = useState([]);
-
-  useEffect(() => {
-    const data = feedbacks.map((f) => ({
-      date: format(new Date(f.createdAt), "MMM dd"),
-      score: f.totalScore ?? 0,
-    }));
-    setChartData(data);
-  }, [feedbacks]);
+  const chartData = useMemo(
+    () =>
+      [...feedbacks]
+        .filter((f) => f?.createdAt && Number.isFinite(Number(f.totalScore)))
+        .sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt))
+        .map((f) => ({
+          date: format(new Date(f.createdAt), "MMM dd"),
+          score: Number(f.totalScore),
+        })),
+    [feedbacks]
+  );
 
   return (
-    <Card className="border border-white/20">
+    <Card className="min-w-0 border border-white/50">
       <CardHeader>
-        <CardTitle className="gradient-title text-3xl md:text-4xl">
+        <CardTitle className="text-base font-bold">
           Performance Trend
         </CardTitle>
         <CardDescription>Your voice interview scores over time</CardDescription>
@@ -54,6 +56,7 @@ export default function VoicePerformanceChart({ feedbacks = [] }) {
                 dataKey="score"
                 stroke="#a78bfa"
                 strokeWidth={2}
+                connectNulls
                 dot={{ fill: "#a78bfa", r: 4 }}
                 activeDot={{ r: 6 }}
               />

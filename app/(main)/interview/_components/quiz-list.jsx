@@ -35,18 +35,22 @@ export default function QuizList({ assessments }) {
   };
 
   return (
-      <Card className={'border border-white/20'}>
+      <Card className="min-w-0 border border-white/50">
         <CardHeader>
-          <div className="flex items-center justify-between ">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <CardTitle className="gradient-title text-3xl md:text-4xl">
+              <CardTitle className="text-base font-bold">
                 Recent Quizzes
               </CardTitle>
               <CardDescription>
                 Review your past quiz performance
               </CardDescription>
             </div>
-            <Button onClick={() => router.push("/interview/mock")}>
+            <Button
+              variant="outline"
+              onClick={() => router.push("/interview/mock")}
+              className="self-start shrink-0 border-white/20 sm:self-auto"
+            >
               Start New Quiz
             </Button>
           </div>
@@ -86,7 +90,7 @@ export default function QuizList({ assessments }) {
                   </CardTitle>
                   <CardDescription className="flex justify-between w-full">
                     <div>Score: {assessment.quizScore.toFixed(1)}%</div>
-                    <div>
+                    <div suppressHydrationWarning>
                       {format(
                         new Date(assessment.createdAt),
                         "MMMM dd, yyyy HH:mm"

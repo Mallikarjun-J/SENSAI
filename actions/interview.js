@@ -1052,6 +1052,7 @@ export async function getVoiceFeedbacksForUser() {
       take: 50,
       select: {
         id: true,
+        interviewId: true,
         totalScore: true,
         createdAt: true,
         categoryScores: true,

@@ -19,21 +19,14 @@ const Page = dynamic(
 const PDF_OPTIONS = { isEvalSupported: false };
 
 export default function PdfThumbnail({ url, className = "", pageNumber = 1 }) {
-  const [mounted, setMounted] = useState(false);
   const [workerReady, setWorkerReady] = useState(false);
   const [hasError, setHasError] = useState(false);
-  const [containerWidth, setContainerWidth] = useState(240);
+  const [containerWidth, setContainerWidth] = useState(0);
+  const [renderedKey, setRenderedKey] = useState("");
   const containerRef = useRef(null);
 
   useEffect(() => {
     let cancelled = false;
-    setMounted(true);
-
-    // Measure container width
-    if (containerRef.current) {
-      const w = containerRef.current.clientWidth;
-      if (w > 0) setContainerWidth(w);
-    }
 
     // Configure self-hosted PDF.js worker (no third-party CDN script execution)
     import("react-pdf")
@@ -51,11 +44,33 @@ export default function PdfThumbnail({ url, className = "", pageNumber = 1 }) {
     };
   }, []);
 
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    const measure = () => {
+      const w = Math.floor(el.clientWidth || 0);
+      if (w > 0) {
+        setContainerWidth((prev) => (prev > 0 && Math.abs(prev - w) < 8 ? prev : w));
+      }
+    };
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
   const safeUrl = getSafePdfUrl(url);
+  const pageKey = `${safeUrl}-${pageNumber}-${containerWidth}`;
+  const isReady = workerReady && containerWidth > 0 && Boolean(safeUrl);
+  const isRendered = renderedKey === pageKey;
 
   if ((url && !safeUrl) || hasError) {
     return (
-      <div ref={containerRef} className={`flex flex-col items-center justify-center p-4 text-center bg-white/[0.02] ${className}`}>
+      <div
+        ref={containerRef}
+        className={`flex flex-col items-center justify-center p-4 text-center bg-white/[0.02] ${className}`}
+      >
         <div className="w-10 h-10 rounded-xl bg-purple-500/10 border border-purple-500/20 flex items-center justify-center mb-2">
           <FileText className="w-5 h-5 text-purple-400" />
         </div>
@@ -65,41 +80,53 @@ export default function PdfThumbnail({ url, className = "", pageNumber = 1 }) {
     );
   }
 
-  if (!mounted || !workerReady || !safeUrl) {
-    return (
-      <div ref={containerRef} className={`flex items-center justify-center bg-white/[0.02] ${className}`}>
-        <Loader2 className="w-5 h-5 text-muted-foreground animate-spin" />
-      </div>
-    );
-  }
-
   return (
     <div
       ref={containerRef}
-      className={`relative overflow-hidden flex items-start justify-center ${className}`}
+      className={`relative overflow-hidden flex items-start justify-center bg-white/[0.02] ${className}`}
     >
-      <Document
-        file={safeUrl}
-        options={PDF_OPTIONS}
-        onLoadError={(err) => {
-          console.warn("[PdfThumbnail] Canvas preview fallback:", err?.name ?? "unknown");
-          setHasError(true);
-        }}
-        loading={
-          <div className="flex items-center justify-center p-8">
-            <Loader2 className="w-5 h-5 text-muted-foreground animate-spin" />
-          </div>
-        }
-        className="w-full flex justify-center"
-      >
-        <Page
-          pageNumber={pageNumber}
-          width={containerWidth}
-          renderTextLayer={false}
-          renderAnnotationLayer={false}
-          className="shadow-sm max-w-full"
-        />
-      </Document>
+      {!isReady ? (
+        <div className="flex min-h-[240px] w-full items-center justify-center">
+          <Loader2 className="w-5 h-5 text-muted-foreground animate-spin" />
+        </div>
+      ) : (
+        <>
+          {!isRendered && (
+            <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center bg-white/[0.02]">
+              <Loader2 className="w-5 h-5 text-muted-foreground animate-spin" />
+            </div>
+          )}
+          <Document
+            file={safeUrl}
+            options={PDF_OPTIONS}
+            onLoadError={(err) => {
+              console.warn("[PdfThumbnail] Load error:", err?.name ?? "unknown", err?.message ?? "");
+              setHasError(true);
+            }}
+            onSourceError={(err) => {
+              console.warn("[PdfThumbnail] Source error:", err?.name ?? "unknown", err?.message ?? "");
+              setHasError(true);
+            }}
+            loading={null}
+            className="w-full flex justify-center"
+          >
+            <Page
+              key={pageKey}
+              pageNumber={pageNumber}
+              width={containerWidth}
+              canvasBackground="#ffffff"
+              renderTextLayer={false}
+              renderAnnotationLayer={false}
+              onRenderSuccess={() => setRenderedKey(pageKey)}
+              onRenderError={(err) => {
+                console.warn("[PdfThumbnail] Render error:", err?.name ?? "unknown", err?.message ?? "");
+                setHasError(true);
+              }}
+              className="w-full max-w-full shadow-sm [&_canvas]:!block [&_canvas]:!h-auto [&_canvas]:!w-full"
+            />
+          </Document>
+        </>
+      )}
     </div>
   );
 }

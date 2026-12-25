@@ -1,9 +1,10 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { FileUp, FileText } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import {
   getUserResumes,
   createResume,
@@ -19,7 +20,7 @@ function isValidResumeId(id) {
 
 function EmptyState({ onCreate }) {
   return (
-    <div className="flex min-h-[400px] flex-col items-center justify-center rounded-md border border-dashed border-white/15 bg-white/[0.02] text-center">
+    <div className="flex min-h-[400px] flex-col items-center justify-center rounded-md border border-dashed border-white/50 bg-white/[0.02] text-center">
       <div className="mb-4 rounded-full bg-primary/10 p-5">
         <svg className="h-9 w-9 text-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
@@ -27,15 +28,12 @@ function EmptyState({ onCreate }) {
       </div>
       <h3 className="mb-1 text-lg font-semibold">No resumes yet</h3>
       <p className="mb-5 text-sm text-muted-foreground">Create your first resume or import an existing one.</p>
-      <button
-        onClick={onCreate}
-        className="inline-flex items-center gap-2 rounded-md bg-primary px-5 py-2.5 text-sm font-medium text-primary-foreground hover:bg-primary/90 transition-all"
-      >
+      <Button onClick={onCreate} className="cursor-pointer">
         <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
         </svg>
         Create Resume
-      </button>
+      </Button>
     </div>
   );
 }
@@ -44,14 +42,6 @@ function ResumeCard({ resume, onDelete, onRename }) {
   const router = useRouter();
   const [editing, setEditing] = useState(false);
   const [title, setTitle] = useState(resume.title);
-
-  const templateColors = {
-    classic: "bg-blue-500/20 text-blue-300 border-blue-500/30",
-    modern: "bg-purple-500/20 text-purple-300 border-purple-500/30",
-    minimal: "bg-zinc-500/20 text-zinc-300 border-zinc-500/30",
-    photo: "bg-amber-500/20 text-amber-300 border-amber-500/30",
-    tech: "bg-emerald-500/20 text-emerald-300 border-emerald-500/30",
-  };
 
   const handleRename = async () => {
     const trimmed = title.trim();
@@ -63,17 +53,22 @@ function ResumeCard({ resume, onDelete, onRename }) {
     setEditing(false);
   };
 
+  const accent =
+    typeof resume.ascentColor === "string" && /^#[0-9a-fA-F]{6}$/.test(resume.ascentColor)
+      ? resume.ascentColor
+      : "#a78bfa";
+
   return (
-    <div className="group flex flex-col overflow-hidden rounded-md border border-white/10 bg-white/[0.03] hover:border-primary/40 hover:bg-white/[0.05] transition-all duration-200">
-      {/* Color bar */}
+    <div className="group relative flex flex-col overflow-hidden rounded-xl border border-white/50 bg-[#0A0A0A] hover:border-white/80 transition-all duration-200">
+      {/* Subtle accent hairline & ambient glow */}
       <div
-        className="h-1.5 w-full"
-        style={{
-          background:
-            typeof resume.ascentColor === "string" && /^#[0-9a-fA-F]{6}$/.test(resume.ascentColor)
-              ? resume.ascentColor
-              : "#a78bfa",
-        }}
+        className="h-0.5 w-full"
+        style={{ background: `linear-gradient(to right, ${accent}, transparent)` }}
+      />
+      <div
+        aria-hidden
+        className="pointer-events-none absolute -top-8 -right-8 h-24 w-24 rounded-full opacity-[0.12] blur-2xl"
+        style={{ background: accent }}
       />
 
       <div className="flex-1 p-5">
@@ -98,13 +93,11 @@ function ResumeCard({ resume, onDelete, onRename }) {
         )}
 
         <div className="mt-2 flex items-center gap-2">
-          <span
-            className={`text-xs px-2 py-0.5 rounded-md border font-medium ${
-              Object.hasOwn(templateColors, resume.template)
-                ? templateColors[resume.template]
-                : templateColors.classic
-            }`}
-          >
+          <span className="inline-flex items-center gap-1.5 text-xs px-2 py-0.5 rounded-md border border-white/15 bg-white/[0.06] text-zinc-200 font-medium">
+            <span
+              className="h-1.5 w-1.5 rounded-full shrink-0"
+              style={{ backgroundColor: accent }}
+            />
             {resume.template ?? "classic"}
           </span>
           <span className="text-xs text-muted-foreground">
@@ -120,7 +113,7 @@ function ResumeCard({ resume, onDelete, onRename }) {
               router.push(`/resume/builder/${encodeURIComponent(resume.id)}`);
             }
           }}
-          className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-md bg-primary/10 border border-primary/25 px-3 py-2 text-sm font-medium text-primary hover:bg-primary/20 transition-all"
+          className="flex-1 cursor-pointer inline-flex items-center justify-center gap-1.5 rounded-md bg-white px-3 py-2 text-sm font-semibold text-black hover:bg-white/90 transition-colors"
         >
           <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
@@ -224,10 +217,15 @@ export default function ResumePage() {
       fd.append("file", pdfFile);
       fd.append("title", importTitle.trim());
       const res = await fetch("/api/parse-resume-pdf", { method: "POST", body: fd });
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        throw new Error("Failed to parse PDF");
+        const message =
+          typeof data?.error === "string" && data.error.trim()
+            ? data.error.trim()
+            : "Failed to parse PDF";
+        throw new Error(message);
       }
-      return res.json();
+      return data;
     },
     onSuccess: (data) => {
       toast.success("PDF imported!");
@@ -240,38 +238,55 @@ export default function ResumePage() {
         router.push(`/resume/builder/${encodeURIComponent(data.resumeId)}`);
       }
     },
-    onError: () => toast.error("Failed to import PDF"),
+    onError: (err) => toast.error(err?.message || "Failed to import PDF"),
   });
 
+  useEffect(() => {
+    if (!createOpen && !importOpen) return;
+    const onKeyDown = (e) => {
+      if (e.key !== "Escape") return;
+      if (createOpen && !createMut.isPending) {
+        setCreateOpen(false);
+      } else if (importOpen && !importPdfMut.isPending && !importTextMut.isPending) {
+        setImportOpen(false);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [createOpen, importOpen, createMut.isPending, importPdfMut.isPending, importTextMut.isPending]);
+
   return (
-    <div className="container mx-auto px-4 py-10">
+    <div className="space-y-8">
       {/* Header */}
-      <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-4xl font-bold gradient-title">My Resumes</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
+          <h1 className="text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-bold gradient-title">My Resumes</h1>
+          <p className="mt-2 text-sm text-muted-foreground sm:text-base">
             Build, edit, and export ATS-ready resumes
           </p>
         </div>
         <div className="flex gap-2">
-          <button
+          <Button
+            type="button"
+            variant="outline"
             onClick={() => { setImportOpen(true); setImportTab("pdf"); }}
-            className="inline-flex items-center gap-2 rounded-md border border-white/15 bg-white/5 px-4 py-2 text-sm font-medium hover:bg-white/10 transition-all"
+            className="cursor-pointer border-white/20"
           >
             <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
             </svg>
             Import
-          </button>
-          <button
+          </Button>
+          <Button
+            type="button"
             onClick={() => setCreateOpen(true)}
-            className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 transition-all"
+            className="cursor-pointer"
           >
             <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
             </svg>
             Create New
-          </button>
+          </Button>
         </div>
       </div>
 
@@ -296,9 +311,9 @@ export default function ResumePage() {
           ))}
           <button
               onClick={() => setCreateOpen(true)}
-              className="flex min-h-[160px] flex-col items-center justify-center gap-2 rounded-md border border-dashed border-white/15 text-muted-foreground hover:border-primary/40 hover:text-primary hover:bg-white/[0.02] transition-all group"
+              className="flex min-h-[160px] cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-white/25 text-muted-foreground hover:border-white/50 hover:text-white hover:bg-white/[0.02] transition-all group"
             >
-              <div className="rounded-full border border-white/15 p-3 group-hover:border-primary/40 transition-all">
+              <div className="rounded-full border border-white/20 p-3 group-hover:border-white/50 transition-all">
                 <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
                 </svg>
@@ -310,12 +325,36 @@ export default function ResumePage() {
 
       {/* ── CREATE MODAL ── */}
       {createOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
-          <div className="w-full max-w-md rounded-2xl border border-white/15 bg-zinc-950 text-white p-6 shadow-2xl">
-            <h2 className="mb-4 text-lg font-semibold">Create New Resume</h2>
-            <form onSubmit={(e) => { e.preventDefault(); createMut.mutate(); }} className="space-y-4">
-              <div className="space-y-1.5">
-                <label className="text-sm font-medium">Resume Title</label>
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4"
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !createMut.isPending) setCreateOpen(false);
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="create-resume-modal-title"
+            className="w-full max-w-md rounded-xl border border-white/50 bg-[#0A0A0A] text-white p-6 shadow-2xl"
+          >
+            <div className="mb-5 flex items-center justify-between">
+              <h2 id="create-resume-modal-title" className="text-base font-bold text-white">
+                Create New Resume
+              </h2>
+              <button
+                type="button"
+                onClick={() => setCreateOpen(false)}
+                aria-label="Close create modal"
+                className="cursor-pointer rounded-md p-1.5 text-muted-foreground hover:text-white hover:bg-white/10 transition-colors"
+              >
+                <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
+            </div>
+            <form onSubmit={(e) => { e.preventDefault(); createMut.mutate(); }} className="space-y-5">
+              <div className="space-y-2">
+                <label className="text-sm font-medium text-white">Resume Title</label>
                 <input
                   required
                   autoFocus
@@ -323,16 +362,25 @@ export default function ResumePage() {
                   maxLength={120}
                   onChange={(e) => setNewTitle(e.target.value)}
                   placeholder="e.g. Frontend Developer - Google"
-                  className="w-full rounded-md border border-white/10 bg-white/5 px-3 py-2.5 text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all"
+                  className="h-11 w-full rounded-md border border-white/10 bg-white/5 px-4 text-sm text-white placeholder:text-muted-foreground outline-none focus:border-primary/50 transition-colors"
                 />
               </div>
-              <div className="flex gap-2 pt-1">
-                <button type="button" onClick={() => setCreateOpen(false)} className="flex-1 rounded-md border border-white/15 bg-white/5 py-2.5 text-sm hover:bg-white/10 transition-all">
+              <div className="flex gap-3 border-t border-white/10 pt-5">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setCreateOpen(false)}
+                  className="h-11 flex-1 cursor-pointer rounded-md border-white/15 bg-transparent text-white hover:bg-white/10 hover:text-white"
+                >
                   Cancel
-                </button>
-                <button type="submit" disabled={createMut.isPending || !newTitle.trim()} className="flex-1 rounded-md bg-primary py-2.5 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50 transition-all">
+                </Button>
+                <Button
+                  type="submit"
+                  disabled={createMut.isPending || !newTitle.trim()}
+                  className="h-11 flex-1 cursor-pointer rounded-md bg-white font-semibold text-black hover:bg-white/90 disabled:opacity-50"
+                >
                   {createMut.isPending ? "Creating…" : "Create"}
-                </button>
+                </Button>
               </div>
             </form>
           </div>
@@ -341,12 +389,35 @@ export default function ResumePage() {
 
       {/* ── IMPORT MODAL ── */}
       {importOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
-          <div className="w-full max-w-lg rounded-2xl border border-white/15 bg-zinc-950 text-white p-6 shadow-2xl">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4"
+          onClick={(e) => {
+            if (
+              e.target === e.currentTarget &&
+              !importPdfMut.isPending &&
+              !importTextMut.isPending
+            ) {
+              setImportOpen(false);
+            }
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="import-resume-modal-title"
+            className="w-full max-w-lg rounded-xl border border-white/50 bg-[#0A0A0A] text-white p-6 shadow-2xl"
+          >
             <div className="mb-5 flex items-center justify-between">
-              <h2 className="text-lg font-semibold">Import Resume</h2>
-              <button onClick={() => setImportOpen(false)} className="rounded-md p-1.5 text-muted-foreground hover:text-foreground hover:bg-white/10 transition-all">
-                <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <h2 id="import-resume-modal-title" className="text-base font-bold text-white">
+                Import Resume
+              </h2>
+              <button
+                type="button"
+                onClick={() => setImportOpen(false)}
+                aria-label="Close import modal"
+                className="cursor-pointer rounded-md p-1.5 text-muted-foreground hover:text-white hover:bg-white/10 transition-colors"
+              >
+                <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
                 </svg>
               </button>
@@ -355,48 +426,52 @@ export default function ResumePage() {
             {/* Tabs */}
             <div className="mb-5 flex rounded-md border border-white/10 bg-white/5 p-1 gap-1">
               <button
+                type="button"
                 onClick={() => setImportTab("pdf")}
-                className={`flex-1 inline-flex items-center justify-center gap-2 rounded-md py-2 text-sm font-medium transition-all ${importTab === "pdf" ? "bg-white text-black shadow-sm" : "text-zinc-400 hover:text-white"}`}
+                className={`flex-1 cursor-pointer inline-flex items-center justify-center gap-2 rounded-md py-2 text-sm font-medium transition-colors ${importTab === "pdf" ? "bg-white text-black shadow-sm" : "text-muted-foreground hover:text-white hover:bg-white/5"}`}
               >
                 <FileUp className="h-4 w-4" />
                 Upload PDF
               </button>
               <button
+                type="button"
                 onClick={() => setImportTab("text")}
-                className={`flex-1 inline-flex items-center justify-center gap-2 rounded-md py-2 text-sm font-medium transition-all ${importTab === "text" ? "bg-white text-black shadow-sm" : "text-zinc-400 hover:text-white"}`}
+                className={`flex-1 cursor-pointer inline-flex items-center justify-center gap-2 rounded-md py-2 text-sm font-medium transition-colors ${importTab === "text" ? "bg-white text-black shadow-sm" : "text-muted-foreground hover:text-white hover:bg-white/5"}`}
               >
                 <FileText className="h-4 w-4" />
                 Paste Text
               </button>
             </div>
 
-            <div className="space-y-4">
-              <div className="space-y-1.5">
-                <label className="text-sm font-medium">Resume Title (optional)</label>
+            <div className="space-y-5">
+              <div className="space-y-2">
+                <label className="text-sm font-medium text-white">Resume Title (optional)</label>
                 <input
                   value={importTitle}
                   maxLength={120}
                   onChange={(e) => setImportTitle(e.target.value)}
                   placeholder="e.g. Software Engineer 2025"
-                  className="w-full rounded-md border border-white/10 bg-white/5 px-3 py-2.5 text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all"
+                  className="h-11 w-full rounded-md border border-white/10 bg-white/5 px-4 text-sm text-white placeholder:text-muted-foreground outline-none focus:border-primary/50 transition-colors"
                 />
               </div>
 
               {importTab === "pdf" ? (
-                <div className="space-y-3">
-                  <div className="rounded-xl border border-dashed border-white/20 bg-white/[0.02] p-6 text-center">
+                <div className="space-y-5">
+                  <div className="rounded-md border border-dashed border-white/20 bg-white/[0.02] p-6 text-center">
                     {pdfFile ? (
                       <div className="flex items-center justify-center gap-3">
-                        <svg className="h-8 w-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <svg className="h-8 w-8 shrink-0 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
                         </svg>
-                        <div className="text-left">
+                        <div className="text-left min-w-0">
                           <p className="text-sm font-medium text-white">PDF ready</p>
                           <p className="text-xs text-muted-foreground truncate max-w-48">{pdfName}</p>
                         </div>
                         <button
+                          type="button"
+                          aria-label="Remove selected PDF"
                           onClick={() => { setPdfFile(null); setPdfName(""); }}
-                          className="ml-auto text-muted-foreground hover:text-red-400 transition-colors"
+                          className="ml-auto cursor-pointer text-muted-foreground hover:text-red-400 transition-colors"
                         >
                           <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -409,7 +484,7 @@ export default function ResumePage() {
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
                         </svg>
                         <p className="mb-3 text-sm text-muted-foreground">Pick your existing resume PDF (max 4 MB)</p>
-                        <label className="cursor-pointer inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 transition-all">
+                        <label className="cursor-pointer inline-flex h-9 items-center gap-2 rounded-md border border-white/20 bg-white/5 px-4 text-sm font-medium text-white hover:bg-white/10 transition-colors">
                           <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
                           </svg>
@@ -462,33 +537,39 @@ export default function ResumePage() {
                       </div>
                     )}
                   </div>
-                  <button
-                    disabled={!pdfFile || importPdfMut.isPending}
-                    onClick={() => importPdfMut.mutate()}
-                    className="w-full rounded-md bg-primary py-2.5 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-40 disabled:cursor-not-allowed transition-all"
-                  >
-                    {importPdfMut.isPending ? "Parsing PDF with AI…" : "Import & Parse PDF"}
-                  </button>
+                  <div className="border-t border-white/10 pt-5">
+                    <Button
+                      type="button"
+                      disabled={!pdfFile || importPdfMut.isPending}
+                      onClick={() => importPdfMut.mutate()}
+                      className="h-11 w-full cursor-pointer rounded-md bg-white font-semibold text-black hover:bg-white/90 disabled:opacity-40 disabled:cursor-not-allowed"
+                    >
+                      {importPdfMut.isPending ? "Parsing PDF with AI…" : "Import & Parse PDF"}
+                    </Button>
+                  </div>
                 </div>
               ) : (
-                <div className="space-y-3">
-                  <div className="space-y-1.5">
-                    <label className="text-sm font-medium">Paste Resume Text</label>
+                <div className="space-y-5">
+                  <div className="space-y-2">
+                    <label className="text-sm font-medium text-white">Paste Resume Text</label>
                     <textarea
                       rows={8}
                       value={resumeText}
                       onChange={(e) => setResumeText(e.target.value)}
                       placeholder="Paste the full text content of your existing resume here..."
-                      className="w-full rounded-md border border-white/10 bg-white/5 px-3 py-2 text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all resize-none"
+                      className="w-full rounded-md border border-white/10 bg-white/5 px-4 py-3 text-sm text-white placeholder:text-muted-foreground outline-none focus:border-primary/50 transition-colors resize-none"
                     />
                   </div>
-                  <button
-                    disabled={!resumeText.trim() || importTextMut.isPending}
-                    onClick={() => importTextMut.mutate()}
-                    className="w-full rounded-md bg-primary py-2.5 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-40 disabled:cursor-not-allowed transition-all"
-                  >
-                    {importTextMut.isPending ? "Parsing with AI…" : "Import & Parse Text"}
-                  </button>
+                  <div className="border-t border-white/10 pt-5">
+                    <Button
+                      type="button"
+                      disabled={!resumeText.trim() || importTextMut.isPending}
+                      onClick={() => importTextMut.mutate()}
+                      className="h-11 w-full cursor-pointer rounded-md bg-white font-semibold text-black hover:bg-white/90 disabled:opacity-40 disabled:cursor-not-allowed"
+                    >
+                      {importTextMut.isPending ? "Parsing with AI…" : "Import & Parse Text"}
+                    </Button>
+                  </div>
                 </div>
               )}
             </div>

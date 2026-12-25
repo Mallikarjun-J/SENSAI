@@ -19,7 +19,7 @@ const OnboardingPage = async() => {
   return (
     <main className="mx-auto max-w-2xl space-y-6">
       <div>
-        <h1 className="text-2xl font-bold gradient-title sm:text-3xl md:text-4xl">
+        <h1 className="text-3xl sm:text-4xl md:text-5xl font-bold gradient-title">
           Complete Your Profile
         </h1>
         <p className="mt-1 text-sm text-muted-foreground sm:text-base">

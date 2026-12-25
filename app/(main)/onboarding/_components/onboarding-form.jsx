@@ -35,7 +35,7 @@ const SELECT_TRIGGER_CLASS =
   "w-full cursor-pointer data-[size=default]:h-11 rounded-md border border-white/10 bg-white/5 px-4 text-sm text-white shadow-none transition-colors hover:border-white/20 hover:bg-white/[0.08] focus-visible:border-white/30 focus-visible:ring-0 data-[state=open]:border-white/30 dark:bg-white/5 dark:hover:bg-white/[0.08]";
 
 const SELECT_CONTENT_CLASS =
-  "z-50 max-h-72 w-[var(--radix-select-trigger-width)] rounded-xl border border-white/10 bg-[#121212]/95 p-1.5 text-[#FAFAFA] shadow-2xl backdrop-blur-md";
+  "z-50 max-h-72 w-[var(--radix-select-trigger-width)] rounded-xl border border-white/10 bg-[#121212] p-1.5 text-[#FAFAFA] shadow-2xl";
 
 const SELECT_ITEM_CLASS =
   "cursor-pointer rounded-lg px-2.5 py-2 text-sm text-[#D4D4D8] transition-colors hover:bg-white hover:text-[#0A0A0A] focus:bg-white focus:text-[#0A0A0A] data-[highlighted]:bg-white data-[highlighted]:text-[#0A0A0A] hover:[&_svg]:text-[#0A0A0A] focus:[&_svg]:text-[#0A0A0A] data-[highlighted]:[&_svg]:text-[#0A0A0A]";
@@ -87,7 +87,7 @@ const OnboardingForm = () => {
 
 
   return (
-    <div className="rounded-xl border border-white/20 bg-card text-card-foreground shadow-sm p-6 sm:p-8">
+    <div className="rounded-xl border border-white/50 bg-[#0A0A0A] text-white shadow-sm p-6 sm:p-8">
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
         <div className="space-y-2">
           <Label htmlFor="industry" className="text-sm font-medium text-white">
@@ -235,7 +235,7 @@ const OnboardingForm = () => {
 
         <Button
           type="submit"
-          className="h-11 w-full cursor-pointer font-semibold"
+          className="h-11 w-full cursor-pointer bg-white font-semibold text-black hover:bg-white/90"
           disabled={updateLoading}
         >
           {updateLoading ? (

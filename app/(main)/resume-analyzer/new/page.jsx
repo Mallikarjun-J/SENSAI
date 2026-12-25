@@ -44,7 +44,7 @@ export default async function NewAnalysisPage() {
       <div className="flex flex-col gap-4">
         <BackButton href="/resume-analyzer" label="Back to Resume Analyzer" />
         <div>
-          <h1 className="text-2xl sm:text-3xl md:text-4xl font-bold gradient-title">Analyze Your Resume</h1>
+          <h1 className="text-3xl sm:text-4xl md:text-5xl font-bold gradient-title">Analyze Your Resume</h1>
           <p className="text-muted-foreground">
             Get AI feedback on ATS compatibility, content, structure, tone, and skills.
           </p>
@@ -52,7 +52,7 @@ export default async function NewAnalysisPage() {
       </div>
 
       {/* Form card */}
-      <div className="max-w-2xl mx-auto rounded-xl border border-white/20 bg-card text-card-foreground shadow-sm p-4 sm:p-8">
+      <div className="max-w-2xl mx-auto rounded-xl border border-white/50 bg-[#0A0A0A] text-white shadow-sm p-6 sm:p-8">
         <UploadForm resumes={resumes} now={now} />
       </div>
     </div>

@@ -73,7 +73,7 @@ All env var **key names** used across the project (values redacted):
 | `NEXT_PUBLIC_CLERK_SIGN_IN_FORCE_REDIRECT_URL` | Clerk | Redirect after sign-in → `/onboarding` |
 | `DATABASE_URL` | Prisma | Neon PostgreSQL connection string |
 | `GEMINI_API_KEY` | Server actions | Google Gemini API key (cover letters, quizzes, insights) |
-| `ROADMAP_API` | `actions/roadmap.js` | Separate Gemini key for roadmap generation |
+| `ROADMAP_API_KEY` | `actions/roadmap.js` | Separate Gemini key for roadmap generation |
 | `RESUME_ANALYSIS_KEY` | `lib/resume-ai.js` | Gemini key for resume analysis |
 | `NEXT_PUBLIC_LIVEKIT_URL` | Frontend LiveKit client | LiveKit WebSocket URL |
 | `LIVEKIT_URL` | Python agent / API | LiveKit server URL |
@@ -560,7 +560,7 @@ Uses helper `getDbUser()` for auth.
 **Constants**: `ROADMAP_LIMIT = 2`, `PHASE_SPACING = 600`, `BRANCH_OFFSET = 380`, `STEP_SPACING = 280`
 
 #### `generateRoadmap(career, { skills = [], experience = 0 })`
-- **AI Model**: `gemini-2.5-flash` using `process.env.ROADMAP_API`
+- **AI Model**: `gemini-2.5-flash` using `process.env.ROADMAP_API_KEY`
 - Generates phases with steps, parses text iteratively
 - Builds ReactFlow node layout with positioning math using the spacing constants
 - **YouTube integration**: Scrapes `https://www.youtube.com/results?search_query=...` HTML to extract video links dynamically

@@ -33,7 +33,7 @@ export default function RoadmapCard({ roadmap }) {
   };
 
   return (
-    <div className="group rounded-2xl border border-white/10 bg-gradient-to-b from-[#1A1C20] to-[#08090D] p-6 flex flex-col gap-4 hover:border-white/20 transition-all duration-300 hover:shadow-lg hover:shadow-white/5 relative overflow-hidden">
+    <div className="group rounded-2xl border border-white/50 bg-gradient-to-b from-[#1A1C20] to-[#08090D] p-6 flex flex-col gap-4 hover:border-white/75 transition-all duration-300 hover:shadow-lg hover:shadow-white/5 relative overflow-hidden">
       {/* Glow accent */}
       <div className="absolute top-0 right-0 w-32 h-32 rounded-full bg-white opacity-5 blur-2xl pointer-events-none" />
 

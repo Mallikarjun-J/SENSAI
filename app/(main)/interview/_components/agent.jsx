@@ -8,6 +8,7 @@ import { Room, RoomEvent, Track, ParticipantKind } from "livekit-client";
 import { motion } from "framer-motion";
 import { createVoiceFeedback } from "@/actions/interview";
 import { Mic, MicOff, PhoneOff, Phone, Loader2, Video, VideoOff } from "lucide-react";
+import AIProcessingState from "@/components/ai-processing-state";
 
 const CallStatus = {
   INACTIVE:   "INACTIVE",
@@ -239,8 +240,8 @@ const Agent = ({
     if (!cleaned) return;
     setMessages((prev) => {
       if (prev.length >= 200) return prev;
-      const recent = prev.slice(-3);
-      if (recent.some((item) => item.role === role && item.content === cleaned)) return prev;
+      const last = prev[prev.length - 1];
+      if (last && last.role === role && last.content === cleaned) return prev;
       return [...prev, { role, content: cleaned }];
     });
   };
@@ -281,7 +282,7 @@ const Agent = ({
         } catch {}
       });
       targetRoom.removeAllListeners();
-      targetRoom.disconnect();
+      Promise.resolve(targetRoom.disconnect()).catch(() => {});
     } catch (err) {
       console.error("Error disconnecting room:", err?.name ?? "unknown");
     }
@@ -412,10 +413,11 @@ const Agent = ({
 
             if (role === "assistant") {
               if (!isFinal) {
+                if (segId && processedSegmentIdsRef.current.has(segId)) return;
                 setLiveText(text);
               } else {
-                if (segId && !trackSegmentId(segId)) return;
                 setLiveText("");
+                if (segId && !trackSegmentId(segId)) return;
                 appendTranscriptMessage(role, text);
               }
             } else {
@@ -474,14 +476,16 @@ const Agent = ({
           (parsed.role === "assistant" || parsed.role === "user")
         ) {
           const segId = parsed.id ?? parsed.segmentId;
-          if (typeof segId === "string" && !trackSegmentId(`data:${segId}`)) return;
+          if (typeof segId === "string" && !trackSegmentId(segId)) return;
           appendTranscriptMessage(parsed.role, parsed.content);
         }
         if (parsed?.event === "session-ended") {
           callGenRef.current += 1;
-          setCallStatus(CallStatus.FINISHED);
-          stopCamera();
-          cleanupRoom();
+          setTimeout(() => {
+            setCallStatus(CallStatus.FINISHED);
+            stopCamera();
+            cleanupRoom();
+          }, 250);
         }
       } catch {
         // ignore non-JSON
@@ -537,21 +541,38 @@ const Agent = ({
     const handleLeave = () => {
       cleanupRoom();
     };
+    const handlePopState = () => {
+      callGenRef.current += 1;
+      cleanupRoom();
+      setCallStatus((current) =>
+        current === CallStatus.ACTIVE || current === CallStatus.CONNECTING
+          ? CallStatus.IDLE
+          : current
+      );
+    };
 
     window.addEventListener("beforeunload", handleLeave);
     window.addEventListener("pagehide", handleLeave);
-    window.addEventListener("popstate", handleLeave);
+    window.addEventListener("popstate", handlePopState);
 
     return () => {
       window.removeEventListener("beforeunload", handleLeave);
       window.removeEventListener("pagehide", handleLeave);
-      window.removeEventListener("popstate", handleLeave);
+      window.removeEventListener("popstate", handlePopState);
       cleanupRoom();
     };
   }, []);
 
   /* ── Feedback + navigation ──────────────────────────────────────────── */
   const handleGenerateFeedback = async (msgs) => {
+    const hasUserTurn = (msgs ?? []).some(
+      (m) => m?.role === "user" && typeof m?.content === "string" && m.content.trim().length > 0
+    );
+    if (!hasUserTurn) {
+      setIsGeneratingReport(false);
+      setReportError("No answers were recorded during this session. Restart the interview to generate feedback.");
+      return;
+    }
     try {
       const result = await createVoiceFeedback({
         interviewId,
@@ -689,7 +710,7 @@ const Agent = ({
 
   const toggleMute = async () => {
     const room = roomRef.current;
-    if (!room || muteInFlightRef.current) return;
+    if (!room || startingRef.current || muteInFlightRef.current) return;
     muteInFlightRef.current = true;
     try {
       const nextEnabled = !room.localParticipant.isMicrophoneEnabled;
@@ -748,47 +769,14 @@ const Agent = ({
       "Finalising your report",
     ];
 
-    const currentStepLabel = steps[Math.min(reportStep, steps.length - 1)];
-
     return (
       <div className="flex items-center justify-center min-h-[500px] w-full px-4">
-        <div className="w-full max-w-md rounded-xl border border-white/15 bg-white/[0.03] p-8 sm:p-12 text-center space-y-6 shadow-2xl">
-          {/* Glowing white orb spinner */}
-          <div className="relative w-28 h-28 mx-auto">
-            <div className="absolute inset-0 bg-white/15 rounded-full animate-ping scale-150 opacity-30" />
-            <div className="absolute inset-2 bg-white/10 rounded-full animate-pulse" />
-            <div className="relative w-28 h-28 bg-white rounded-full flex items-center justify-center shadow-2xl shadow-white/15">
-              <Loader2 className="w-10 h-10 text-black animate-spin" />
-            </div>
-          </div>
-
-          {/* Heading & active step */}
-          <div>
-            <h2 className="text-xl sm:text-2xl font-bold text-white mb-2">
-              Analyzing your interview
-            </h2>
-            <p className="text-sm text-muted-foreground min-h-[20px] transition-all duration-500">
-              {currentStepLabel}…
-            </p>
-          </div>
-
-          {/* Progress dots / pills */}
-          <div className="flex items-center justify-center gap-1.5">
-            {steps.map((_, i) => (
-              <div
-                key={i}
-                className={cn(
-                  "h-1 rounded-full transition-all duration-500",
-                  i === reportStep ? "w-8 bg-white shadow-sm shadow-white/40" : "w-1.5 bg-white/15"
-                )}
-              />
-            ))}
-          </div>
-
-          <p className="text-xs text-muted-foreground">
-            Usually takes 15–30 seconds
-          </p>
-        </div>
+        <AIProcessingState
+          title="Analyzing your interview"
+          steps={steps}
+          activeStep={reportStep}
+          estimate="Usually takes 15–30 seconds"
+        />
       </div>
     );
   }
@@ -996,7 +984,7 @@ const Agent = ({
         {callStatus !== CallStatus.ACTIVE ? (
           <button
             onClick={handleCall}
-            disabled={isConnecting}
+            disabled={isConnecting || (type === "generate" && callStatus === CallStatus.FINISHED)}
             className="relative inline-flex items-center justify-center gap-2 px-10 py-3.5 font-bold text-sm text-black bg-white hover:bg-white/90 active:bg-white/80 rounded-md shadow-sm transition-all duration-200 min-w-40 disabled:opacity-60 cursor-pointer"
           >
             {isConnecting && (

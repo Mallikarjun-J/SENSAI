@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { X, Plus, Loader2, Cpu, ArrowRight, ArrowLeft, ListChecks } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -13,6 +13,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import AIProcessingState from "@/components/ai-processing-state";
 import { normalizeSkillTitles, saveSkillsToProfile } from "@/actions/user";
 
 export default function SkillReviewModal({ open, rawTitles = [], onClose, onSaved }) {
@@ -27,14 +28,33 @@ export default function SkillReviewModal({ open, rawTitles = [], onClose, onSave
   const [customInput, setCustomInput] = useState("");
   const [saving, setSaving] = useState(false);
 
-  /* ── Stage 1: remove title from preview list ──────────────────────────── */
-  const removeTitle = (titleToRemove) => {
-    setSelectedTitles((prev) => prev.filter((t) => t !== titleToRemove));
+  // Prevent duplicate AI calls for the exact same selection or double-clicks
+  const lastAnalysisRef = useRef({ key: null, recognized: [], skipped: [] });
+  const inFlightRef = useRef(false);
+
+  /* ── Stage 1: remove a single title by index ──────────────────────────── */
+  const removeTitle = (idxToRemove) => {
+    setSelectedTitles((prev) => prev.filter((_, idx) => idx !== idxToRemove));
   };
 
-  /* ── Trigger AI normalization on user request ─────────────────────────── */
+  /* ── Trigger AI normalization on user request (1 batched call, cached) ── */
   const handleStartAnalysis = async () => {
-    if (!selectedTitles.length) return;
+    if (!selectedTitles.length || inFlightRef.current) return;
+
+    const titlesKey = [...selectedTitles]
+      .map((t) => t.trim().toLowerCase())
+      .sort()
+      .join("||");
+
+    if (lastAnalysisRef.current.key === titlesKey) {
+      setRecognized(lastAnalysisRef.current.recognized);
+      setSkipped(lastAnalysisRef.current.skipped);
+      setCustomInput("");
+      setStep("review");
+      return;
+    }
+
+    inFlightRef.current = true;
     setStep("review");
     setNormalizing(true);
     setRecognized([]);
@@ -43,12 +63,14 @@ export default function SkillReviewModal({ open, rawTitles = [], onClose, onSave
 
     try {
       const { recognized: r, skipped: s } = await normalizeSkillTitles(selectedTitles);
+      lastAnalysisRef.current = { key: titlesKey, recognized: r, skipped: s };
       setRecognized(r);
       setSkipped(s);
     } catch {
       toast.error("Failed to analyse skills. You can still add them manually.");
       setRecognized(selectedTitles);
     } finally {
+      inFlightRef.current = false;
       setNormalizing(false);
     }
   };
@@ -98,50 +120,39 @@ export default function SkillReviewModal({ open, rawTitles = [], onClose, onSave
 
   return (
     <Dialog open={open} onOpenChange={(v) => !v && onClose?.()}>
-      <DialogContent className="sm:max-w-lg border-white/10 bg-zinc-950">
-        <DialogHeader>
-          <DialogTitle className="text-white flex items-center gap-2">
-            {step === "preview" ? (
-              <>
-                <ListChecks className="h-4 w-4 text-white" />
-                Completed Steps to Add
-              </>
-            ) : (
-              <>
-                <ListChecks className="h-4 w-4 text-white" />
-                Review Skills to Add
-              </>
-            )}
+      <DialogContent className="rounded-xl border border-white/50 bg-[#0A0A0A] text-white shadow-2xl sm:max-w-lg">
+        <DialogHeader className="border-b border-white/10 pb-4">
+          <DialogTitle className="flex items-center gap-2 text-base font-bold text-white">
+            <ListChecks className="h-4 w-4 text-white" />
+            {step === "preview" ? "Completed Steps to Add" : "Review Skills to Add"}
           </DialogTitle>
-          <DialogDescription className="text-muted-foreground text-sm">
+          <DialogDescription className="text-sm text-muted-foreground">
             {step === "preview"
-              ? "Review the completed roadmap steps below. Click 'Extract Skills with AI' to identify resume-ready skills."
+              ? "Review the completed roadmap steps below. Click 'Extract Skills with AI' to identify resume-ready skills in a single batch."
               : "AI has identified the skills below. Remove what you don't want, add back skipped items, or type a custom skill."}
           </DialogDescription>
         </DialogHeader>
 
         {/* ── STAGE 1: PREVIEW COMPLETED STEPS (NO AI CALL YET) ─────────── */}
         {step === "preview" && (
-          <div className="space-y-3 py-2">
-            <div className="flex items-center justify-between text-xs text-white/50">
+          <div className="space-y-3 py-1">
+            <div className="flex items-center justify-between text-xs text-muted-foreground">
               <span>Completed Steps ({selectedTitles.length})</span>
-              {selectedTitles.length > 0 && (
-                <span className="text-[11px] text-muted-foreground">Ready to extract</span>
-              )}
+              {selectedTitles.length > 0 && <span>1 AI batch call</span>}
             </div>
 
             {selectedTitles.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-white/10 p-6 text-center text-sm text-muted-foreground">
+              <div className="rounded-md border border-dashed border-white/15 p-6 text-center text-sm text-muted-foreground">
                 No steps selected. Check off steps in your roadmap to add them.
               </div>
             ) : (
-              <div className="max-h-64 overflow-y-auto space-y-2 pr-1">
+              <div className="max-h-64 space-y-2 overflow-y-auto pr-1">
                 {selectedTitles.map((title, idx) => (
                   <div
                     key={`${title}-${idx}`}
-                    className="flex items-center justify-between gap-3 rounded-lg border border-white/10 bg-white/5 px-3.5 py-2.5 text-sm text-white/90"
+                    className="flex items-center justify-between gap-3 rounded-md border border-white/10 bg-white/5 px-3.5 py-2.5 text-sm text-white/90"
                   >
-                    <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="flex min-w-0 items-center gap-2.5">
                       <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-white/20 bg-white/10 text-[11px] font-semibold text-white">
                         {idx + 1}
                       </span>
@@ -149,8 +160,9 @@ export default function SkillReviewModal({ open, rawTitles = [], onClose, onSave
                     </div>
                     <button
                       type="button"
-                      onClick={() => removeTitle(title)}
-                      className="rounded-md p-1 text-white/40 hover:text-red-400 hover:bg-white/5 transition-colors shrink-0"
+                      onClick={() => removeTitle(idx)}
+                      aria-label={`Remove ${title} from batch`}
+                      className="shrink-0 cursor-pointer rounded-md p-1 text-white/40 transition-colors hover:bg-white/10 hover:text-red-400"
                       title="Remove from batch"
                     >
                       <X className="h-3.5 w-3.5" />
@@ -166,9 +178,18 @@ export default function SkillReviewModal({ open, rawTitles = [], onClose, onSave
         {step === "review" && (
           <>
             {normalizing && (
-              <div className="flex flex-col items-center justify-center py-12 gap-3 text-sm text-muted-foreground">
-                <Loader2 className="h-5 w-5 animate-spin text-white" />
-                <span>Analysing steps with AI to extract industry skills…</span>
+              <div className="py-2">
+                <AIProcessingState
+                  title="Extracting skills"
+                  steps={[
+                    `Reading ${selectedTitles.length} completed step${selectedTitles.length === 1 ? "" : "s"}`,
+                    "Filtering concrete resume-worthy skills",
+                    "Formatting industry-standard names",
+                  ]}
+                  estimate="Single batched AI call · usually 3–8 seconds"
+                  compact
+                  stepIntervalMs={2200}
+                />
               </div>
             )}
 
@@ -176,26 +197,26 @@ export default function SkillReviewModal({ open, rawTitles = [], onClose, onSave
               <div className="space-y-5 py-1">
                 {/* ── Skills to add ────────────────────────────────────────── */}
                 <div className="space-y-2">
-                  <p className="text-xs font-semibold uppercase tracking-wider text-white/40">
+                  <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                     Skills to add ({recognized.length})
                   </p>
                   {recognized.length === 0 ? (
-                    <p className="text-xs text-muted-foreground italic">
+                    <p className="text-xs italic text-muted-foreground">
                       None selected - add from below or type a custom skill.
                     </p>
                   ) : (
-                    <div className="flex flex-wrap gap-2 max-h-48 overflow-y-auto pr-1">
+                    <div className="flex max-h-48 flex-wrap gap-2 overflow-y-auto pr-1">
                       {recognized.map((skill) => (
                         <Badge
                           key={skill}
                           variant="outline"
-                          className="rounded-md gap-1.5 pl-3 pr-2 py-1 border-white/20 bg-white/10 text-white hover:bg-white/15"
+                          className="gap-1.5 rounded-md border-white/20 bg-white/10 py-1 pl-3 pr-2 text-white hover:bg-white/15"
                         >
                           {skill}
                           <button
                             type="button"
                             onClick={() => removeRecognized(skill)}
-                            className="rounded-sm hover:bg-white/10 p-0.5 transition-colors"
+                            className="cursor-pointer rounded-sm p-0.5 transition-colors hover:bg-white/10"
                             aria-label={`Remove ${skill}`}
                           >
                             <X className="h-3 w-3" />
@@ -209,20 +230,20 @@ export default function SkillReviewModal({ open, rawTitles = [], onClose, onSave
                 {/* ── Skipped by AI - user can add back ────────────────────── */}
                 {skipped.length > 0 && (
                   <div className="space-y-2">
-                    <p className="text-xs font-semibold uppercase tracking-wider text-white/40">
+                    <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                       Also available - click to add
                     </p>
-                    <div className="flex flex-wrap gap-2 max-h-36 overflow-y-auto pr-1">
+                    <div className="flex max-h-36 flex-wrap gap-2 overflow-y-auto pr-1">
                       {skipped.map((skill) => (
-                        <Badge
+                        <button
                           key={skill}
-                          variant="outline"
-                          className="rounded-md gap-1.5 pl-3 pr-2 py-1 border-white/10 bg-white/[0.03] text-white/40 hover:text-white/70 hover:border-white/20 cursor-pointer transition-colors"
+                          type="button"
                           onClick={() => addFromSkipped(skill)}
+                          className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-white/10 bg-white/[0.03] py-1 pl-3 pr-2 text-xs font-medium text-white/60 transition-colors hover:border-white/25 hover:text-white"
                         >
                           {skill}
                           <Plus className="h-3 w-3" />
-                        </Badge>
+                        </button>
                       ))}
                     </div>
                   </div>
@@ -230,7 +251,7 @@ export default function SkillReviewModal({ open, rawTitles = [], onClose, onSave
 
                 {/* ── Custom skill input ───────────────────────────────────── */}
                 <div className="space-y-2">
-                  <p className="text-xs font-semibold uppercase tracking-wider text-white/40">
+                  <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                     Add a custom skill
                   </p>
                   <div className="flex gap-2">
@@ -239,15 +260,15 @@ export default function SkillReviewModal({ open, rawTitles = [], onClose, onSave
                       value={customInput}
                       onChange={(e) => setCustomInput(e.target.value)}
                       onKeyDown={(e) => e.key === "Enter" && addCustom()}
-                      className="bg-white/[0.03] border-white/10 text-white placeholder:text-white/20 focus-visible:ring-white/30"
+                      className="h-10 rounded-md border-white/10 bg-white/5 dark:bg-white/5 px-4 text-sm text-white placeholder:text-muted-foreground shadow-none focus-visible:border-primary/50 focus-visible:ring-0"
                     />
                     <Button
                       type="button"
                       variant="outline"
-                      size="sm"
                       onClick={addCustom}
                       disabled={!customInput.trim()}
-                      className="shrink-0 border-white/10 bg-white/[0.03] text-white/60 hover:text-white hover:bg-white/[0.06]"
+                      aria-label="Add custom skill"
+                      className="h-10 shrink-0 cursor-pointer rounded-md border-white/15 bg-transparent px-3 text-white hover:bg-white/10 hover:text-white"
                     >
                       <Plus className="h-4 w-4" />
                     </Button>
@@ -258,22 +279,22 @@ export default function SkillReviewModal({ open, rawTitles = [], onClose, onSave
           </>
         )}
 
-        <DialogFooter className="gap-2 sm:gap-0">
+        <DialogFooter className="gap-2.5 border-t border-white/10 pt-4 sm:gap-3">
           {step === "preview" ? (
             <>
               <Button
                 type="button"
-                variant="ghost"
+                variant="outline"
                 onClick={onClose}
-                className="text-white/40 hover:text-white"
+                className="h-10 cursor-pointer rounded-md border-white/15 bg-transparent text-white hover:bg-white/10 hover:text-white"
               >
                 Cancel
               </Button>
               <Button
                 type="button"
                 onClick={handleStartAnalysis}
-                disabled={selectedTitles.length === 0}
-                className="gap-2 bg-white hover:bg-white/90 text-black font-medium"
+                disabled={selectedTitles.length === 0 || normalizing}
+                className="h-10 cursor-pointer gap-2 rounded-md bg-white font-semibold text-black hover:bg-white/90"
               >
                 <Cpu className="h-4 w-4" />
                 Extract Skills with AI
@@ -284,10 +305,10 @@ export default function SkillReviewModal({ open, rawTitles = [], onClose, onSave
             <>
               <Button
                 type="button"
-                variant="ghost"
+                variant="outline"
                 onClick={() => setStep("preview")}
                 disabled={saving || normalizing}
-                className="gap-1.5 text-white/40 hover:text-white"
+                className="h-10 cursor-pointer gap-1.5 rounded-md border-white/15 bg-transparent text-white hover:bg-white/10 hover:text-white"
               >
                 <ArrowLeft className="h-4 w-4" />
                 Back to Steps
@@ -296,7 +317,7 @@ export default function SkillReviewModal({ open, rawTitles = [], onClose, onSave
                 type="button"
                 onClick={handleSave}
                 disabled={saving || normalizing || recognized.length === 0}
-                className="gap-2 bg-white hover:bg-white/90 text-black font-medium"
+                className="h-10 cursor-pointer gap-2 rounded-md bg-white font-semibold text-black hover:bg-white/90"
               >
                 {saving ? (
                   <>

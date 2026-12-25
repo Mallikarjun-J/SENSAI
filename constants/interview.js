@@ -235,19 +235,3 @@ export const feedbackSchema = z.object({
   finalAssessment:      z.string().max(4000),
   questionReviews:      z.array(questionReview).max(25).default([]),
 });
-
-// ─── Interview cover images ────────────────────────────────────────────────────
-export const interviewCovers = [
-  "/covers/adobe.png",
-  "/covers/amazon.png",
-  "/covers/facebook.png",
-  "/covers/pinterest.png",
-  "/covers/reddit.png",
-  "/covers/spotify.png",
-  "/covers/telegram.png",
-  "/covers/tiktok.png",
-  "/covers/yahoo.png",
-];
-
-export const getRandomInterviewCover = () =>
-  interviewCovers[Math.floor(Math.random() * interviewCovers.length)];

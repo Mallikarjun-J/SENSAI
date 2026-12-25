@@ -38,6 +38,17 @@ export function EditProfileModal({ open, onClose, initialData }) {
     }
   }, [open, initialData]);
 
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e) => {
+      if (e.key === "Escape" && !saving && !deleting) {
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [open, saving, deleting, onClose]);
+
   // ── Skill tag helpers ───────────────────────────────────────────────────────
   const addSkill = (raw) => {
     const parts = raw.split(",").map((s) => s.trim()).filter(Boolean);
@@ -159,13 +170,27 @@ export function EditProfileModal({ open, onClose, initialData }) {
   if (!open || typeof document === "undefined") return null;
 
   return createPortal(
-    <div className="fixed inset-0 z-50 !m-0 flex items-center justify-center p-3 sm:p-4 bg-black/70 backdrop-blur-sm">
-      <div className="mx-auto flex max-h-[88dvh] w-full max-w-lg flex-col rounded-2xl border border-white/10 bg-[#0f1117] shadow-2xl shadow-black/50">
+    <div
+      className="fixed inset-0 z-50 !m-0 flex items-center justify-center p-3 sm:p-4 bg-black/70 backdrop-blur-sm"
+      onClick={(e) => {
+        if (e.target === e.currentTarget && !saving && !deleting) {
+          onClose();
+        }
+      }}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="edit-profile-modal-title"
+        className="mx-auto flex max-h-[88dvh] w-full max-w-lg flex-col rounded-xl border border-white/50 bg-[#0A0A0A] text-white shadow-2xl"
+      >
 
         {/* ── Header ─────────────────────────────────────────────────────────── */}
-        <div className="flex items-center justify-between border-b border-white/8 px-4 pt-5 pb-3.5 sm:px-6 sm:pt-6 sm:pb-4">
+        <div className="flex items-center justify-between border-b border-white/10 px-4 pt-5 pb-3.5 sm:px-6 sm:pt-6 sm:pb-4">
           <div>
-            <h2 className="text-lg font-semibold text-white">Edit Profile</h2>
+            <h2 id="edit-profile-modal-title" className="text-base font-bold text-white">
+              Edit Profile
+            </h2>
             <p className="text-xs text-muted-foreground mt-0.5">
               Update your experience, skills &amp; bio
             </p>
@@ -174,7 +199,8 @@ export function EditProfileModal({ open, onClose, initialData }) {
             type="button"
             onClick={onClose}
             disabled={saving || deleting}
-            className="rounded-lg p-1.5 text-muted-foreground hover:text-white hover:bg-white/10 disabled:opacity-50 disabled:cursor-not-allowed transition-all"
+            aria-label="Close Edit Profile modal"
+            className="cursor-pointer rounded-md p-1.5 text-muted-foreground hover:text-white hover:bg-white/10 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
           >
             <X className="h-5 w-5" />
           </button>
@@ -194,7 +220,7 @@ export function EditProfileModal({ open, onClose, initialData }) {
               max="50"
               value={experience}
               onChange={(e) => setExperience(e.target.value)}
-              className="w-full rounded-xl border border-white/10 bg-white/5 px-3.5 py-2.5 text-base text-white placeholder:text-muted-foreground transition-all focus:outline-none focus:ring-2 focus:ring-primary/50 sm:text-sm"
+              className="h-11 w-full rounded-md border border-white/10 bg-white/5 px-4 text-base text-white placeholder:text-muted-foreground outline-none transition-colors focus:border-primary/50 sm:text-sm"
             />
           </div>
 
@@ -202,7 +228,7 @@ export function EditProfileModal({ open, onClose, initialData }) {
           <div className="space-y-1.5">
             <label className="text-sm font-medium text-white">Skills</label>
             <div
-              className="min-h-[48px] w-full rounded-xl border border-white/10 bg-white/5 px-3 py-2 flex flex-wrap gap-1.5 cursor-text focus-within:ring-2 focus-within:ring-primary/50 focus-within:border-primary/30 transition-all"
+              className="min-h-[48px] w-full rounded-md border border-white/10 bg-white/5 px-3 py-2 flex flex-wrap gap-1.5 cursor-text focus-within:border-primary/50 transition-colors"
               onClick={() => skillRef.current?.focus()}
             >
               {skills.map((skill, i) => (
@@ -214,6 +240,7 @@ export function EditProfileModal({ open, onClose, initialData }) {
                   <button
                     type="button"
                     onClick={(e) => { e.stopPropagation(); removeSkill(i); }}
+                    aria-label={`Remove ${skill}`}
                     className="rounded-sm text-primary/60 hover:text-primary transition-colors"
                   >
                     <X className="h-3 w-3" />
@@ -250,7 +277,7 @@ export function EditProfileModal({ open, onClose, initialData }) {
               value={bio}
               onChange={(e) => setBio(e.target.value)}
               placeholder="Tell us about your professional background…"
-              className="w-full resize-none rounded-xl border border-white/10 bg-white/5 px-3.5 py-2.5 text-base text-white placeholder:text-muted-foreground transition-all focus:outline-none focus:ring-2 focus:ring-primary/50 sm:text-sm"
+              className="w-full resize-none rounded-md border border-white/10 bg-white/5 px-4 py-3 text-base text-white placeholder:text-muted-foreground outline-none transition-colors focus:border-primary/50 sm:text-sm"
             />
           </div>
 
@@ -328,12 +355,12 @@ export function EditProfileModal({ open, onClose, initialData }) {
         </div>
 
         {/* ── Footer ─────────────────────────────────────────────────────────── */}
-        <div className="flex flex-col-reverse gap-2.5 border-t border-white/8 px-4 py-3.5 sm:flex-row sm:gap-3 sm:px-6 sm:py-4">
+        <div className="flex flex-col-reverse gap-2.5 border-t border-white/10 px-4 py-3.5 sm:flex-row sm:gap-3 sm:px-6 sm:py-4">
           <button
             type="button"
             onClick={onClose}
             disabled={saving || deleting}
-            className="flex-1 rounded-xl border border-white/10 bg-white/5 py-2.5 text-sm font-medium text-white hover:bg-white/10 disabled:opacity-50 transition-all"
+            className="h-11 flex-1 cursor-pointer rounded-md border border-white/15 bg-transparent text-sm font-medium text-white hover:bg-white/10 disabled:opacity-50 transition-colors"
           >
             Cancel
           </button>
@@ -341,7 +368,7 @@ export function EditProfileModal({ open, onClose, initialData }) {
             type="button"
             onClick={handleSave}
             disabled={saving || deleting}
-            className="flex-1 rounded-xl bg-primary py-2.5 text-sm font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed transition-all flex items-center justify-center gap-2"
+            className="h-11 flex-1 cursor-pointer rounded-md bg-white text-sm font-semibold text-black hover:bg-white/90 disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-2"
           >
             {saving && <Loader2 className="h-4 w-4 animate-spin" />}
             {saving ? "Saving…" : "Save Changes"}

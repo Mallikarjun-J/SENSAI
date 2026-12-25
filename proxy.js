@@ -13,6 +13,7 @@ const isPublicRoute = createRouteMatcher([
   "/api/contact",
   "/api/inngest",
   "/api/uploadthing",
+  "/_vercel/(.*)",
 ]);
 
 function getSafeReturnBackUrl(req) {

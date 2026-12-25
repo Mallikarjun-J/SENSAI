@@ -58,23 +58,24 @@ export default function CoverLetterGenerator() {
   };
 
   return (
-    <div className="space-y-6">
-      <Card>
+    <div className="mx-auto w-full max-w-2xl">
+      <Card className="rounded-xl border border-white/50 bg-[#0A0A0A] text-white shadow-sm">
         <CardHeader>
-          <CardTitle>Job Details</CardTitle>
+          <CardTitle className="text-base font-bold">Job Details</CardTitle>
           <CardDescription>
             Provide information about the position you're applying for
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+          <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
             {/* Form fields remain the same */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-2">
-                <Label htmlFor="companyName">Company Name</Label>
+                <Label htmlFor="companyName" className="text-sm font-medium text-white">Company Name</Label>
                 <Input
                   id="companyName"
                   placeholder="Enter company name"
+                  className="h-11 rounded-md border-white/10 bg-white/5 dark:bg-white/5 px-4 text-sm text-white placeholder:text-muted-foreground shadow-none focus-visible:border-primary/50 focus-visible:ring-0"
                   {...register("companyName")}
                 />
                 {errors.companyName && (
@@ -85,10 +86,11 @@ export default function CoverLetterGenerator() {
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="jobTitle">Job Title</Label>
+                <Label htmlFor="jobTitle" className="text-sm font-medium text-white">Job Title</Label>
                 <Input
                   id="jobTitle"
                   placeholder="Enter job title"
+                  className="h-11 rounded-md border-white/10 bg-white/5 dark:bg-white/5 px-4 text-sm text-white placeholder:text-muted-foreground shadow-none focus-visible:border-primary/50 focus-visible:ring-0"
                   {...register("jobTitle")}
                 />
                 {errors.jobTitle && (
@@ -100,11 +102,11 @@ export default function CoverLetterGenerator() {
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="jobDescription">Job Description</Label>
+              <Label htmlFor="jobDescription" className="text-sm font-medium text-white">Job Description</Label>
               <Textarea
                 id="jobDescription"
                 placeholder="Paste the job description here"
-                className="h-32"
+                className="h-32 resize-y rounded-md border-white/10 bg-white/5 dark:bg-white/5 px-4 py-3 text-sm text-white placeholder:text-muted-foreground shadow-none focus-visible:border-primary/50 focus-visible:ring-0"
                 {...register("jobDescription")}
               />
               {errors.jobDescription && (
@@ -114,8 +116,12 @@ export default function CoverLetterGenerator() {
               )}
             </div>
 
-            <div className="flex justify-end">
-              <Button type="submit" disabled={generating}>
+            <div className="border-t border-white/10 pt-5">
+              <Button
+                type="submit"
+                disabled={generating}
+                className="h-11 w-full cursor-pointer rounded-md bg-white font-semibold text-black hover:bg-white/90"
+              >
                 {generating ? (
                   <>
                     <Loader2 className="mr-2 h-4 w-4 animate-spin" />

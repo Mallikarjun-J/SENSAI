@@ -79,15 +79,16 @@ function OverallGauge({ score }) {
 
   return (
     <svg viewBox="0 0 330 165" className="w-full">
-      <path d={arc} fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth="20" strokeLinecap="round" />
+      <path d={arc} fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth="16" strokeLinecap="butt" />
       {zones.map((z, i) => {
         const start = z.from * T;
-        const len   = (z.to - z.from) * T;
+        const end = z.to === 1.0 ? T : z.to * T;
+        const len = end - start;
         return (
           <path key={i} d={arc} fill="none" stroke={z.color} strokeWidth="16"
             strokeLinecap="butt"
-            strokeDasharray={`${len.toFixed(1)} ${(T - len + 2).toFixed(1)}`}
-            strokeDashoffset={`${(-start).toFixed(1)}`}
+            strokeDasharray={`${len.toFixed(2)} ${(T + 10).toFixed(2)}`}
+            strokeDashoffset={`${(-start).toFixed(2)}`}
           />
         );
       })}
@@ -111,9 +112,9 @@ function OverallGauge({ score }) {
 }
 
 /* ─── Category card ──────────────────────────────────────────────────────── */
-function CategoryCard({ name, score }) {
+function CategoryCard({ name, score, className = "" }) {
   return (
-    <Card className="border-white/10 bg-white/[0.03]">
+    <Card className={`border-white/10 bg-white/[0.03] ${className}`}>
       <CardContent className="p-4 space-y-3">
         <p className="text-sm font-medium text-white leading-snug">{name}</p>
         <div className="flex items-center justify-between">
@@ -193,7 +194,7 @@ export default async function VoiceFeedbackPage({ params }) {
             <h1 className="text-4xl font-bold text-white capitalize">
               {interview.role} Feedback
             </h1>
-            <p className="text-muted-foreground mt-1 text-sm">
+            <p suppressHydrationWarning className="text-muted-foreground mt-1 text-sm">
               {dayjs(feedback.createdAt).format("MMMM D, YYYY")}
               {interview.level && ` · ${interview.level}`}
               {interview.type  && ` · ${interview.type} interview`}
@@ -222,7 +223,16 @@ export default async function VoiceFeedbackPage({ params }) {
         {/* Category grid */}
         <div className="lg:col-span-3 grid grid-cols-2 gap-3 content-start">
           {categories.map((cat, i) => (
-            <CategoryCard key={i} name={cat.name} score={cat.score} />
+            <CategoryCard
+              key={i}
+              name={cat.name}
+              score={cat.score}
+              className={
+                categories.length % 2 === 1 && i === categories.length - 1
+                  ? "col-span-2"
+                  : ""
+              }
+            />
           ))}
         </div>
       </div>

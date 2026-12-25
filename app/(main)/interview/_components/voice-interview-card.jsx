@@ -55,7 +55,7 @@ const VoiceInterviewCard = async ({
 
         {/* Date & Score */}
         <div className="flex items-center gap-4 text-sm text-muted-foreground">
-          <span className="flex items-center gap-1.5">
+          <span suppressHydrationWarning className="flex items-center gap-1.5">
             <Calendar className="h-3.5 w-3.5" />
             {formattedDate}
           </span>

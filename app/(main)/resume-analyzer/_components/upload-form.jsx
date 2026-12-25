@@ -17,6 +17,7 @@ import {
   LayoutTemplate, ChevronRight,
 } from "lucide-react";
 import Link from "next/link";
+import AIProcessingState from "@/components/ai-processing-state";
 
 const STATUS_MESSAGES = [
   "Uploading your resume...",
@@ -197,8 +198,8 @@ export default function UploadForm({ resumes = [], now = null }) {
 
         <div className="space-y-5">
           <div className="space-y-2">
-            <label htmlFor="companyName" className="text-xs font-semibold uppercase tracking-widest text-muted-foreground flex items-center gap-1.5">
-              <Building2 className="w-3.5 h-3.5" /> Company Name <span className="text-red-400">*</span>
+            <label htmlFor="companyName" className="text-sm font-medium text-white flex items-center gap-2">
+              <Building2 className="w-4 h-4 text-primary" /> Company Name <span className="text-red-400">*</span>
             </label>
             <input
               id="companyName"
@@ -210,8 +211,8 @@ export default function UploadForm({ resumes = [], now = null }) {
           </div>
 
           <div className="space-y-2">
-            <label htmlFor="jobTitle" className="text-xs font-semibold uppercase tracking-widest text-muted-foreground flex items-center gap-1.5">
-              <Briefcase className="w-3.5 h-3.5" /> Job Title <span className="text-red-400">*</span>
+            <label htmlFor="jobTitle" className="text-sm font-medium text-white flex items-center gap-2">
+              <Briefcase className="w-4 h-4 text-primary" /> Job Title <span className="text-red-400">*</span>
             </label>
             <input
               id="jobTitle"
@@ -223,9 +224,9 @@ export default function UploadForm({ resumes = [], now = null }) {
           </div>
 
           <div className="space-y-2">
-            <label htmlFor="jobDescription" className="text-xs font-semibold uppercase tracking-widest text-muted-foreground flex items-center gap-1.5">
-              <AlignLeft className="w-3.5 h-3.5" /> Job Description
-              <span className="font-normal normal-case tracking-normal text-muted-foreground/50">(recommended)</span>
+            <label htmlFor="jobDescription" className="text-sm font-medium text-white flex items-center gap-2">
+              <AlignLeft className="w-4 h-4 text-primary" /> Job Description
+              <span className="font-normal text-muted-foreground/60">(recommended)</span>
             </label>
             <textarea
               id="jobDescription"
@@ -239,13 +240,15 @@ export default function UploadForm({ resumes = [], now = null }) {
           </div>
         </div>
 
-        <Button
-          onClick={() => valid && setStep(2)}
-          disabled={!valid}
-          className="mt-6 w-full h-11 rounded-lg gap-2 font-semibold"
-        >
-          Next: Choose Resume <ArrowRight className="w-4 h-4" />
-        </Button>
+        <div className="mt-6 border-t border-white/10 pt-5">
+          <Button
+            onClick={() => valid && setStep(2)}
+            disabled={!valid}
+            className="w-full h-11 rounded-md bg-white text-black hover:bg-white/90 gap-2 font-semibold cursor-pointer"
+          >
+            Next: Choose Resume <ArrowRight className="w-4 h-4" />
+          </Button>
+        </div>
       </div>
     );
   }
@@ -267,7 +270,7 @@ export default function UploadForm({ resumes = [], now = null }) {
           <button
             type="button"
             onClick={() => setSource("pdf")}
-            className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-md text-sm font-semibold transition-all cursor-pointer ${
+            className={`flex items-center justify-center gap-2 whitespace-nowrap py-2.5 px-2.5 sm:px-3 rounded-md text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
               source === "pdf"
                 ? "bg-primary text-primary-foreground shadow-md"
                 : "text-muted-foreground hover:text-white hover:bg-white/5"
@@ -279,7 +282,7 @@ export default function UploadForm({ resumes = [], now = null }) {
           <button
             type="button"
             onClick={() => setSource("builder")}
-            className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-md text-sm font-semibold transition-all cursor-pointer ${
+            className={`flex items-center justify-center gap-2 whitespace-nowrap py-2.5 px-2.5 sm:px-3 rounded-md text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
               source === "builder"
                 ? "bg-primary text-primary-foreground shadow-md"
                 : "text-muted-foreground hover:text-white hover:bg-white/5"
@@ -403,14 +406,14 @@ export default function UploadForm({ resumes = [], now = null }) {
           </div>
         )}
 
-        <div className="flex gap-3">
-          <Button variant="outline" onClick={() => setStep(1)} className="h-11 rounded-lg gap-2 border-white/10">
+        <div className="mt-6 flex gap-3 border-t border-white/10 pt-5">
+          <Button variant="outline" onClick={() => setStep(1)} className="h-11 rounded-md gap-2 border-white/10 cursor-pointer">
             <ArrowLeft className="w-4 h-4" /> Back
           </Button>
           <Button
             onClick={handleSubmit}
             disabled={!canSubmit}
-            className="flex-1 h-11 rounded-lg gap-2 font-semibold"
+            className="flex-1 h-11 rounded-md bg-white text-black hover:bg-white/90 gap-2 font-semibold cursor-pointer"
           >
             <FileText className="w-4 h-4" /> Analyze Resume
           </Button>
@@ -421,36 +424,19 @@ export default function UploadForm({ resumes = [], now = null }) {
 
   // ── Step 3: Processing ────────────────────────────────────────────────────────
   return (
-    <div className="text-center py-6 space-y-6">
-      <div className="relative w-24 h-24 mx-auto">
-        <div className="absolute inset-0 bg-white/10 rounded-full animate-ping scale-125 opacity-25" />
-        <div className="relative w-24 h-24 rounded-full bg-white/10 border border-white/20 flex items-center justify-center shadow-lg">
-          <Loader2 className="w-9 h-9 text-white animate-spin" />
-        </div>
-      </div>
-
-      <div>
-        <h2 className="text-xl font-bold text-white mb-2">Analyzing your resume</h2>
-        <p className="text-sm text-muted-foreground min-h-[20px] transition-all duration-500">
-          {activeMessages[statusIndex]}
-        </p>
-      </div>
-
-      {/* Progress dots */}
-      <div className="flex items-center justify-center gap-1.5">
-        {activeMessages.map((_, i) => (
-          <div
-            key={i}
-            className={`h-1 rounded-full transition-all duration-500 ${
-              i === statusIndex ? "w-8 bg-primary" : "w-1.5 bg-white/15"
-            }`}
-          />
-        ))}
-      </div>
-
-      <p className="text-xs text-muted-foreground">
-        {source === "builder" ? "Usually takes 10–20 seconds" : "Usually takes 15–30 seconds"}
-      </p>
+    <div className="flex justify-center py-4">
+      <AIProcessingState
+        title="Analyzing your resume"
+        steps={activeMessages}
+        activeStep={statusIndex}
+        estimate={
+          source === "builder"
+            ? "Usually takes 10–20 seconds"
+            : "Usually takes 15–30 seconds"
+        }
+        compact
+        className="max-w-lg"
+      />
     </div>
   );
 }

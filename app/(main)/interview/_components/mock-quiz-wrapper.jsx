@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Loader2, RotateCcw } from "lucide-react";
 import BackButton from "@/components/back-button";
+import AIProcessingState from "@/components/ai-processing-state";
 import { Button } from "@/components/ui/button";
 import { generateQuiz, saveQuizResult } from "@/actions/interview";
 import MockQuizForm from "./mock-quiz-form";
@@ -163,36 +164,29 @@ export default function MockQuizWrapper({ defaultTopic = "", defaultTopics = [] 
 
   // 2. Generating screen
   if (stage === "generating") {
+    const tags = [
+      config?.topic,
+      config?.difficulty,
+      config?.type,
+      ...(config?.topics?.slice(0, 3) ?? []),
+    ].filter(Boolean);
+
     return (
       <div className="space-y-6">
         {pageHeader}
-        <div className="flex flex-col items-center justify-center min-h-[340px] gap-6 text-center">
-          <div className="rounded-xl border border-white/15 bg-zinc-950 text-white shadow-sm p-12 flex flex-col items-center gap-5 w-full max-w-md">
-            <Loader2 className="h-10 w-10 text-primary animate-spin" />
-            <div>
-              <p className="text-white font-semibold text-lg">Generating your quiz…</p>
-              <p className="text-muted-foreground text-sm mt-1">
-                AI is crafting {config?.questionCount ?? 10} tailored questions on{" "}
-                <span className="text-white font-medium">{config?.topic}</span>
-              </p>
-            </div>
-            <div className="flex flex-wrap gap-2 justify-center">
-              {[
-                config?.difficulty,
-                config?.type,
-                ...(config?.topics?.slice(0, 3) ?? []),
-              ]
-                .filter(Boolean)
-                .map((tag) => (
-                  <span
-                    key={tag}
-                    className="text-[11px] px-2.5 py-0.5 rounded-md bg-primary/15 text-primary border border-primary/20"
-                  >
-                    {tag}
-                  </span>
-                ))}
-            </div>
-          </div>
+        <div className="flex min-h-[380px] items-center justify-center px-4">
+          <AIProcessingState
+            title="Generating your quiz"
+            steps={[
+              `Reviewing ${config?.topic || "selected"} concepts`,
+              `Crafting ${config?.questionCount ?? 10} tailored questions`,
+              "Balancing difficulty & distractors",
+              "Preparing your quiz session",
+            ]}
+            meta={tags}
+            estimate="Usually takes 8–15 seconds"
+            stepIntervalMs={3000}
+          />
         </div>
       </div>
     );

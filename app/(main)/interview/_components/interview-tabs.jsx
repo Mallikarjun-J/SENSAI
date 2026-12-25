@@ -23,13 +23,13 @@ export default function InterviewNav() {
           <Link
             key={href}
             href={href}
-            className={`flex flex-1 sm:flex-none items-center justify-center sm:justify-start gap-2 px-3 sm:px-5 py-2.5 rounded-md text-sm font-semibold transition-all duration-200 ${
+            className={`flex flex-1 sm:flex-none items-center justify-center sm:justify-start gap-1.5 sm:gap-2 whitespace-nowrap px-3 sm:px-5 py-2.5 rounded-md text-xs sm:text-sm font-semibold transition-all duration-200 ${
               isActive
                 ? "bg-white text-black shadow-sm"
                 : "text-muted-foreground hover:text-white hover:bg-white/5"
             }`}
           >
-            <Icon className="h-4 w-4" />
+            <Icon className="h-4 w-4 shrink-0" />
             {label}
           </Link>
         );

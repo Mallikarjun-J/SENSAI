@@ -70,7 +70,7 @@ export default function AnalysisCard({ analysis }) {
   };
 
   return (
-    <div className="group rounded-2xl border border-white/10 bg-gradient-to-b from-[#1A1C20] to-[#08090D] overflow-hidden flex flex-col h-full hover:border-white/20 transition-all duration-300 hover:shadow-lg hover:shadow-black/40 relative">
+    <div className="group rounded-2xl border border-white/50 bg-gradient-to-b from-[#1A1C20] to-[#08090D] overflow-hidden flex flex-col h-full hover:border-white/75 transition-all duration-300 hover:shadow-lg hover:shadow-black/40 relative">
 
       {/* Score stripe at top */}
       <div className={`h-0.5 w-full ${isPending ? "bg-white/10 animate-pulse" : isError ? "bg-white/5" : `bg-gradient-to-r ${info?.stripe} to-transparent`}`} />

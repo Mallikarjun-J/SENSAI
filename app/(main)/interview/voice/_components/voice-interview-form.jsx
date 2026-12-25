@@ -229,7 +229,7 @@ export default function VoiceInterviewForm({
     <div className="w-full min-h-screen flex items-center justify-center px-4 py-10">
       <div className="w-full max-w-4xl">
         {/* Form container */}
-        <div className="rounded-xl border border-white/20 bg-card text-card-foreground shadow-sm">
+        <div className="rounded-xl border border-white/50 bg-[#0A0A0A] text-white shadow-sm">
           <form onSubmit={handleSubmit} className="p-8 flex flex-col gap-7">
 
             {/* Mode Toggle */}
@@ -585,7 +585,7 @@ export default function VoiceInterviewForm({
               id="voice-interview-submit"
               type="submit"
               disabled={loading}
-              className="w-full min-h-12 font-bold text-base cursor-pointer"
+              className="w-full min-h-12 rounded-md bg-white text-black hover:bg-white/90 font-semibold text-base cursor-pointer"
             >
               {loading ? (
                 <>

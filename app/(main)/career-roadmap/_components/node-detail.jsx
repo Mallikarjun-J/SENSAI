@@ -39,6 +39,14 @@ export default function NodeDetail({ node, allNodes = [], onClose, isCompleted =
     setLoadingAI(false);
   }, [node.id]);
 
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [onClose]);
+
   const loadInstructions = async () => {
     if (instructions.length || loadingAI) return;
     const description = String(node.description ?? "")
@@ -103,6 +111,9 @@ export default function NodeDetail({ node, allNodes = [], onClose, isCompleted =
   return (
     <div className="absolute inset-0 flex items-end sm:items-start justify-center sm:justify-end p-4 pointer-events-none z-10">
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="node-detail-title"
         className="pointer-events-auto w-full sm:w-96 max-h-[85vh] flex flex-col rounded-2xl shadow-2xl shadow-black/60 overflow-hidden animate-in slide-in-from-right-4 duration-300"
         style={{
           background: "rgba(15, 15, 20, 0.97)",
@@ -126,10 +137,14 @@ export default function NodeDetail({ node, allNodes = [], onClose, isCompleted =
                 Step {node.stepNumber}
               </p>
             )}
-            <h3 className="font-bold text-lg leading-tight text-white">{node.title}</h3>
+            <h3 id="node-detail-title" className="font-bold text-lg leading-tight text-white">
+              {node.title}
+            </h3>
           </div>
           <button
+            type="button"
             onClick={onClose}
+            aria-label="Close step details"
             className="p-1.5 rounded-lg hover:bg-white/5 transition-colors flex-shrink-0 text-white/40 hover:text-white"
           >
             <X className="w-4 h-4" />

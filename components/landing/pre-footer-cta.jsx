@@ -32,7 +32,7 @@ export default function PreFooterCta() {
   return (
     <section
       ref={sectionRef}
-      className="relative overflow-hidden bg-[#101013] py-32 lg:py-36"
+      className="relative scroll-mt-24 overflow-hidden bg-[#101013] pt-36 pb-28 lg:pt-40 lg:pb-32"
     >
       {/* Short smooth crossfades blend #0A0A0A -> #101013 -> #070709 */}
       <div

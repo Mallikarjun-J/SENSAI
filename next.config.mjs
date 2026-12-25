@@ -24,7 +24,8 @@ const REQUIRED_ENV_VARS = [
   // Resume PDF Parser
   "RESUME_PARSER_API_KEY",
   "RESUME_PARSER_MODEL",
-  // Career Roadmap (accepts ROADMAP_API_KEY or legacy ROADMAP_API below)
+  // Career Roadmap
+  "ROADMAP_API_KEY",
   "ROADMAP_MODEL",
   // AI Cover Letter
   "COVER_LETTER_API_KEY",
@@ -53,9 +54,6 @@ const REQUIRED_ENV_VARS = [
 ];
 
 const missing = REQUIRED_ENV_VARS.filter((key) => !process.env[key]?.trim());
-if (!process.env.ROADMAP_API_KEY?.trim() && !process.env.ROADMAP_API?.trim()) {
-  missing.push("ROADMAP_API_KEY (or ROADMAP_API)");
-}
 if (missing.length > 0) {
   throw new Error(
     `\n\n🚨 Missing required environment variables:\n\n` +
@@ -169,6 +167,7 @@ const connectSrc = [
   "https://va.vercel-scripts.com",
   "https://fonts.googleapis.com",
   "https://fonts.gstatic.com",
+  ...(!isProd ? ["http://localhost:4747"] : []),
 ].join(" ");
 
 const scriptSrc = [
@@ -217,8 +216,8 @@ const securityHeaders = [
     key: "X-Frame-Options",
     value: "SAMEORIGIN",
   },
-  // Force HTTPS for 1 year (only meaningful in production behind TLS)
-  ...(isProd
+  // Force HTTPS for 1 year (only meaningful on deployed HTTPS origins)
+  ...(isDeployedProd
     ? [
         {
           key: "Strict-Transport-Security",
@@ -273,7 +272,7 @@ const securityHeaders = [
       "frame-ancestors 'self'",
       "form-action 'self'",
       "base-uri 'self'",
-      ...(isProd ? ["upgrade-insecure-requests"] : []),
+      ...(isDeployedProd ? ["upgrade-insecure-requests"] : []),
     ].join("; "),
   },
 ];

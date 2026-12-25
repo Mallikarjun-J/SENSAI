@@ -92,13 +92,13 @@ export default function DetailedBreakdown({ categories }) {
 
         <Tabs defaultValue={categories[0].name}>
           {/* Tab strip */}
-          <TabsList className="h-auto w-full justify-start flex-wrap gap-1.5 rounded-md border border-white/10 bg-white/[0.03] p-1">
+          <TabsList className="flex h-auto w-full justify-start gap-1 overflow-x-auto whitespace-nowrap rounded-md border border-white/10 bg-white/[0.03] p-1 lg:grid lg:grid-cols-5">
             {categories.map((cat) => (
               <TabsTrigger
                 key={cat.name}
                 value={cat.name}
                 className={[
-                  "rounded-md border border-transparent px-4 py-2 h-auto",
+                  "h-auto shrink-0 rounded-md border border-transparent px-3 py-2 text-xs sm:text-sm",
                   "text-muted-foreground dark:text-muted-foreground font-semibold bg-transparent shadow-none",
                   "data-[state=active]:bg-white dark:data-[state=active]:bg-white",
                   "data-[state=active]:text-black dark:data-[state=active]:text-black",

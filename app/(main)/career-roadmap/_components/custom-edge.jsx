@@ -2,7 +2,7 @@
 import React from "react";
 import { getBezierPath, EdgeLabelRenderer } from "@xyflow/react";
 
-const THEME = { primary: "#ffffff", secondary: "#ffffff" };
+const THEME = { primary: "#a78bfa", secondary: "#a78bfa" };
 
 const CustomEdge = ({
   id,
@@ -104,14 +104,14 @@ const CustomEdge = ({
 
       {/* Animated travelling dot - branch */}
       {isBranch && (
-        <circle r="4" fill="#ffffff" style={{ filter: "drop-shadow(0 0 4px rgba(255,255,255,0.45))", opacity: 0.9 }}>
+        <circle r="4" fill="#c4b5fd" style={{ filter: "drop-shadow(0 0 4px rgba(167,139,250,0.65))", opacity: 0.9 }}>
           <animateMotion dur="2s" repeatCount="indefinite" path={edgePath} />
         </circle>
       )}
 
       {/* Animated travelling dot - trunk */}
       {isTrunk && (
-        <circle r="5" fill="#ffffff" style={{ filter: "drop-shadow(0 0 5px rgba(255,255,255,0.5))", opacity: 0.9 }}>
+        <circle r="5" fill="#c4b5fd" style={{ filter: "drop-shadow(0 0 5px rgba(167,139,250,0.75))", opacity: 0.9 }}>
           <animateMotion dur="3s" repeatCount="indefinite" path={edgePath} />
         </circle>
       )}

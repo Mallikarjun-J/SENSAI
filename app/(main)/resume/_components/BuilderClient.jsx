@@ -357,10 +357,10 @@ export function BuilderClient({ resumeId, initial }) {
     <div className="flex flex-col rounded-md border border-white/10 bg-zinc-950 -mt-4 -mb-16 lg:h-[calc(100vh-6rem)] lg:min-h-[560px]">
       {/* ── ROW 1: Top bar - Back (left) | .md PDF Save (right) ── */}
       <div className="no-print shrink-0 rounded-t-md border-b border-white/10">
-        <div className="w-full flex items-center justify-between px-4 sm:px-6 py-2.5">
+        <div className="flex w-full flex-wrap items-center justify-between gap-2 px-3 py-2.5 sm:px-6">
           <BackButton href="/resume" label="Back to Resumes" />
 
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2">
             <button
               type="button"
               onClick={() => downloadMarkdown(data)}
@@ -535,6 +535,7 @@ export function BuilderClient({ resumeId, initial }) {
                 </button>
                 <input
                   type="number"
+                  aria-label="Font size (pt)"
                   min={7}
                   max={14}
                   step={0.5}
