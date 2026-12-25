@@ -66,16 +66,9 @@ if (missing.length > 0) {
 const isProd = process.env.NODE_ENV === "production";
 const isDeployedProd =
   process.env.VERCEL_ENV === "production" || process.env.DEPLOY_ENV === "production";
-const clerkPublishableKey = process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY.trim();
-const clerkSecretKey = process.env.CLERK_SECRET_KEY.trim();
 const rawLiveKitUrl = process.env.NEXT_PUBLIC_LIVEKIT_URL.trim();
 
 if (isDeployedProd) {
-  if (clerkPublishableKey.startsWith("pk_test_") || clerkSecretKey.startsWith("sk_test_")) {
-    throw new Error(
-      "Production deployments must use live Clerk keys (pk_live_ / sk_live_), not test keys."
-    );
-  }
   let parsedLiveKit;
   try {
     parsedLiveKit = new URL(rawLiveKitUrl);
@@ -90,9 +83,6 @@ if (isDeployedProd) {
     throw new Error("NEXT_PUBLIC_LIVEKIT_URL must use wss:// or https:// in production.");
   }
 }
-
-const allowClerkDevOrigins =
-  !isDeployedProd && (!isProd || clerkPublishableKey.startsWith("pk_test_"));
 
 // ─── Derive LiveKit CSP origins safely from NEXT_PUBLIC_LIVEKIT_URL ───────────
 function getLiveKitOrigins(rawUrl) {
@@ -156,7 +146,7 @@ const connectSrc = [
   "'self'",
   "https://clerk.com",
   "https://*.clerk.com",
-  ...(allowClerkDevOrigins ? ["https://*.clerk.accounts.dev"] : []),
+  "https://*.clerk.accounts.dev",
   ...(customClerkOrigin ? [customClerkOrigin] : []),
   ...liveKitOrigins,
   ...uploadThingFileOrigins,
@@ -176,7 +166,7 @@ const scriptSrc = [
   ...(!isProd ? ["'unsafe-eval'"] : []),
   "https://clerk.com",
   "https://*.clerk.com",
-  ...(allowClerkDevOrigins ? ["https://*.clerk.accounts.dev"] : []),
+  "https://*.clerk.accounts.dev",
   ...(customClerkOrigin ? [customClerkOrigin] : []),
   "https://challenges.cloudflare.com",
   "https://va.vercel-scripts.com",
@@ -185,7 +175,7 @@ const scriptSrc = [
 const frameSrc = [
   "https://clerk.com",
   "https://*.clerk.com",
-  ...(allowClerkDevOrigins ? ["https://*.clerk.accounts.dev"] : []),
+  "https://*.clerk.accounts.dev",
   ...(customClerkOrigin ? [customClerkOrigin] : []),
   "https://challenges.cloudflare.com",
   ...uploadThingFileOrigins,
