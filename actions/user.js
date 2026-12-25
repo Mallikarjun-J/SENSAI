@@ -469,9 +469,9 @@ export async function deleteAccount() {
       : !clerkDeleted
         ? "Your profile data was deleted, but removing your login account failed. Please contact support."
         : "Your account was deleted, but some uploaded files could not be removed. Please contact support.";
-    return { success: false, partial: true, message };
+    return { success: false, partial: true, clerkDeleted, message };
   }
 
-  return { success: true };
+  return { success: true, clerkDeleted: true };
 }
 
