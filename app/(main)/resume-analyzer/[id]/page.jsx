@@ -14,6 +14,8 @@ import { BuilderResumePreview } from "../_components/builder-resume-preview";
 import PdfThumbnail from "@/components/pdf-thumbnail";
 import BackButton from "@/components/back-button";
 import AIProcessingState from "@/components/ai-processing-state";
+import ReportDownloadButton from "@/components/report-download-button";
+import PrintableResumeReport from "./_components/printable-resume-report";
 import { getSafePdfUrl } from "@/lib/pdf-url";
 
 export async function generateMetadata({ params }) {
@@ -152,31 +154,41 @@ export default async function AnalysisPage({ params }) {
   const atsImprove = atsTips.filter((t) => t.type === "improve");
 
   return (
-    <div className="space-y-0 -mt-4">
-      {/* Back bar */}
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-3 sm:gap-4">
+    <>
+      <div className="space-y-0 -mt-4 print:hidden">
+        {/* Header */}
+        <div className="mb-6 flex flex-col gap-4">
           <BackButton href="/resume-analyzer" label="Back to Resume Analyzer" />
-          <div className="hidden h-4 w-px bg-white/10 sm:block" />
-          <p className="truncate text-sm text-muted-foreground">
-            {analysis.jobTitle} at {analysis.companyName}
-          </p>
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+            <div className="min-w-0">
+              <h1 className="text-2xl sm:text-3xl md:text-4xl font-bold text-white break-words">
+                {analysis.jobTitle} at {analysis.companyName}
+              </h1>
+              <p suppressHydrationWarning className="text-muted-foreground mt-1 text-sm">
+                Analyzed {new Date(analysis.createdAt).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })}
+              </p>
+            </div>
+            {feedback && (
+              <div className="flex shrink-0 flex-wrap items-center gap-2">
+                {safeResumeUrl && (
+                  <Button asChild variant="outline" size="sm" className="shrink-0 gap-1.5 rounded-lg border-white/15 lg:hidden">
+                    <a href={safeResumeUrl} target="_blank" rel="noopener noreferrer">
+                      <ExternalLink className="h-3.5 w-3.5" /> Open Full PDF
+                    </a>
+                  </Button>
+                )}
+                {!safeResumeUrl && analysis.resumeKey && (
+                  <Button asChild variant="outline" size="sm" className="shrink-0 gap-1.5 rounded-lg border-white/15 lg:hidden">
+                    <Link href={`/resume/builder/${encodeURIComponent(analysis.resumeKey)}`}>
+                      <ExternalLink className="h-3.5 w-3.5" /> Edit Resume
+                    </Link>
+                  </Button>
+                )}
+                <ReportDownloadButton />
+              </div>
+            )}
+          </div>
         </div>
-        {feedback && safeResumeUrl && (
-          <Button asChild variant="outline" size="sm" className="shrink-0 gap-1.5 rounded-lg border-white/15 lg:hidden">
-            <a href={safeResumeUrl} target="_blank" rel="noopener noreferrer">
-              <ExternalLink className="h-3.5 w-3.5" /> Open Full PDF
-            </a>
-          </Button>
-        )}
-        {feedback && !safeResumeUrl && analysis.resumeKey && (
-          <Button asChild variant="outline" size="sm" className="shrink-0 gap-1.5 rounded-lg border-white/15 lg:hidden">
-            <Link href={`/resume/builder/${encodeURIComponent(analysis.resumeKey)}`}>
-              <ExternalLink className="h-3.5 w-3.5" /> Edit Resume
-            </Link>
-          </Button>
-        )}
-      </div>
 
       {/* ── ERROR ──────────────────────────────────────────────────────────── */}
       {analysis.status === "ERROR" && (
@@ -363,6 +375,15 @@ export default async function AnalysisPage({ params }) {
           </div>
         </div>
       )}
-    </div>
+      </div>
+
+      {feedback && (
+        <PrintableResumeReport
+          analysis={analysis}
+          feedback={feedback}
+          isUploadedPdf={Boolean(safeResumeUrl)}
+        />
+      )}
+    </>
   );
 }
