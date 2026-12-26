@@ -343,12 +343,38 @@ export function BuilderClient({ resumeId, initial }) {
   }, []);
 
   const saveMut = useMutation({
-    mutationFn: () =>
-      updateResume({
+    mutationFn: async () => {
+      const payload = buildResumePayload(data);
+      await updateResume({
         resumeId,
-        data: buildResumePayload(data),
-      }),
-    onSuccess: () => {
+        data: payload,
+      });
+      return {
+        template:
+          typeof payload.template === "string"
+            ? payload.template.toLowerCase()
+            : "classic",
+        ascentColor:
+          typeof payload.ascentColor === "string" &&
+          /^#[0-9a-fA-F]{6}$/.test(payload.ascentColor)
+            ? payload.ascentColor
+            : "#a78bfa",
+      };
+    },
+    onSuccess: (saved) => {
+      queryClient.setQueryData(["resumes"], (old) => {
+        if (!Array.isArray(old)) return old;
+        return old.map((r) =>
+          r.id === resumeId
+            ? {
+                ...r,
+                template: saved.template,
+                ascentColor: saved.ascentColor,
+                updatedAt: new Date().toISOString(),
+              }
+            : r
+        );
+      });
       queryClient.invalidateQueries({ queryKey: ["resumes"] });
       toast.success("Saved!");
     },

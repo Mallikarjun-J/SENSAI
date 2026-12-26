@@ -1,10 +1,15 @@
 "use client";
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Loader2, Map, ArrowRight, User, X } from "lucide-react";
+import { Loader2, Map, ArrowRight, User, X, AlertCircle } from "lucide-react";
 import AIProcessingState from "@/components/ai-processing-state";
+
+function normalizeRole(value) {
+  return String(value ?? "").trim().replace(/\s+/g, " ").toLowerCase();
+}
 
 const SUGGESTIONS = [
   "Full Stack Developer",
@@ -19,12 +24,22 @@ const SUGGESTIONS = [
   "Backend Developer",
 ];
 
-export default function CreateRoadmapForm({ suggestedCareer = "", userSkills = [], userExperience = 0 }) {
+export default function CreateRoadmapForm({
+  suggestedCareer = "",
+  userSkills = [],
+  userExperience = 0,
+  existingRoadmaps = [],
+}) {
   const router = useRouter();
   const [career, setCareer] = useState(suggestedCareer);
   const [loading, setLoading] = useState(false);
   const [step, setStep] = useState("idle");
   const [showAllSkills, setShowAllSkills] = useState(false);
+
+  const normalizedCareer = normalizeRole(career);
+  const duplicateRoadmap = normalizedCareer
+    ? existingRoadmaps.find((r) => normalizeRole(r?.title) === normalizedCareer) ?? null
+    : null;
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -169,6 +184,32 @@ export default function CreateRoadmapForm({ suggestedCareer = "", userSkills = [
               >
                 Use my profile career: {suggestedCareer}
               </button>
+            )}
+            {duplicateRoadmap && !loading && (
+              <div
+                role="status"
+                className="flex items-start gap-2 rounded-md border border-amber-400/25 bg-amber-400/[0.06] px-3 py-2 text-xs leading-relaxed text-amber-100/90"
+              >
+                <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-300" />
+                <p>
+                  You already have a{" "}
+                  <span className="font-semibold text-white">
+                    {duplicateRoadmap.title}
+                  </span>{" "}
+                  roadmap
+                  {duplicateRoadmap.totalCount > 0
+                    ? ` (${duplicateRoadmap.completedCount}/${duplicateRoadmap.totalCount} steps done)`
+                    : ""}
+                  .{" "}
+                  <Link
+                    href={`/career-roadmap/${encodeURIComponent(duplicateRoadmap.id)}`}
+                    className="font-medium text-amber-200 underline underline-offset-2 hover:text-white"
+                  >
+                    Open existing
+                  </Link>{" "}
+                  or generate a fresh one.
+                </p>
+              </div>
             )}
           </div>
 
