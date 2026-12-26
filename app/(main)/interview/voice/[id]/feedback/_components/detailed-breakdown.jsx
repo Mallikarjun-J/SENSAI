@@ -22,18 +22,18 @@ function getBadgeLabel(score) {
 function BulletPoint({ title, detail, seenIn, variant }) {
   const isImprovement = variant === "improvement";
   return (
-    <div className="space-y-1.5">
+    <div className="min-w-0 space-y-1.5">
       <p className={[
-        "text-sm font-semibold leading-snug",
+        "text-sm font-semibold leading-snug break-words",
         isImprovement ? "text-white" : "text-white",
       ].join(" ")}>
         {title}
       </p>
-      <p className="text-sm text-muted-foreground leading-relaxed">{detail}</p>
+      <p className="text-sm text-muted-foreground leading-relaxed break-words">{detail}</p>
       {seenIn && (
         <div className="flex flex-wrap gap-1.5 pt-0.5">
           {seenIn.split(",").map((q) => q.trim()).filter(Boolean).map((q) => (
-            <span key={q} className="text-[11px] px-2 py-0.5 rounded-md border border-white/10 bg-white/[0.04] text-muted-foreground">
+            <span key={q} className="max-w-full break-words text-[11px] px-2 py-0.5 rounded-md border border-white/10 bg-white/[0.04] text-muted-foreground">
               {q}
             </span>
           ))}
@@ -72,7 +72,7 @@ function BulletSection({ title, items, variant }) {
           {title}
         </h4>
       </div>
-      <div className="space-y-5 pl-6 border-l border-white/[0.07]">
+      <div className="min-w-0 space-y-4 sm:space-y-5 pl-4 sm:pl-6 border-l border-white/[0.07]">
         {validItems.map((item, i) => (
           <BulletPoint key={i} {...item} variant={variant} />
         ))}
@@ -86,19 +86,19 @@ export default function DetailedBreakdown({ categories }) {
   if (!categories?.length) return null;
 
   return (
-    <Card className="border-white/10 bg-white/[0.03]">
-      <CardContent className="p-6">
-        <h2 className="text-xl font-bold text-white mb-5">Detailed Breakdown</h2>
+    <Card className="w-full min-w-0 overflow-hidden border-white/10 bg-white/[0.03] py-0">
+      <CardContent className="min-w-0 p-4 sm:p-6">
+        <h2 className="text-lg sm:text-xl font-bold text-white mb-4 sm:mb-5">Detailed Breakdown</h2>
 
-        <Tabs defaultValue={categories[0].name}>
-          {/* Tab strip */}
-          <TabsList className="flex h-auto w-full justify-start gap-1 overflow-x-auto whitespace-nowrap rounded-md border border-white/10 bg-white/[0.03] p-1 lg:grid lg:grid-cols-5">
+        <Tabs defaultValue={categories[0].name} className="min-w-0">
+          {/* Tab strip: wraps into balanced rows on narrow screens (no hidden sideways scroll), single row on lg+ */}
+          <TabsList className="flex h-auto w-full min-w-0 flex-wrap justify-start gap-1 rounded-md border border-white/10 bg-white/[0.03] p-1 lg:flex-nowrap">
             {categories.map((cat) => (
               <TabsTrigger
                 key={cat.name}
                 value={cat.name}
                 className={[
-                  "h-auto shrink-0 rounded-md border border-transparent px-3 py-2 text-xs sm:text-sm",
+                  "h-auto flex-auto whitespace-normal sm:whitespace-nowrap text-center rounded-md border border-transparent px-2.5 py-2 text-xs sm:px-3 sm:text-sm",
                   "text-muted-foreground dark:text-muted-foreground font-semibold bg-transparent shadow-none",
                   "data-[state=active]:bg-white dark:data-[state=active]:bg-white",
                   "data-[state=active]:text-black dark:data-[state=active]:text-black",
@@ -114,13 +114,13 @@ export default function DetailedBreakdown({ categories }) {
 
           {/* Tab panels */}
           {categories.map((cat) => (
-            <TabsContent key={cat.name} value={cat.name} className="mt-6 space-y-7">
+            <TabsContent key={cat.name} value={cat.name} className="mt-4 sm:mt-6 min-w-0 space-y-5 sm:space-y-7">
 
               {/* Title + score + badge */}
-              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-                <h3 className="text-2xl font-bold text-white">{cat.name}</h3>
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 sm:gap-3">
+                <h3 className="min-w-0 break-words text-xl sm:text-2xl font-bold text-white">{cat.name}</h3>
                 <div className="flex items-center gap-2 flex-shrink-0">
-                  <span className="text-xl font-bold text-white">{cat.score}</span>
+                  <span className="text-xl font-bold tabular-nums text-white">{cat.score}</span>
                   <span className="text-muted-foreground text-sm">/100</span>
                   <Badge variant="outline" className={`rounded-md ${getBadgeClass(cat.score)}`}>
                     {getBadgeLabel(cat.score)}
@@ -130,7 +130,7 @@ export default function DetailedBreakdown({ categories }) {
 
               {/* Overall comment */}
               {cat.comment && (
-                <p className="text-sm text-muted-foreground leading-relaxed">
+                <p className="text-sm text-muted-foreground leading-relaxed break-words">
                   {cat.comment}
                 </p>
               )}
