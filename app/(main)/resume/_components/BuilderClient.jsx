@@ -1,6 +1,6 @@
 "use client";
 import { useState, useRef, useCallback, useEffect, useSyncExternalStore } from "react";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import BackButton from "@/components/back-button";
 import {
@@ -211,6 +211,7 @@ function printResume(data) {
 
 
 export function BuilderClient({ resumeId, initial }) {
+  const queryClient = useQueryClient();
   // Hydrate font and hiddenSections (with fallback to personalInfo)
   const [data, setData] = useState({
     ...initial,
@@ -347,7 +348,10 @@ export function BuilderClient({ resumeId, initial }) {
         resumeId,
         data: buildResumePayload(data),
       }),
-    onSuccess: () => toast.success("Saved!"),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["resumes"] });
+      toast.success("Saved!");
+    },
     onError: () => toast.error("Save failed"),
   });
 

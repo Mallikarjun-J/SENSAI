@@ -294,7 +294,7 @@ export default function NodeDetail({ node, allNodes = [], onClose, isCompleted =
                     )}
                     <div className="flex-1 min-w-0">
                       <p className="text-xs font-medium line-clamp-2 text-white/60 group-hover:text-white/80 transition-colors">
-                        {vid.title}
+                        {String(vid.title ?? "").replace(/\btutorial\s+tutorial\b/gi, "Tutorial")}
                       </p>
                     </div>
                     <ExternalLink className="w-3.5 h-3.5 flex-shrink-0 text-white/20" />

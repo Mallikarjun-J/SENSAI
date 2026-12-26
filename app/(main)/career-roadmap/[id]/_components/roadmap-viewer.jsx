@@ -18,7 +18,10 @@ export default function RoadmapViewer({ roadmap }) {
   const [pendingSkills, setPendingSkills] = useState(new Map());
   const [modalOpen,     setModalOpen]     = useState(false);
 
-  const nodes = Array.isArray(roadmap.roadmapNodes) ? roadmap.roadmapNodes : [];
+  const nodes = useMemo(
+    () => (Array.isArray(roadmap.roadmapNodes) ? roadmap.roadmapNodes : []),
+    [roadmap.roadmapNodes]
+  );
 
   // O(1) nodeId → node lookup
   const nodeMap = useMemo(

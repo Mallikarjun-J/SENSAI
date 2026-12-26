@@ -80,7 +80,7 @@ const OnboardingForm = () => {
       router.push("/overview");
       router.refresh();
     }
-  }, [updateResult, updateLoading]);
+  }, [updateResult, updateLoading, router]);
 
   const watchIndustry = watch("industry");
 
