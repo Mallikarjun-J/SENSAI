@@ -377,7 +377,10 @@ export default function OverviewView({ data }) {
             <Map className="h-4 w-4 shrink-0 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-xl font-bold sm:text-2xl">{roadmapValue}</div>
+            <div className="text-xl font-bold sm:text-2xl">
+              {roadmapValue}{" "}
+              <span className="text-sm font-normal text-muted-foreground">steps</span>
+            </div>
             {kpis.roadmapTotal > 0 ? (
               <Progress value={roadmapPct} className="mt-2" />
             ) : (
