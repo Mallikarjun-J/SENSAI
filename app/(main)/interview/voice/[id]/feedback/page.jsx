@@ -78,7 +78,7 @@ function OverallGauge({ score }) {
   ];
 
   return (
-    <svg viewBox="0 0 330 165" className="w-full">
+    <svg viewBox="0 0 330 165" className="mx-auto w-full max-w-[340px]">
       <path d={arc} fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth="16" strokeLinecap="butt" />
       {zones.map((z, i) => {
         const start = z.from * T;
@@ -114,11 +114,11 @@ function OverallGauge({ score }) {
 /* ─── Category card ──────────────────────────────────────────────────────── */
 function CategoryCard({ name, score, className = "" }) {
   return (
-    <Card className={`border-white/10 bg-white/[0.03] ${className}`}>
+    <Card className={`min-w-0 border-white/10 bg-white/[0.03] py-0 ${className}`}>
       <CardContent className="p-4 space-y-3">
-        <p className="text-sm font-medium text-white leading-snug">{name}</p>
-        <div className="flex items-center justify-between">
-          <span className="text-xl font-bold text-white">
+        <p className="text-sm font-medium text-white leading-snug break-words">{name}</p>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="text-xl font-bold tabular-nums text-white">
             {score}
             <span className="text-sm font-normal text-muted-foreground"> /100</span>
           </span>
@@ -181,14 +181,14 @@ export default async function VoiceFeedbackPage({ params }) {
 
   return (
     <>
-      <div className="space-y-8 max-w-5xl mx-auto pb-12 print:hidden">
+      <div className="w-full min-w-0 space-y-6 sm:space-y-8 max-w-5xl mx-auto pb-12 print:hidden">
 
         {/* ── Header ─────────────────────────────────────────────────────── */}
         <div className="flex flex-col gap-4">
           <BackButton href="/interview/voice" label="Back to Voice Interviews" />
           <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
             <div className="min-w-0">
-              <h1 className="text-4xl font-bold text-white capitalize">
+              <h1 className="text-2xl sm:text-3xl md:text-4xl font-bold text-white capitalize break-words">
                 {interview.role} Feedback
               </h1>
               <p suppressHydrationWarning className="text-muted-foreground mt-1 text-sm">
@@ -205,12 +205,12 @@ export default async function VoiceFeedbackPage({ params }) {
       <div className="grid grid-cols-1 lg:grid-cols-5 gap-4">
 
         {/* Gauge card */}
-        <Card className="lg:col-span-2 border-white/10 bg-white/[0.03]">
-          <CardContent className="p-5 flex flex-col items-center gap-1">
+        <Card className="min-w-0 lg:col-span-2 border-white/10 bg-white/[0.03] py-0">
+          <CardContent className="p-4 sm:p-5 h-full flex flex-col items-center justify-center gap-1">
             <p className="text-sm font-medium text-muted-foreground self-start">Overall Score</p>
             <OverallGauge score={feedback.totalScore} />
             <div className="flex items-end gap-2 -mt-1">
-              <span className="text-5xl font-bold text-white leading-none">{feedback.totalScore}</span>
+              <span className="text-4xl sm:text-5xl font-bold tabular-nums text-white leading-none">{feedback.totalScore}</span>
               <span className="text-base text-muted-foreground mb-1">/100</span>
             </div>
             <div className="mt-1">
@@ -220,7 +220,7 @@ export default async function VoiceFeedbackPage({ params }) {
         </Card>
 
         {/* Category grid */}
-        <div className="lg:col-span-3 grid grid-cols-2 gap-3 content-start">
+        <div className="min-w-0 lg:col-span-3 grid grid-cols-1 sm:grid-cols-2 gap-3 content-start">
           {categories.map((cat, i) => (
             <CategoryCard
               key={i}
@@ -228,7 +228,7 @@ export default async function VoiceFeedbackPage({ params }) {
               score={cat.score}
               className={
                 categories.length % 2 === 1 && i === categories.length - 1
-                  ? "col-span-2"
+                  ? "sm:col-span-2"
                   : ""
               }
             />
@@ -238,9 +238,9 @@ export default async function VoiceFeedbackPage({ params }) {
 
       {/* ── Overall Performance ─────────────────────────────────────────── */}
       {feedback.finalAssessment && (
-        <div className="space-y-2">
+        <div className="min-w-0 space-y-2">
           <h2 className="text-lg font-bold text-white">Overall Performance</h2>
-          <p className="text-sm text-muted-foreground leading-relaxed">
+          <p className="text-sm text-muted-foreground leading-relaxed break-words">
             {feedback.finalAssessment}
           </p>
         </div>
@@ -250,13 +250,13 @@ export default async function VoiceFeedbackPage({ params }) {
       {(strengths.length > 0 || improvements.length > 0) && (
         <div className={`grid gap-6 ${strengths.length > 0 && improvements.length > 0 ? "grid-cols-1 sm:grid-cols-2" : "grid-cols-1"}`}>
           {strengths.length > 0 && (
-            <div className="space-y-3">
+            <div className="min-w-0 space-y-3">
               <h3 className="text-base font-bold text-white">What You Are Doing Well</h3>
               <ul className="space-y-2.5">
                 {strengths.map((s, i) => (
                   <li key={i} className="flex items-start gap-2.5 text-sm text-muted-foreground">
                     <CheckCircle2 className="h-4 w-4 text-green-400 mt-0.5 shrink-0" />
-                    {s}
+                    <span className="min-w-0 break-words">{s}</span>
                   </li>
                 ))}
               </ul>
@@ -264,13 +264,13 @@ export default async function VoiceFeedbackPage({ params }) {
           )}
 
           {improvements.length > 0 && (
-            <div className="space-y-3">
+            <div className="min-w-0 space-y-3">
               <h3 className="text-base font-bold text-white">Top Things You Can Improve</h3>
               <ul className="space-y-2.5">
                 {improvements.map((s, i) => (
                   <li key={i} className="flex items-start gap-2.5 text-sm text-muted-foreground">
                     <AlertCircle className="h-4 w-4 text-orange-400 mt-0.5 shrink-0" />
-                    {s}
+                    <span className="min-w-0 break-words">{s}</span>
                   </li>
                 ))}
               </ul>
@@ -283,14 +283,14 @@ export default async function VoiceFeedbackPage({ params }) {
       {categories.length > 0 && <DetailedBreakdown categories={categories} />}
 
       {/* ── CTA ─────────────────────────────────────────────────────────── */}
-      <div className="flex gap-4">
-        <Button asChild className="flex-1 gap-2">
+      <div className="flex flex-col sm:flex-row gap-3 sm:gap-4">
+        <Button asChild className="w-full sm:flex-1 gap-2">
           <Link href={`/interview/voice/${id}`}>
             <RotateCcw className="h-4 w-4" />
             Repeat Interview
           </Link>
         </Button>
-        <Button variant="outline" asChild className="flex-1">
+        <Button variant="outline" asChild className="w-full sm:flex-1">
           <Link href="/interview/voice">Back to Voice Interviews</Link>
         </Button>
       </div>

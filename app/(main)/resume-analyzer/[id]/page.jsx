@@ -83,7 +83,7 @@ function OverallGauge({ score }) {
   ];
 
   return (
-    <svg viewBox="0 0 330 165" className="w-full">
+    <svg viewBox="0 0 330 165" className="mx-auto w-full max-w-[340px]">
       <path d={arc} fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth="16" strokeLinecap="butt" />
       {zones.map((z, i) => {
         const start = z.from * T;
@@ -111,11 +111,11 @@ function OverallGauge({ score }) {
 /* ─── Category score card ────────────────────────────────────────────────── */
 function CategoryCard({ name, score, className = "" }) {
   return (
-    <Card className={`border-white/10 bg-white/[0.03] ${className}`}>
+    <Card className={`min-w-0 border-white/10 bg-white/[0.03] py-0 ${className}`}>
       <CardContent className="p-4 space-y-2">
-        <p className="text-xs font-medium text-muted-foreground leading-snug">{name}</p>
-        <div className="flex items-center justify-between">
-          <span className="text-xl font-bold text-white">
+        <p className="text-xs font-medium text-muted-foreground leading-snug break-words">{name}</p>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="text-xl font-bold tabular-nums text-white">
             {score}
             <span className="text-sm font-normal text-muted-foreground"> /100</span>
           </span>
@@ -155,7 +155,7 @@ export default async function AnalysisPage({ params }) {
 
   return (
     <>
-      <div className="space-y-0 -mt-4 print:hidden">
+      <div className="w-full min-w-0 space-y-0 -mt-4 print:hidden">
         {/* Header */}
         <div className="mb-6 flex flex-col gap-4">
           <BackButton href="/resume-analyzer" label="Back to Resume Analyzer" />
@@ -230,10 +230,10 @@ export default async function AnalysisPage({ params }) {
         <div className="flex max-lg:flex-col gap-6">
 
           {/* ── LEFT SIDEBAR ─────────────────────────────────────────────── */}
-          <aside className="lg:w-[290px] xl:w-[320px] flex-shrink-0 space-y-4 order-last lg:order-first">
+          <aside className="min-w-0 lg:w-[290px] xl:w-[320px] flex-shrink-0 space-y-4 order-last lg:order-first">
             {/* PDF preview or Builder resume card */}
             {safeResumeUrl ? (
-              <>
+              <div className="mx-auto w-full max-w-[320px] space-y-3 lg:max-w-none">
                 {/* PDF Canvas preview */}
                 <div className="rounded-xl overflow-hidden border border-white/10 bg-white/[0.02] min-h-[240px] relative">
                   <PdfThumbnail
@@ -247,9 +247,9 @@ export default async function AnalysisPage({ params }) {
                     <ExternalLink className="h-4 w-4" /> Open Full PDF
                   </a>
                 </Button>
-              </>
+              </div>
             ) : (
-              <div className="space-y-3">
+              <div className="mx-auto w-full max-w-[320px] space-y-3 lg:max-w-none">
                 <BuilderResumePreview
                   title={analysis.resumeTitle}
                   template={analysis.resumeTemplate}
@@ -267,7 +267,7 @@ export default async function AnalysisPage({ params }) {
             )}
 
             {/* Score breakdown */}
-            <Card className="border-white/10 bg-white/[0.02]">
+            <Card className="min-w-0 border-white/10 bg-white/[0.02] py-0">
               <CardContent className="p-4 space-y-3.5">
                 <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
                   Score Breakdown
@@ -289,17 +289,17 @@ export default async function AnalysisPage({ params }) {
             <div className="grid grid-cols-1 lg:grid-cols-5 gap-4 items-stretch">
 
               {/* Gauge card */}
-              <Card className="lg:col-span-2 h-full border-white/10 bg-white/[0.03]">
-                <CardContent className="p-5 h-full flex flex-col items-center justify-center gap-1">
+              <Card className="min-w-0 lg:col-span-2 h-full border-white/10 bg-white/[0.03] py-0">
+                <CardContent className="p-4 sm:p-5 h-full flex flex-col items-center justify-center gap-1">
                   <p className="text-sm font-medium text-muted-foreground self-start">Overall Score</p>
                   <OverallGauge score={feedback.overallScore} />
                   <div className="flex items-end gap-2 -mt-1">
-                    <span className="text-5xl font-bold text-white leading-none">{feedback.overallScore}</span>
+                    <span className="text-4xl sm:text-5xl font-bold tabular-nums text-white leading-none">{feedback.overallScore}</span>
                     <span className="text-base text-muted-foreground mb-1">/100</span>
                   </div>
                   <div className="mt-1 space-y-1 text-center">
                     <ScoreBadge score={feedback.overallScore} suffix=" Resume" />
-                    <p className="text-xs text-muted-foreground">
+                    <p className="text-xs text-muted-foreground break-words">
                       {analysis.jobTitle} at {analysis.companyName}
                     </p>
                     <p className="text-xs text-muted-foreground">
@@ -310,31 +310,31 @@ export default async function AnalysisPage({ params }) {
               </Card>
 
               {/* Category grid */}
-              <div className="lg:col-span-3 grid grid-cols-2 gap-3 content-stretch">
+              <div className="min-w-0 lg:col-span-3 grid grid-cols-1 sm:grid-cols-2 gap-3 content-stretch">
                 <CategoryCard name="ATS Compatibility" score={feedback.ATS.score} />
                 <CategoryCard name="Tone & Style"      score={feedback.toneAndStyle.score} />
                 <CategoryCard name="Content"           score={feedback.content.score} />
                 <CategoryCard name="Structure"         score={feedback.structure.score} />
-                <CategoryCard name="Skills"            score={feedback.skills.score} className="col-span-2" />
+                <CategoryCard name="Skills"            score={feedback.skills.score} className="sm:col-span-2" />
               </div>
             </div>
 
             {/* ATS Quick Tips */}
             {atsTips.length > 0 && (
-              <div className="space-y-3">
+              <div className="min-w-0 space-y-3">
                 <h2 className="text-lg font-bold text-white">ATS Quick Tips</h2>
                 <div className={`grid gap-4 ${atsGood.length > 0 && atsImprove.length > 0 ? "sm:grid-cols-2" : "grid-cols-1"}`}>
                   {/* Good tips */}
                   {atsGood.length > 0 && (
-                    <div className="space-y-2">
+                    <div className="min-w-0 space-y-2">
                       <h4 className="text-xs font-semibold uppercase tracking-wider text-green-400 flex items-center gap-1.5">
-                        <CheckCircle2 className="h-3.5 w-3.5" /> What&apos;s Working
+                        <CheckCircle2 className="h-3.5 w-3.5 shrink-0" /> What&apos;s Working
                       </h4>
                       <ul className="space-y-2">
                         {atsGood.map((tip, i) => (
                           <li key={i} className="flex items-start gap-2.5 text-sm">
                             <CheckCircle2 className="h-3.5 w-3.5 text-green-400 mt-0.5 shrink-0" />
-                            <span className="text-white/70 leading-relaxed">{tip.tip}</span>
+                            <span className="min-w-0 break-words text-white/70 leading-relaxed">{tip.tip}</span>
                           </li>
                         ))}
                       </ul>
@@ -343,15 +343,15 @@ export default async function AnalysisPage({ params }) {
 
                   {/* Improve tips */}
                   {atsImprove.length > 0 && (
-                    <div className="space-y-2">
+                    <div className="min-w-0 space-y-2">
                       <h4 className="text-xs font-semibold uppercase tracking-wider text-amber-400 flex items-center gap-1.5">
-                        <AlertTriangle className="h-3.5 w-3.5" /> To Improve
+                        <AlertTriangle className="h-3.5 w-3.5 shrink-0" /> To Improve
                       </h4>
                       <ul className="space-y-2">
                         {atsImprove.map((tip, i) => (
                           <li key={i} className="flex items-start gap-2.5 text-sm">
                             <AlertTriangle className="h-3.5 w-3.5 text-amber-400 mt-0.5 shrink-0" />
-                            <span className="text-white/70 leading-relaxed">{tip.tip}</span>
+                            <span className="min-w-0 break-words text-white/70 leading-relaxed">{tip.tip}</span>
                           </li>
                         ))}
                       </ul>
