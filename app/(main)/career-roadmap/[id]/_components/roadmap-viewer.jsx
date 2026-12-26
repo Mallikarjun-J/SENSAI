@@ -86,7 +86,7 @@ export default function RoadmapViewer({ roadmap }) {
       className="relative flex flex-col h-[calc(100vh-5rem)] -mt-4 -mb-20 -mx-4 sm:-mx-6 lg:-mx-8"
     >
       {/* Centered floating canvas bar with bottom-edge progress track */}
-      <header className="pointer-events-none absolute inset-x-0 top-4 z-20 px-4 sm:px-6 lg:px-8">
+      <header className="pointer-events-none fixed inset-x-0 top-24 z-20 px-4 sm:px-6 lg:px-8">
         <div className="pointer-events-auto relative mx-auto flex w-full max-w-5xl items-center justify-between gap-3 overflow-hidden rounded-xl border border-white/15 bg-[#0A0A0A]/85 px-3 py-2.5 shadow-2xl backdrop-blur-md sm:px-4">
           {/* Left: Back button */}
           <BackButton

@@ -271,6 +271,7 @@ export default function NodeDetail({ node, allNodes = [], onClose, isCompleted =
                   const href = normalizeSafeHttpUrl(vid?.url, { allowBareDomain: false });
                   if (!href) return null;
                   const thumb = safeYouTubeThumb(vid?.thumbnail);
+                  const cleanTitle = String(vid.title ?? "").replace(/\btutorial\s+tutorial\b/gi, "Tutorial");
                   return (
                   <a
                     key={i}
@@ -286,7 +287,7 @@ export default function NodeDetail({ node, allNodes = [], onClose, isCompleted =
                     {thumb && (
                       <img
                         src={thumb}
-                        alt={vid.title}
+                        alt={cleanTitle}
                         referrerPolicy="no-referrer"
                         className="w-16 h-12 rounded-lg object-cover flex-shrink-0"
                         style={{ background: "#1a1c20" }}
@@ -294,7 +295,7 @@ export default function NodeDetail({ node, allNodes = [], onClose, isCompleted =
                     )}
                     <div className="flex-1 min-w-0">
                       <p className="text-xs font-medium line-clamp-2 text-white/60 group-hover:text-white/80 transition-colors">
-                        {String(vid.title ?? "").replace(/\btutorial\s+tutorial\b/gi, "Tutorial")}
+                        {cleanTitle}
                       </p>
                     </div>
                     <ExternalLink className="w-3.5 h-3.5 flex-shrink-0 text-white/20" />

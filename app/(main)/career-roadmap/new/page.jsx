@@ -31,8 +31,31 @@ export default async function NewRoadmapPage() {
 
   const user = await prisma.user.findUnique({
     where: { clerkUserId },
-    select: { industry: true, skills: true, experience: true },
+    select: { id: true, industry: true, skills: true, experience: true },
   });
+
+  const roadmaps = user?.id
+    ? await prisma.roadmap.findMany({
+        where: { userId: user.id },
+        orderBy: { createdAt: "desc" },
+        select: {
+          id: true,
+          title: true,
+          roadmapNodes: true,
+          completedSteps: true,
+        },
+        take: 50,
+      })
+    : [];
+
+  const existingRoadmaps = roadmaps.map((r) => ({
+    id: r.id,
+    title: r.title,
+    completedCount: Array.isArray(r.completedSteps) ? r.completedSteps.length : 0,
+    totalCount: Array.isArray(r.roadmapNodes)
+      ? r.roadmapNodes.filter((n) => n?.isStep).length
+      : 0,
+  }));
 
   const suggestedCareer = industryToCareer(user?.industry ?? "");
   const userSkills = user?.skills ?? [];
@@ -50,10 +73,11 @@ export default async function NewRoadmapPage() {
         </div>
       </div>
 
-      <CreateRoadmapForm 
+      <CreateRoadmapForm
         suggestedCareer={suggestedCareer}
         userSkills={userSkills}
         userExperience={userExperience}
+        existingRoadmaps={existingRoadmaps}
       />
     </div>
   );

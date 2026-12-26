@@ -1,4 +1,5 @@
 import BackButton from "@/components/back-button";
+import ScrollToTop from "@/components/scroll-to-top";
 import { redirect } from "next/navigation";
 import { currentUser } from "@clerk/nextjs/server";
 import { auth } from "@clerk/nextjs/server";
@@ -47,6 +48,7 @@ export default async function VoiceInterviewSessionPage({ params }) {
 
   return (
     <div className="space-y-8">
+      <ScrollToTop />
       {/* Header */}
       <div className="flex flex-col gap-4">
         <BackButton href="/interview/voice" label="Back to Voice Interviews" />
