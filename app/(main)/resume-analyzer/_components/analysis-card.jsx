@@ -123,7 +123,9 @@ export default function AnalysisCard({ analysis }) {
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
             <Calendar className="w-3.5 h-3.5" />
-            {new Date(analysis.createdAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
+            <span suppressHydrationWarning>
+              {new Date(analysis.createdAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
+            </span>
           </div>
           {!isPending && !isError && (
             <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${info?.badge}`}>

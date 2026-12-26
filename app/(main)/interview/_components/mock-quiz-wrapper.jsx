@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -59,6 +59,10 @@ export default function MockQuizWrapper({ defaultTopic = "", defaultTopics = [] 
   const [answers, setAnswers] = useState([]);
   const [result, setResult] = useState(null);
   const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [stage]);
 
   // ── Form submit → generate ──────────────────────────────────────────────────
   const handleGenerate = async (formConfig) => {

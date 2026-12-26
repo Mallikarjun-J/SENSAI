@@ -302,7 +302,7 @@ export default async function AnalysisPage({ params }) {
                     <p className="text-xs text-muted-foreground break-words">
                       {analysis.jobTitle} at {analysis.companyName}
                     </p>
-                    <p className="text-xs text-muted-foreground">
+                    <p suppressHydrationWarning className="text-xs text-muted-foreground">
                       Analyzed {new Date(analysis.createdAt).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })}
                     </p>
                   </div>
